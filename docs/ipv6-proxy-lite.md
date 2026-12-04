@@ -15,10 +15,12 @@
 
 从本 fork 的 `ipv6-proxy-lite` 分支根目录执行。Go、Node.js 和 pnpm 的版本要求见 [CONTRIBUTING.md](../CONTRIBUTING.md)。默认语言为简体中文，可加 `-lang cjk-en` 保留简繁英。
 
+以下示例版本使用分支基于的上游版本 v0.7.0。同步到新版本后，构建时更新版本号。
+
 Linux 二进制包（选用与 NAS CPU 匹配的目标）：
 
 ```sh
-go run ./tools/custombuild build -ipv6-proxy-lite -version v0.1.0 \
+go run ./tools/custombuild build -ipv6-proxy-lite -version v0.7.0 \
   -targets linux-amd64,linux-arm64 -out dist/ipv6-proxy-lite
 ```
 
@@ -29,7 +31,7 @@ profile=$(go run ./tools/custombuild resolve -ipv6-proxy-lite -targets docker) |
 mapfile -t build_args < <(jq -r '.dockerArgs[]' <<<"$profile")
 args=()
 for arg in "${build_args[@]}"; do args+=(--build-arg "$arg"); done
-docker build "${args[@]}" --build-arg VERSION=v0.1.0 -t gately-ipv6-proxy-lite:local .
+docker build "${args[@]}" --build-arg VERSION=v0.7.0 -t gately-ipv6-proxy-lite:local .
 ```
 
 Linux Docker 可使用主机网络，使 Gately 使用宿主机的 IPv6 地址。下面让管理端仅绑定本机，通过 SSH 隧道可以打开管理页；HTTPS 监听在 Web 服务内配置。
