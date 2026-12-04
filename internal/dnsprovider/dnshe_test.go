@@ -54,10 +54,10 @@ func TestDNSHEACMERecords(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 				t.Error(err)
 			}
-			if r.Method != http.MethodPost || payload.SubdomainID != 18 || payload.Name != owner || payload.Type != "TXT" || payload.Content != "this-challenge" || payload.TTL != txtTTL {
+			if r.Method != http.MethodPost || payload.SubdomainID != 18 || payload.Name != "_acme-challenge" || payload.Type != "TXT" || payload.Content != "this-challenge" || payload.TTL != txtTTL {
 				t.Errorf("unexpected challenge record: %+v", payload)
 			}
-			records = append(records, dnsheRecord{ID: 44, Name: owner, Type: "TXT", Content: `"this-challenge"`, Status: "active"})
+			records = append(records, dnsheRecord{ID: 44, Name: "_acme-challenge", Type: "TXT", Content: `"this-challenge"`, Status: "active"})
 			// A failed response can arrive after the DNS record was written.
 			w.WriteHeader(http.StatusBadGateway)
 			fmt.Fprint(w, `{"success":false,"error":"upstream timeout"}`)

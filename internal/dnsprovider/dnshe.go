@@ -99,7 +99,7 @@ func (d *dnshe) safeError(action, message string) error {
 	return fmt.Errorf("DNSHE %s: %s", action, truncate(message, 300))
 }
 
-func (d *dnshe) domainID(ctx context.Context, fqdn string) (int64, error) {
+func (d *dnshe) managedDomain(ctx context.Context, fqdn string) (dnsheDomain, error) {
 	// DNSHE 免费域名可能共享上级 DNS 区域。以账户里最接近记录名的已注册域名为准。
 	var best dnsheDomain
 	fqdn = dnsheName(fqdn)
@@ -108,7 +108,7 @@ func (d *dnshe) domainID(ctx context.Context, fqdn string) (int64, error) {
 			"page": {strconv.Itoa(page)}, "per_page": {"100"}, "status": {"active"}, "fields": {"id,full_domain"},
 		}, nil)
 		if err != nil {
-			return 0, err
+			return dnsheDomain{}, err
 		}
 		for _, item := range res.Subdomains {
 			name := dnsheName(item.Name)
@@ -116,7 +116,7 @@ func (d *dnshe) domainID(ctx context.Context, fqdn string) (int64, error) {
 				continue
 			}
 			if fqdn == name {
-				return item.ID, nil
+				return dnsheDomain{ID: item.ID, Name: name}, nil
 			}
 			if len(name) > len(best.Name) && strings.HasSuffix(fqdn, "."+name) {
 				best = dnsheDomain{ID: item.ID, Name: name}
@@ -127,25 +127,29 @@ func (d *dnshe) domainID(ctx context.Context, fqdn string) (int64, error) {
 		}
 	}
 	if best.ID == 0 {
-		return 0, fmt.Errorf("DNSHE 账户下没有管理 %s 的启用域名", fqdn)
+		return dnsheDomain{}, fmt.Errorf("DNSHE 账户下没有管理 %s 的启用域名", fqdn)
 	}
-	return best.ID, nil
+	return best, nil
 }
 
 func dnsheName(name string) string {
 	return strings.ToLower(strings.TrimSuffix(strings.TrimSpace(name), "."))
 }
 
-func (d *dnshe) records(ctx context.Context, id int64, fqdn, typ string) ([]dnsheRecord, error) {
+func (d *dnshe) records(ctx context.Context, domain dnsheDomain, fqdn, typ string) ([]dnsheRecord, error) {
 	res, err := d.call(ctx, http.MethodGet, "dns_records", "list", url.Values{
-		"subdomain_id": {strconv.FormatInt(id, 10)},
+		"subdomain_id": {strconv.FormatInt(domain.ID, 10)},
 	}, nil)
 	if err != nil {
 		return nil, err
 	}
+	fqdn = dnsheName(fqdn)
+	relativeName := domain.relativeName(fqdn)
 	var records []dnsheRecord
 	for _, record := range res.Records {
-		if dnsheName(record.Name) == dnsheName(fqdn) && strings.EqualFold(record.Type, typ) {
+		name := dnsheName(record.Name)
+		matchesName := name == fqdn || name == relativeName || (name == "" && relativeName == "@")
+		if matchesName && strings.EqualFold(record.Type, typ) {
 			records = append(records, record)
 		}
 	}
@@ -154,16 +158,16 @@ func (d *dnshe) records(ctx context.Context, id int64, fqdn, typ string) ([]dnsh
 
 func (d *dnshe) Upsert(ctx context.Context, r Record) (string, error) {
 	fqdn := r.FQDN()
-	id, err := d.domainID(ctx, fqdn)
+	domain, err := d.managedDomain(ctx, fqdn)
 	if err != nil {
 		return "", err
 	}
-	records, err := d.records(ctx, id, fqdn, r.Type)
+	records, err := d.records(ctx, domain, fqdn, r.Type)
 	if err != nil {
 		return "", err
 	}
 	if len(records) == 0 {
-		if err := d.createRecord(ctx, id, r); err != nil {
+		if err := d.createRecord(ctx, domain, r); err != nil {
 			return "", err
 		}
 		return ActionCreated, nil
@@ -192,29 +196,38 @@ func (d *dnshe) Upsert(ctx context.Context, r Record) (string, error) {
 
 func (d *dnshe) AddTXT(ctx context.Context, zone, sub, value string) error {
 	fqdn := (Record{Zone: zone, Sub: sub}).FQDN()
-	id, err := d.domainID(ctx, fqdn)
+	domain, err := d.managedDomain(ctx, fqdn)
 	if err != nil {
 		return err
 	}
-	records, err := d.records(ctx, id, fqdn, "TXT")
+	records, err := d.records(ctx, domain, fqdn, "TXT")
 	if err != nil {
 		return err
 	}
 	if dnsheHasTXT(records, value) {
 		return nil
 	}
-	err = d.createRecord(ctx, id, Record{Zone: zone, Sub: sub, Type: "TXT", Value: value, TTL: txtTTL})
+	err = d.createRecord(ctx, domain, Record{Zone: zone, Sub: sub, Type: "TXT", Value: value, TTL: txtTTL})
 	if err != nil && ctx.Err() == nil {
 		// 写请求失败时记录可能已经落盘，先查询，避免重复提交。
-		if current, lookupErr := d.records(ctx, id, fqdn, "TXT"); lookupErr == nil && dnsheHasTXT(current, value) {
+		if current, lookupErr := d.records(ctx, domain, fqdn, "TXT"); lookupErr == nil && dnsheHasTXT(current, value) {
 			return nil
 		}
 	}
 	return err
 }
 
-func (d *dnshe) createRecord(ctx context.Context, id int64, r Record) error {
-	payload := map[string]any{"subdomain_id": id, "name": r.FQDN(), "type": r.Type, "content": r.Value}
+func (d dnsheDomain) relativeName(fqdn string) string {
+	if fqdn == d.Name {
+		return "@"
+	}
+	return strings.TrimSuffix(fqdn, "."+d.Name)
+}
+
+func (d *dnshe) createRecord(ctx context.Context, domain dnsheDomain, r Record) error {
+	// The live Free Domain API accepts relative names even for records several labels deep.
+	name := domain.relativeName(dnsheName(r.FQDN()))
+	payload := map[string]any{"subdomain_id": domain.ID, "name": name, "type": r.Type, "content": r.Value}
 	if r.TTL > 0 {
 		payload["ttl"] = r.TTL
 	}
@@ -233,11 +246,11 @@ func dnsheHasTXT(records []dnsheRecord, value string) bool {
 
 func (d *dnshe) DeleteTXT(ctx context.Context, zone, sub, value string) error {
 	fqdn := (Record{Zone: zone, Sub: sub}).FQDN()
-	id, err := d.domainID(ctx, fqdn)
+	domain, err := d.managedDomain(ctx, fqdn)
 	if err != nil {
 		return err
 	}
-	records, err := d.records(ctx, id, fqdn, "TXT")
+	records, err := d.records(ctx, domain, fqdn, "TXT")
 	if err != nil {
 		return err
 	}
