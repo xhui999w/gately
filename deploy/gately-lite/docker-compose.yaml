@@ -1,0 +1,38 @@
+name: gately-lite
+
+services:
+  proxy:
+    image: alpine:3.22
+    container_name: gately-lite
+    network_mode: host
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:mode=1777,exec,size=64m
+    volumes:
+      - type: bind
+        source: ${GATELY_LITE_STORAGE:-.}/gately
+        target: /opt/gately/gately
+        read_only: true
+        bind:
+          create_host_path: false
+      - "${GATELY_LITE_STORAGE:-.}/data:/etc/gately"
+      - "${GATELY_LITE_FALLBACK_CERT_DIR:-./certs}:/certs:ro"
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        if [ ! -s /etc/gately/.initial-admin-password ]; then
+          printf 'Aa7-' > /etc/gately/.initial-admin-password
+          head -c 24 /dev/urandom | base64 >> /etc/gately/.initial-admin-password
+        fi
+        export GATELY_INITIAL_PASSWORD="$$(cat /etc/gately/.initial-admin-password)"
+        cp /opt/gately/gately /tmp/gately
+        chmod 0700 /tmp/gately
+        if [ ! -s /etc/gately/gately.json ]; then
+          set -- -listen 127.0.0.1:16680
+        fi
+        exec /tmp/gately -c /etc/gately "$$@"
