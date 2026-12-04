@@ -52,6 +52,49 @@ func TestDynDNS2(t *testing.T) {
 	}
 }
 
+func TestHurricaneElectricDDNS(t *testing.T) {
+	const hostname = "*.home.example.com"
+	const key = "test-key"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		u, p, ok := r.BasicAuth()
+		if !ok || u != hostname || p != key || r.URL.Query().Get("hostname") != hostname {
+			t.Error("HE 更新必须使用完整记录名与密钥认证")
+			http.Error(w, "badauth", http.StatusUnauthorized)
+			return
+		}
+		switch ip := r.URL.Query().Get("myip"); ip {
+		case "2001:db8::1":
+			_, _ = io.WriteString(w, "good "+ip)
+		case "203.0.113.1":
+			_, _ = io.WriteString(w, "nochg "+ip)
+		default:
+			t.Errorf("意外的地址: %s", ip)
+			http.Error(w, "dnserr", http.StatusBadRequest)
+		}
+	}))
+	defer srv.Close()
+
+	p, err := New("he", Credentials{Secret: key}, srv.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.(*heDDNS).endpoint = srv.URL
+	for _, tc := range []struct {
+		kind, ip, want string
+	}{
+		{"AAAA", "2001:db8::1", ActionUpdated},
+		{"A", "203.0.113.1", ActionUnchanged},
+	} {
+		rec := Record{Zone: "example.com", Sub: "*.home", Type: tc.kind, Value: tc.ip}
+		if got, err := p.Upsert(t.Context(), rec); err != nil || got != tc.want {
+			t.Fatalf("%s: got %q, %v", tc.kind, got, err)
+		}
+	}
+	if _, err := p.Upsert(t.Context(), Record{Type: "TXT"}); err == nil {
+		t.Fatal("HE 动态域名更新只支持 A 与 AAAA")
+	}
+}
+
 func TestNamecheap(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()

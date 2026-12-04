@@ -64,6 +64,10 @@ jobs:
           tags=$(go run ./tools/custombuild resolve -modules "" -lang zh | jq -r .tags)
           extra=$(go list -deps -tags "$tags" ./cmd/gately | grep '/internal/modules/' | grep -vE '/internal/modules/(portforward|ssl|webservice|registry)(/|$)' || true)
           test -z "$extra" || { echo "核心构建引入了可选模块: $extra"; exit 1; }
+          # 反代精简版只注册动态域名、证书与 Web 服务。
+          tags=$(go run ./tools/custombuild resolve -ipv6-proxy-lite | jq -r .tags)
+          go test -tags "$tags" -run '^TestProxyLiteModules$' ./internal/modules/registry/
+          CGO_ENABLED=0 go build -tags "$tags" -o /dev/null ./cmd/gately
           # 精简语言档位
           go test -tags lang_zh -run TestLangTier ./internal/i18n/
           go test -tags lang_cjken -run TestLangTier ./internal/i18n/

@@ -17,6 +17,17 @@ import (
 
 func init() {
 	register(Meta{
+		Name:        "he",
+		Title:       "Hurricane Electric (DNS.HE)",
+		SecretLabel: "DDNS Key",
+		DocURL:      "https://dns.he.net/docs.html",
+	}, func(c Credentials, hc *http.Client) (Provider, error) {
+		if err := requireCreds(c, false, true); err != nil {
+			return nil, err
+		}
+		return &heDDNS{dyndns2{pass: c.Secret, hc: hc, endpoint: "https://dyn.dns.he.net/nic/update"}}, nil
+	})
+	register(Meta{
 		Name:        "dyndns2",
 		Title:       "DynDNS2 (No-IP / Dynu / DynDNS …)",
 		IDLabel:     "用户名",
@@ -96,12 +107,16 @@ type dyndns2 struct {
 }
 
 func (d *dyndns2) Upsert(ctx context.Context, r Record) (string, error) {
+	return d.update(ctx, r, d.user)
+}
+
+func (d *dyndns2) update(ctx context.Context, r Record, user string) (string, error) {
 	q := url.Values{"hostname": {r.FQDN()}, "myip": {r.Value}}
 	req, err := ctxReq(ctx, http.MethodGet, d.endpoint+"?"+q.Encode(), nil)
 	if err != nil {
 		return "", err
 	}
-	req.SetBasicAuth(d.user, d.pass)
+	req.SetBasicAuth(user, d.pass)
 	req.Header.Set("User-Agent", "Gately")
 	resp, err := d.hc.Do(req)
 	if err != nil {
@@ -120,6 +135,18 @@ func (d *dyndns2) Upsert(ctx context.Context, r Record) (string, error) {
 		return ActionUnchanged, nil
 	}
 	return "", fmt.Errorf("DynDNS2: %s", truncate(body, 200))
+}
+
+// HE 的用户名是完整记录名，A 与 AAAA 可以共用同名记录的密钥。
+type heDDNS struct {
+	dyndns2
+}
+
+func (d *heDDNS) Upsert(ctx context.Context, r Record) (string, error) {
+	if r.Type != "A" && r.Type != "AAAA" {
+		return "", fmt.Errorf("不支持的记录类型 %q", r.Type)
+	}
+	return d.update(ctx, r, r.FQDN())
 }
 
 // ---- Namecheap Dynamic DNS ----

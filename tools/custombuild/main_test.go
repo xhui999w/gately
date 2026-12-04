@@ -79,6 +79,32 @@ func TestResolve(t *testing.T) {
 	}
 }
 
+func TestResolveProxyLite(t *testing.T) {
+	m := loadManifest(t)
+	r, err := resolveBuild(m, "", "", "docker", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(r.Modules, []string{"ddns"}) || r.Locales != "zh-CN" {
+		t.Fatalf("反代精简版的模块或语言不对: %+v", r)
+	}
+	tags := strings.Split(r.Tags, ",")
+	if !slices.Contains(tags, "ipv6_proxy_lite") || slices.Contains(tags, "no_ddns") {
+		t.Fatalf("反代精简版的构建标签不对: %s", r.Tags)
+	}
+	wantDockerArgs := []string{"GATELY_TAGS=" + r.Tags, "GATELY_LOCALES=zh-CN", "WITH_DOCKER_CLI=0", "WITH_NFTABLES=0"}
+	if !slices.Equal(r.DockerArgs, wantDockerArgs) {
+		t.Fatalf("反代精简版的镜像构建参数不对: %v", r.DockerArgs)
+	}
+	normal, err := resolveBuild(m, "ddns", "zh", "", false)
+	if err != nil || normal.Profile == r.Profile || slices.Contains(strings.Split(normal.Tags, ","), "ipv6_proxy_lite") {
+		t.Fatalf("普通 DDNS 构建应继续包含端口转发: %+v, %v", normal, err)
+	}
+	if _, err := resolveBuild(m, "all", "", "", true); err == nil {
+		t.Fatal("精简版与自选模块冲突")
+	}
+}
+
 // -version 只接受 v 开头的数字版本号，不能借此注入链接器参数或改写产物路径。
 func TestBuildRejectsBadVersion(t *testing.T) {
 	for _, v := range []string{"", "0.6.4", "v1 -X x.y=z", "../../x", "v0.6.4-rc1", "v1"} {

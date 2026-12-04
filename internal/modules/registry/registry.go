@@ -2,7 +2,7 @@
 //
 // 可选模块各自放在带 build tag 的文件中（例如 mod_waf.go 带 //go:build !no_waf），
 // 默认构建包含全部模块；定制构建通过 -tags no_waf,no_smb 等去掉不需要的模块。
-// 端口转发、Web 服务与 SSL 证书是核心模块，始终编译。
+// Web 服务与 SSL 证书始终编译；端口转发只在反代精简版中省略。
 package registry
 
 import (

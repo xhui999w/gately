@@ -5,6 +5,7 @@
 // 用法（在仓库根目录执行）：
 //
 //	go run ./tools/custombuild resolve -modules ddns,frp,guard -lang cjk-en -targets linux-arm64
+//	go run ./tools/custombuild resolve -ipv6-proxy-lite -targets docker
 //	go run ./tools/custombuild build -version v0.6.4 -modules ddns,frp -lang zh -targets linux-arm64,fnos-arm -out dist
 //
 // 体积数据（baseSizeKB 与各模块、语言档位的 sizeKB）由 measure 实测，发版前运行一次并提交：
@@ -13,7 +14,7 @@
 //
 // measure 会重新构建 web/dist（按各语言档位裁剪，结束时恢复全部语言），逐项编译 linux/arm64 并取体积差。
 //
-// -modules 为要包含的可选模块（逗号分隔，all 表示全部，留空表示只有核心模块），核心模块总是包含。
+// -modules 为要包含的可选模块（逗号分隔，all 表示全部，留空表示只有核心模块）。
 // resolve 输出一行 JSON，字段见 resolved；build 的产物见 build.go。
 package main
 
@@ -67,7 +68,7 @@ type resolved struct {
 	Tags string `json:"tags"`
 	// Locales 为前端构建的 GATELY_LOCALES，逗号分隔
 	Locales string `json:"locales"`
-	// Profile 是这组选项的组合键：sha256("lang=<档位>;modules=<排序后的模块>") 的前 12 位十六进制，
+	// Profile 是构建选项的 SHA-256 摘要的前 12 位十六进制，
 	// 构建器用它命名产物、判断是否已经构建过
 	Profile string `json:"profile"`
 	// Targets 为要构建的目标，按传入顺序
@@ -86,7 +87,8 @@ func main() {
 	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
 	path := fs.String("manifest", "modules.json", "modules.json 路径")
 	mods := fs.String("modules", "", "要包含的可选模块，逗号分隔；all 表示全部，留空表示只有核心模块")
-	lang := fs.String("lang", "all", "语言档位：zh / cjk-en / all")
+	proxyLite := fs.Bool("ipv6-proxy-lite", false, "只构建动态域名、Web 服务和 SSL 证书，默认仅简体中文")
+	lang := fs.String("lang", "", "语言档位：zh / cjk-en / all（默认 all，反代精简版默认 zh）")
 	targets := fs.String("targets", "", "构建目标 ID，逗号分隔，见 modules.json 的 targets")
 	version := fs.String("version", "", "build：版本号，例如 v0.6.4")
 	out := fs.String("out", "dist", "build：产物目录")
@@ -117,7 +119,7 @@ func main() {
 		}
 		return
 	}
-	r, err := resolve(m, *mods, *lang, *targets)
+	r, err := resolveBuild(m, *mods, *lang, *targets, *proxyLite)
 	if err != nil {
 		fail(err)
 	}
@@ -137,6 +139,30 @@ func main() {
 func fail(err error) {
 	fmt.Fprintln(os.Stderr, "custombuild:", err)
 	os.Exit(1)
+}
+
+func resolveBuild(m manifest, modules, lang, targets string, proxyLite bool) (resolved, error) {
+	if !proxyLite {
+		if lang == "" {
+			lang = "all"
+		}
+		return resolve(m, modules, lang, targets)
+	}
+	if strings.TrimSpace(modules) != "" {
+		return resolved{}, errors.New("-ipv6-proxy-lite 不能与 -modules 同时使用")
+	}
+	if lang == "" {
+		lang = "zh"
+	}
+	r, err := resolve(m, "ddns", lang, targets)
+	if err != nil {
+		return resolved{}, err
+	}
+	r.Tags += ",ipv6_proxy_lite"
+	r.DockerArgs[0] = "GATELY_TAGS=" + r.Tags
+	// 精简版与普通 DDNS 定制构建使用不同的产物标识。
+	r.Profile = profileKey("ipv6_proxy_lite;" + r.Profile)
+	return r, nil
 }
 
 // resolve 校验选项并补齐依赖。传入核心模块时忽略；未知的模块、语言档位或构建目标返回错误。
@@ -232,7 +258,11 @@ func resolve(m manifest, mods, lang, targets string) (resolved, error) {
 	}
 	sorted := slices.Clone(r.Modules)
 	slices.Sort(sorted)
-	sum := sha256.Sum256([]byte("lang=" + lang + ";modules=" + strings.Join(sorted, ",")))
-	r.Profile = hex.EncodeToString(sum[:])[:12]
+	r.Profile = profileKey("lang=" + lang + ";modules=" + strings.Join(sorted, ","))
 	return r, nil
+}
+
+func profileKey(options string) string {
+	sum := sha256.Sum256([]byte(options))
+	return hex.EncodeToString(sum[:])[:12]
 }

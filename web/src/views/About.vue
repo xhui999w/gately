@@ -312,6 +312,9 @@ const languageNames = computed(() => locales.map((l) => l.name).join(' · '))
 // 在构建器中按本程序的模块与语言档位生成新版本（语言档位：只有简体中文、简繁英三种、全部）
 const rebuildUrl = computed(() => {
   const b = info.value?.build
+  if (b?.absent?.some((m) => m.id === 'portforward')) {
+    return 'https://github.com/xhui999w/gately/blob/ipv6-proxy-lite/docs/ipv6-proxy-lite.md#构建'
+  }
   const lang = locales.length === 1 ? 'zh' : locales.length === 3 ? 'cjk-en' : 'all'
   const q = new URLSearchParams({ modules: (b?.modules ?? []).join(','), lang })
   return `https://build.gately.cn/?${q}`
