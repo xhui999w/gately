@@ -28,6 +28,9 @@ type Settings struct {
 	Mirrors []string `json:"mirrors"`
 	// Registries 是私有仓库认证信息，拉取与推送时通过 X-Registry-Auth 传给 Docker
 	Registries []Registry `json:"registries"`
+	// Proxy 是模块级网络代理，用于拉取镜像、升级与检查更新：空值不使用，direct 直连，update 使用全局更新代理，
+	// 或 http://、https://、socks5:// 地址。由 Gately 经代理下载镜像后导入守护进程，守护进程无需配置代理
+	Proxy string `json:"proxy"`
 	// AutoCheckHours 大于 0 时按该间隔自动检查容器镜像更新
 	AutoCheckHours int `json:"autoCheckHours"`
 }
@@ -44,6 +47,38 @@ type UpdateInfo struct {
 	Checked   time.Time `json:"checked"`
 	HasUpdate bool      `json:"hasUpdate"`
 	Error     string    `json:"error,omitempty"`
+	// Skipped 非空表示该容器的镜像无法检查更新：local 为本地构建、仓库中不存在的镜像，pinned 为引用里固定了摘要（@sha256:）的镜像
+	Skipped string `json:"skipped,omitempty"`
+}
+
+// 镜像无法检查更新的原因，对应 UpdateInfo.Skipped。
+const (
+	skipLocal  = "local"
+	skipPinned = "pinned"
+)
+
+// skipError 表示容器的镜像不是可检查更新的远程镜像，Reason 为 skipLocal 或 skipPinned。
+type skipError struct {
+	Reason string
+	Ref    string
+}
+
+func (e *skipError) Error() string {
+	if e.Reason == skipPinned {
+		return "镜像引用固定了摘要，无法检查更新: " + e.Ref
+	}
+	return "本地镜像，仓库中不存在，无法检查更新: " + e.Ref
+}
+
+// isRepoMissing 判断拉取错误是否表示仓库里没有这个镜像（或需要登录才能看到）。
+func isRepoMissing(err error) bool {
+	msg := strings.ToLower(err.Error())
+	for _, k := range []string{"pull access denied", "repository does not exist", "manifest unknown", "requested access to the resource is denied"} {
+		if strings.Contains(msg, k) {
+			return true
+		}
+	}
+	return false
 }
 
 // Module 是 Docker 管理模块。
@@ -198,9 +233,19 @@ func (m *Module) checkUpdateMemo(ctx context.Context, c *Client, id string, memo
 	if err != nil {
 		return false, "", err
 	}
+	// 引用里固定了摘要：拉取只会得到同一个镜像，检查更新没有意义
+	if strings.Contains(ref, "@sha256:") {
+		return false, "", &skipError{Reason: skipPinned, Ref: ref}
+	}
 	latest, ok := memo[ref]
 	if !ok {
 		if err := m.pullImageWithMirrors(ctx, c, ref, nil); err != nil {
+			// 仓库里找不到该镜像，且本地镜像没有仓库摘要（从未从仓库拉取过），说明是本地构建的镜像
+			if isRepoMissing(err) {
+				if digests, found, derr := c.ImageRepoDigests(ctx, ref); derr == nil && found && len(digests) == 0 {
+					return false, "", &skipError{Reason: skipLocal, Ref: ref}
+				}
+			}
 			return false, "", fmt.Errorf("拉取 %s 失败: %w", ref, err)
 		}
 		latest, err = c.ImageID(ctx, ref)

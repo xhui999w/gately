@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/wangwanjie/gately/internal/outbound"
 )
@@ -42,7 +43,18 @@ type Provider struct {
 	// Proxy 为服务器访问该提供方（换取令牌、查询用户信息、读取发现文档）时使用的代理，
 	// 支持 http://、https://、socks5://，留空直连。只作用于本登录方式，不影响 Gately 其他功能
 	Proxy string `json:"proxy"`
+	// IdentityClaim 指定 OIDC 登录用哪个字段作为身份主标识：auto（默认，邮箱已验证用邮箱，否则用 sub）、
+	// email（只认已验证邮箱）、preferred_username、sub。只对 OIDC 与 Google 类型生效
+	IdentityClaim string `json:"identityClaim"`
 }
+
+// 身份主标识字段的取值。
+const (
+	ClaimAuto              = "auto"
+	ClaimEmail             = "email"
+	ClaimPreferredUsername = "preferred_username"
+	ClaimSub               = "sub"
+)
 
 // Endpoints 是各提供方的固定端点，测试时可替换。
 var Endpoints = struct {
@@ -93,10 +105,20 @@ func (p *Provider) Validate() error {
 			return fmt.Errorf("第三方登录 %s 的代理地址需为 http://、https:// 或 socks5:// 开头的地址，例如 http://127.0.0.1:7890", p.Key)
 		}
 	}
+	p.IdentityClaim = strings.ToLower(strings.TrimSpace(p.IdentityClaim))
+	switch p.IdentityClaim {
+	case "", ClaimAuto, ClaimEmail, ClaimPreferredUsername, ClaimSub:
+	default:
+		return fmt.Errorf("第三方登录 %s 的身份标识字段 %q 无效，可选 auto、email、preferred_username、sub", p.Key, p.IdentityClaim)
+	}
 	switch p.Type {
 	case TypeGitHub, TypeQQ:
 	case TypeGoogle:
 		p.Issuer = GoogleIssuer
+		// Google 的用户信息不返回 preferred_username，选它会让所有人都无法登录
+		if p.IdentityClaim == ClaimPreferredUsername {
+			return fmt.Errorf("第三方登录 %s 是 Google，Google 不提供 preferred_username，请选择自动、邮箱或 sub", p.Key)
+		}
 	case TypeOIDC:
 		if !strings.HasPrefix(p.Issuer, "https://") {
 			return fmt.Errorf("第三方登录 %s 的 Issuer 需为 https 地址", p.Key)
@@ -309,29 +331,116 @@ func (p Provider) githubIdentity(ctx context.Context, token string) (Identity, e
 
 func (p Provider) oidcIdentity(ctx context.Context, userinfo, token string) (Identity, error) {
 	var u struct {
-		Email         string          `json:"email"`
-		EmailVerified json.RawMessage `json:"email_verified"`
-		Sub           string          `json:"sub"`
+		Email             string          `json:"email"`
+		EmailVerified     json.RawMessage `json:"email_verified"`
+		Sub               string          `json:"sub"`
+		PreferredUsername string          `json:"preferred_username"`
 	}
 	if err := getJSON(ctx, p.client(), userinfo, token, &u); err != nil {
 		return Identity{}, fmt.Errorf("解析用户信息失败: %w", err)
 	}
-	if u.Sub == "" && u.Email == "" {
-		return Identity{}, errors.New("未获取到用户标识")
+	return buildOIDCIdentity(p.Key, p.IdentityClaim, u.Sub, u.Email, string(u.EmailVerified), u.PreferredUsername)
+}
+
+// safeIdentityValue 判断标识能否安全地写入允许列表与日志：不含空白与控制字符、不含 #、不是通配 *，且不超长。
+func safeIdentityValue(v string) bool {
+	if v == "" {
+		return true
 	}
-	// 未验证的邮箱不可信，只使用 sub；部分提供方把 email_verified 编码为字符串，只有明确为 true 时才采用邮箱
-	verified := string(u.EmailVerified) == "true" || string(u.EmailVerified) == `"true"`
-	if u.Email != "" && verified {
-		id := Identity{Provider: p.Key, Primary: strings.ToLower(u.Email)}
-		if u.Sub != "" {
-			id.Aliases = []string{u.Sub}
+	if v == "*" || len(v) > 256 {
+		return false
+	}
+	for _, r := range v {
+		if unicode.IsSpace(r) || unicode.IsControl(r) || r == '#' {
+			return false
 		}
-		return id, nil
 	}
-	if u.Sub == "" {
+	return true
+}
+
+// buildOIDCIdentity 按身份标识字段生成身份。主标识固定取所选字段；别名只收集 sub 与已验证邮箱，
+// 允许列表写主标识或这两种之一都能匹配。preferred_username 通常可由用户自行修改，只在被选为主标识时参与匹配。
+// 未验证的邮箱不可信，既不作主标识也不作别名；部分提供方把 email_verified 编码为字符串，只有明确为 true 时才采用邮箱。
+func buildOIDCIdentity(key, claim, sub, email, emailVerified, username string) (Identity, error) {
+	sub = strings.TrimSpace(sub)
+	username = strings.TrimSpace(username)
+	email = strings.ToLower(strings.TrimSpace(email))
+	if emailVerified != "true" && emailVerified != `"true"` {
+		email = ""
+	}
+	// 来自提供方的标识会写进日志、登录提示和允许列表：含空白、控制字符、# 或为单独的 * 的值会与列表语法冲突
+	// （例如用户名为 * 时被当成通配项），按不可信处理：作别名直接丢弃，作主标识则拒绝登录
+	// sub 含非法字符时记下原因，按 sub 识别时给出准确的错误，而不是误报“未返回 sub”
+	subUnsafe := sub != "" && !safeIdentityValue(sub)
+	if subUnsafe {
+		sub = ""
+	}
+	if !safeIdentityValue(email) {
+		email = ""
+	}
+	if claim == ClaimPreferredUsername && username != "" && !safeIdentityValue(username) {
+		return Identity{}, errors.New("身份提供方返回的 preferred_username 含空白、# 或为 *，无法作为身份标识")
+	}
+	var primary string
+	switch claim {
+	case ClaimEmail:
+		if email == "" {
+			return Identity{}, errors.New("身份提供方未返回已验证的邮箱（email 缺失或 email_verified 不为 true），无法按邮箱识别")
+		}
+		primary = email
+	case ClaimPreferredUsername:
+		if username == "" {
+			return Identity{}, errors.New("身份提供方未返回 preferred_username，无法按用户名识别")
+		}
+		// 用户名多数提供方允许用户自行修改。形如邮箱的用户名只有等于本人已验证的邮箱时才采用，
+		// 否则把用户名改成他人的邮箱就能命中允许列表里他人的邮箱条目
+		if strings.Contains(username, "@") && !strings.EqualFold(username, email) {
+			return Identity{}, errors.New("身份提供方返回的 preferred_username 形如邮箱，但与已验证的邮箱不一致，按用户名识别时拒绝登录")
+		}
+		// Gitea、GitLab 等用数字 ID 作 sub：纯数字的用户名可能等于他人的 sub，从而命中允许列表里他人的 sub 条目
+		if isAllDigits(username) && username != sub {
+			return Identity{}, errors.New("身份提供方返回的 preferred_username 为纯数字，可能与其他用户的 sub 混淆，按用户名识别时拒绝登录")
+		}
+		primary = username
+	case ClaimSub:
+		if subUnsafe {
+			return Identity{}, errors.New("身份提供方返回的 sub 含空白、# 或为 *，无法作为身份标识")
+		}
+		if sub == "" {
+			return Identity{}, errors.New("身份提供方未返回 sub，无法识别")
+		}
+		primary = sub
+	default:
+		// auto：邮箱已验证用邮箱，否则用 sub
+		if email != "" {
+			primary = email
+		} else {
+			primary = sub
+		}
+	}
+	if primary == "" {
 		return Identity{}, errors.New("未获取到用户标识")
 	}
-	return Identity{Provider: p.Key, Primary: u.Sub}, nil
+	id := Identity{Provider: key, Primary: primary}
+	for _, a := range []string{sub, email} {
+		if a != "" && !strings.EqualFold(a, primary) {
+			id.Aliases = append(id.Aliases, a)
+		}
+	}
+	return id, nil
+}
+
+// isAllDigits 判断 s 是否非空且只由 ASCII 数字组成。
+func isAllDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // exchangeQQ 走 QQ 互联流程：换取令牌后通过 /me 取得 openid。

@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -26,6 +27,7 @@ import (
 	"github.com/wangwanjie/gately/internal/nettraffic"
 	"github.com/wangwanjie/gately/internal/outbound"
 	"github.com/wangwanjie/gately/internal/resolver"
+	"github.com/wangwanjie/gately/internal/servername"
 	"github.com/wangwanjie/gately/internal/sysstat"
 	"github.com/wangwanjie/gately/internal/thirdauth"
 )
@@ -76,6 +78,13 @@ type Settings struct {
 	Language string `json:"language"`
 	// UILanguage 为最近一次登录管理界面时界面使用的语言，由服务端在登录成功时记录，客户端提交的值被忽略
 	UILanguage string `json:"uiLanguage,omitempty"`
+	// ServerName 为自定义的服务器名称：概览页展示，通知、邮件、Webhook 等需要区分服务器的地方统一使用；
+	// 为空时使用系统主机名
+	ServerName string `json:"serverName"`
+	// SecurityAck 为管理员确认接受、不再提醒的安全评分待加固项（检查项 ID 排序后以逗号连接）。
+	// 评分为“建议加固”且待加固项都在其中时不再显示顶部提醒；出现新的待加固项或进入高风险时照常提醒。
+	// 只由 PUT /api/system/security/ack 修改
+	SecurityAck string `json:"securityAck,omitempty"`
 	// TimeZone 为 IANA 时区名，例如 Asia/Shanghai；为空使用系统时区
 	TimeZone string `json:"timeZone"`
 	// DNSServers 为自定义 DNS 服务器，影响所有出站域名解析（DDNS、Webhook、ACME 等）；
@@ -136,6 +145,31 @@ const (
 	maxLogDirLen = 1024
 )
 
+// validateSafePath 校验已规范化的安全入口，空值表示不启用
+func validateSafePath(p string) error {
+	if p == "" {
+		return nil
+	}
+	if p == "/api" || strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, "/assets") || strings.ContainsAny(p, " ?#") {
+		return errors.New("安全入口不能以 /api、/assets 开头，且不能包含空格、? 或 #")
+	}
+	if len(p) < 4 {
+		return errors.New("安全入口至少 3 个字符")
+	}
+	return nil
+}
+
+// forFile 返回写入配置文件的设置：被命令行覆盖的字段换回配置文件中的值
+func (a *App) forFile(s Settings) Settings {
+	if a.opts.Listen != "" {
+		s.Listen = a.fileListen
+	}
+	if a.opts.SafePath != "" {
+		s.SafePath = a.fileSafePath
+	}
+	return s
+}
+
 func (s *Settings) normalize() {
 	if s.Listen == "" {
 		s.Listen = DefaultListen
@@ -175,6 +209,8 @@ func (s *Settings) normalize() {
 	s.ThirdLogin.Normalize()
 	s.Language = i18n.Normalize(s.Language)
 	s.UILanguage = i18n.Normalize(s.UILanguage)
+	// 名称不合法时留给 Validate 报错，这里只去空白
+	s.ServerName = strings.TrimSpace(s.ServerName)
 	// 去空、去重并排序，便于比较是否变化
 	var off []string
 	for _, id := range s.DisabledModules {
@@ -192,6 +228,9 @@ func (s *Settings) normalize() {
 // Validate 校验设置。
 func (s *Settings) Validate() error {
 	s.normalize()
+	if _, err := servername.Normalize(s.ServerName); err != nil {
+		return err
+	}
 	for _, addr := range []string{s.Listen, s.HTTPSListen} {
 		if addr == "" {
 			continue
@@ -209,13 +248,8 @@ func (s *Settings) Validate() error {
 	if s.ForceHTTPS && s.HTTPSListen == "" {
 		return errors.New("强制 HTTPS 需要先设置 HTTPS 监听地址")
 	}
-	if s.SafePath != "" {
-		if s.SafePath == "/api" || strings.HasPrefix(s.SafePath, "/api/") || strings.HasPrefix(s.SafePath, "/assets") || strings.ContainsAny(s.SafePath, " ?#") {
-			return errors.New("安全入口不能以 /api、/assets 开头，且不能包含空格、? 或 #")
-		}
-		if len(s.SafePath) < 4 {
-			return errors.New("安全入口至少 3 个字符")
-		}
+	if err := validateSafePath(s.SafePath); err != nil {
+		return err
 	}
 	if err := validateDeny(s); err != nil {
 		return err
@@ -288,6 +322,7 @@ func (a *App) applyRuntime() {
 	s := a.settingsSnapshot()
 	i18n.SetServerLang(s.Language)
 	i18n.SetUILang(s.UILanguage)
+	servername.Set(s.ServerName)
 	a.auth.SetLimits(s.MaxLoginFailures, time.Duration(s.LockMinutes)*time.Minute)
 	a.applyLoginBudget(s)
 	// 已通过 Validate，解析不会失败
@@ -425,10 +460,18 @@ func (a *App) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	next.LegacyAPIToken = old.LegacyAPIToken
 	// 界面语言只由登录记录，不随表单提交改变
 	next.UILanguage = old.UILanguage
+	// 服务器名称只由 PUT /api/system/server-name 修改：设置页提交的是打开页面时读到的旧值，
+	// 期间在概览页改过名的话会被改回去
+	next.ServerName = old.ServerName
+	// 安全评分的忽略记录只由 PUT /api/system/security/ack 修改，设置页提交的旧值不能把它改回去
+	next.SecurityAck = old.SecurityAck
 	// 命令行 -listen 覆盖时（如 OpenWrt 的 LuCI 中设置了端口）：没改监听地址就保留配置文件中的原地址；
 	// 在界面上改了则写入配置文件，运行中仍以覆盖值为准，去掉覆盖后生效
 	if a.opts.Listen != "" && next.Listen == old.Listen {
 		next.Listen = a.fileListen
+	}
+	if a.opts.SafePath != "" && next.SafePath == old.SafePath {
+		next.SafePath = a.fileSafePath
 	}
 	if err := a.store.Save(settingsName, next); err != nil {
 		a.settingsMu.Unlock()
@@ -438,6 +481,10 @@ func (a *App) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	if a.opts.Listen != "" {
 		a.fileListen = next.Listen
 		next.Listen = old.Listen
+	}
+	if a.opts.SafePath != "" {
+		a.fileSafePath = next.SafePath
+		next.SafePath = old.SafePath
 	}
 	a.settings = next
 	a.settingsMu.Unlock()
@@ -608,11 +655,7 @@ func (a *App) setUILanguage(lang string) error {
 	}
 	next := a.settings
 	next.UILanguage = lang
-	// 命令行 -listen 覆盖时写回配置文件中的原地址
-	if a.opts.Listen != "" {
-		next.Listen = a.fileListen
-	}
-	if err := a.store.Save(settingsName, next); err != nil {
+	if err := a.store.Save(settingsName, a.forFile(next)); err != nil {
 		return err
 	}
 	a.settings.UILanguage = lang
@@ -640,4 +683,83 @@ func (a *App) handleUILanguage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.OK(w, map[string]string{"uiLanguage": lang})
+}
+
+// handleServerName 修改自定义服务器名称（概览页就地编辑），留空恢复为系统主机名。
+// 单独成接口：概览页只需改这一项，不必带上全部全局设置，也不触发设置页的访问确认与回滚流程。
+func (a *App) handleServerName(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ServerName string `json:"serverName"`
+	}
+	if err := httpx.ReadJSON(r, &req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "%v", err)
+		return
+	}
+	name, err := servername.Normalize(req.ServerName)
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "%v", err)
+		return
+	}
+	if err := a.setServerName(name); err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "保存失败: %v", err)
+		return
+	}
+	a.sysLogs.Add(logbuf.LevelInfo, "settings", "服务器名称已更新")
+	httpx.OK(w, map[string]string{"serverName": servername.Get(), "custom": name})
+}
+
+// setServerName 保存自定义服务器名称并立即生效；名称没变时不写配置文件。
+func (a *App) setServerName(name string) error {
+	a.settingsMu.Lock()
+	defer a.settingsMu.Unlock()
+	if a.settings.ServerName == name {
+		servername.Set(name)
+		return nil
+	}
+	next := a.settings
+	next.ServerName = name
+	if err := a.store.Save(settingsName, a.forFile(next)); err != nil {
+		return err
+	}
+	a.settings.ServerName = name
+	servername.Set(name)
+	return nil
+}
+
+// migrateLegacyServerName 把通知中心里单独设置的服务器名称迁移为全局服务器名称。
+// 只在全局名称为空时迁移；无论是否迁移都从通知配置中删掉旧字段（例如恢复了旧版本的备份），
+// 避免用户清空全局名称后旧值又冒出来。
+func (a *App) migrateLegacyServerName() {
+	var raw map[string]json.RawMessage
+	if ok, err := a.store.Load("notify", &raw); err != nil || !ok {
+		return
+	}
+	var cfg map[string]json.RawMessage
+	if json.Unmarshal(raw["settings"], &cfg) != nil {
+		return
+	}
+	var legacy string
+	if json.Unmarshal(cfg["serverName"], &legacy) != nil {
+		return
+	}
+	delete(cfg, "serverName")
+	if b, err := json.Marshal(cfg); err == nil {
+		raw["settings"] = b
+		if err := a.store.Save("notify", raw); err != nil {
+			a.sysLogs.Add(logbuf.LevelWarn, "settings", "清理通知中心的旧服务器名称失败: "+err.Error())
+			return
+		}
+	}
+	if a.settings.ServerName != "" {
+		return
+	}
+	name, err := servername.Normalize(legacy)
+	if err != nil || name == "" {
+		return
+	}
+	if err := a.setServerName(name); err != nil {
+		a.sysLogs.Add(logbuf.LevelWarn, "settings", "迁移通知中心的服务器名称失败: "+err.Error())
+		return
+	}
+	a.sysLogs.Add(logbuf.LevelInfo, "settings", "已把通知中心的服务器名称迁移为全局服务器名称")
 }

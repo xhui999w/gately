@@ -37,14 +37,15 @@ Alibaba Cloud, Cloudflare, Tencent Cloud, DNSPod, Huawei Cloud, GoDaddy, Porkbun
 ## TTL, estado del proxy de Cloudflare y callback personalizado {#ttl}
 
 - **TTL**: con TTL 0, los registros nuevos reciben el valor predeterminado del proveedor (varía según el proveedor, por ejemplo 1, es decir «Automático», en Cloudflare), y las actualizaciones conservan el TTL existente o usan el predeterminado según la API del proveedor; con TTL 0, un registro cuyo valor no ha cambiado no se reescribe solo porque su TTL sea distinto en el proveedor.
-- **Estado del proxy de Cloudflare**: con Cloudflare como proveedor, «Estado del proxy» admite `true` o `false`, y cada sincronización pone el proxy (nube naranja) de los registros existentes en ese valor; vacío deja sin tocar el estado del proxy de los registros existentes, y los registros nuevos se crean sin proxy. Los registros con proxy usan siempre TTL 1 (Automático).
+- **Estado del proxy de Cloudflare**: con Cloudflare como proveedor, «Estado del proxy» en la pestaña Básico ofrece «No cambiar», «Con proxy (nube naranja)» y «Solo DNS (nube gris)». Con proxy o Solo DNS pone los registros existentes en ese estado en cada sincronización; «No cambiar» deja sin tocar el estado del proxy de los registros existentes, y los nuevos se crean sin proxy. En la pestaña Registros cada registro A, AAAA o CNAME puede ponerse además en Con proxy o Solo DNS, por encima del ajuste de la tarea; el valor predeterminado es «Según tarea». Con el proxy activo los visitantes llegan a Cloudflare y solo funcionan los puertos HTTP/HTTPS habituales; para un NAS personal lo normal es Solo DNS. Tras cambiarlo y guardar, la siguiente comprobación vuelve a sincronizar. Los registros con proxy usan siempre TTL 1 (Automático).
 - **Callback personalizado**: la dirección de callback, las cabeceras y el cuerpo pueden usar las variables `{ip}`, `{domain}` (dominio completo), `{subDomain}` (registro de host), `{zone}` (dominio raíz), `{recordType}`, `{ttl}` (600 cuando el TTL es 0) y `{timestamp}` (hora Unix actual en segundos); los valores que van en la dirección se codifican como URL.
 
 ## Cómo se obtiene la IP
 
 - **URL**: solicita una dirección de consulta de IP pública (sustitúyela por el servicio que prefieras o aloja el tuyo);
 - **Interfaz de red**: lee directamente la dirección de una interfaz de red concreta, adecuado para dispositivos que tienen IP pública;
-- **Comando**: ejecuta un comando y usa su salida, adecuado para configuraciones de red poco habituales.
+- **Comando**: ejecuta un comando y usa su salida, adecuado para configuraciones de red poco habituales;
+- **Concesión DHCPv6** (solo IPv6): cuando Gately se ejecuta en un router OpenWrt, toma la dirección IPv6 actual de un dispositivo de la LAN de las concesiones DHCPv6 de odhcpd según su DUID, para crear registros AAAA de dispositivos de la LAN. Al editar la tarea, elige el dispositivo en la lista de concesiones (muestra nombre de host, DUID y dirección actual) o introduce el DUID directamente si el dispositivo está desconectado. Las concesiones se leen primero con `ubus call dhcp ipv6leases` y, si no es posible, del archivo de concesiones de odhcpd (`dhcp.odhcpd.leasefile`, por defecto `/tmp/odhcpd.leases`). Con la expresión regular de filtro vacía solo se usan direcciones públicas; para usar una ULA (`fd00::/8`) o una dirección de enlace local, selecciónala con una expresión como `^fd`. Si el dispositivo tiene varias direcciones, se prefiere la de mayor vigencia restante.
 
 Se admiten tanto IPv4 como IPv6.
 
@@ -81,6 +82,8 @@ Las líneas que duplican registros existentes se omiten. Las líneas no válidas
 ## Notificaciones
 
 Se puede llamar a un webhook cuando cambia la IP o falla una sincronización. Si la dirección de retorno no es accesible directamente, en «Proxy» del webhook se puede elegir el proxy global de actualizaciones o indicar una dirección de proxy `http://`, `https://` o `socks5://`; las peticiones HTTP del traversal STUN y de las tareas programadas tienen la misma opción.
+
+**Enviar prueba**, bajo la pestaña Webhook, lo llama una vez con lo que está rellenado ahora (sin necesidad de guardarlo ni activarlo): IPv4 / IPv6 se obtienen de las fuentes de IP de la tarea y las variables de dominio como `{successDomains}` usan como ejemplo los registros activados de la tarea. La ventana de resultado muestra el valor de cada variable (los que aún no pueden obtenerse se marcan como «Ejemplo»), la solicitud realmente enviada (URL, cabeceras y cuerpo tras la sustitución) y la respuesta, y señala los nombres de variable mal escritos y las reglas STUN referenciadas que aún no tienen dirección pública.
 
 La notificación de fallo de sincronización (`ddns.failed`) solo se envía tras 3 rondas fallidas consecutivas, o 2 rondas fallidas que abarquen más de 5 minutos, y solo una vez por racha de fallos; una sincronización correcta reinicia la cuenta. El registro sigue anotando todos los fallos. Las llamadas a la API del proveedor DNS que fallan con HTTP 5xx, tiempo de espera o error de conexión se reintentan en el momento hasta 2 veces con una breve espera; los 4xx no se reintentan.
 

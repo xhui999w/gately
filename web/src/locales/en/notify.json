@@ -37,6 +37,14 @@
   "deviceKey": "Device key",
   "serviceUrl": "Service URL",
   "barkUrlPlaceholder": "Leave empty to use https://api.day.app",
+  "barkCipher": "Push encryption",
+  "barkCipherOff": "Off",
+  "barkCipherKey": "Encryption key",
+  "barkCipherKeyPlaceholder": "16, 24 or 32 characters",
+  "barkCipherKeyHelp": "The mode and key must match the Push Encryption settings in the Bark app. Key length selects the algorithm: 16 bytes AES-128, 24 bytes AES-192, 32 bytes AES-256.",
+  "barkCipherAlgo": "Using {algo} ({n} bytes)",
+  "barkCipherBadLen": "The key is {n} bytes; it must be 16, 24 or 32 bytes",
+  "barkCipherEcbWarn": "In ECB mode identical pushes encrypt to identical ciphertext, so an observer can tell which pushes repeat. Use GCM unless your Bark client only supports ECB.",
   "server": "Server",
   "security": "Encryption",
   "starttls": "STARTTLS (587)",
@@ -47,8 +55,10 @@
   "port": "Port",
   "user": "Username",
   "password": "Password",
-  "from": "Sender",
+  "from": "Sender address",
   "fromPlaceholder": "Leave empty to use the username",
+  "fromName": "Sender name",
+  "fromNamePlaceholder": "Optional, e.g. Gately; shown as the sender in the inbox",
   "to": "Recipients",
   "toPlaceholder": "Separate multiple with commas",
   "botUrl": "Bot URL",
@@ -75,6 +85,8 @@
   "accessToken": "Access token (optional)",
   "appToken": "App token",
   "userKey": "User key",
+  "wpushChannels": "Receiving channels",
+  "wpushChannelsHelp": "Empty sends to the WeChat official account (wechat). You can pick several, such as app, dingtalk or feishu, after binding them in the WPush console. sms and mail cost WPush credits per message.",
   "webhookUrl": "Webhook URL",
   "template": "Template",
   "tpl": {
@@ -112,8 +124,6 @@
     }
   },
   "settings": "Notification settings",
-  "serverName": "Server name",
-  "serverNameHelp": "Shown in the title and body of every notification so you can tell which server sent it; leave empty to use the hostname (this machine: {host}). Webhook templates can use the {'{'}server{'}'} variable.",
   "proxy": "Proxy",
   "proxyGlobalHelp": "Default proxy for all channels; each channel can set its own or connect directly. Supports http://, https:// and socks5:// proxies; \"Use the global update proxy\" reuses the update proxy from System Settings. Without a proxy, HTTP channels follow HTTPS_PROXY and similar environment variables and email connects directly.",
   "proxyChannelHelp": "For networks where the notification service is only reachable through a proxy. Follows the global proxy in notification settings by default.",
@@ -128,5 +138,6 @@
   "pendingCount": "{n} notifications failed and will be resent when the channel recovers:",
   "clearPending": "Clear",
   "clearPendingConfirm": "Clear all pending notifications? They will not be resent.",
-  "pendingCleared": "Pending notifications cleared"
+  "pendingCleared": "Pending notifications cleared",
+  "testWebhookHelp": "Sends a test notification with what is filled in now (no need to save first) and shows the variable values and the result; not added to the delivery history."
 }

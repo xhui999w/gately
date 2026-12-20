@@ -6,6 +6,7 @@
 | --- | --- |
 | `-c` | Konfigurationsverzeichnis; lässt sich auch über die Umgebungsvariable `GATELY_CONFIG_DIR` setzen |
 | `-listen` | Überschreibt die Listen-Adresse der Verwaltungsoberfläche, z. B. `:16680` |
+| `-safe-path` | Überschreibt den Sicherheitseingang der Verwaltungsoberfläche, z. B. `-safe-path /x7k2`. Er hat Vorrang vor dem Wert in der Konfigurationsdatei; beim Speichern anderer Einstellungen bleibt der Dateiwert erhalten, und ein in der Oberfläche geänderter Eingang gilt, sobald der Parameter entfernt ist. Ein ungültiger Wert wird mit einer Warnung im Systemprotokoll ignoriert. Das OpenWrt-LuCI-Plugin setzt damit den Sicherheitseingang |
 | `-apply` | Verzeichnis für deklarative Konfiguration; lässt sich auch über die Umgebungsvariable `GATELY_APPLY_DIR` setzen, siehe unten |
 | `-gateway-socket` | Stellt die Verwaltungsoberfläche zusätzlich auf diesem Unix-Socket bereit, zum Beispiel für das einheitliche fnOS-Gateway |
 | `-gateway-prefix` | Pfadpräfix beim Zugriff über das Gateway, zum Beispiel `/app/gately` |
@@ -30,9 +31,9 @@ Die gesamte Konfiguration liegt im Konfigurationsverzeichnis, mit einer einfache
 `ssl.json` enthält private Zertifikatsschlüssel. Stellen Sie vor dem Einchecken in die Versionsverwaltung sicher, dass das Repository privat ist, oder nehmen Sie die Datei in Ihre Ignore-Liste auf.
 :::
 
-**Einstellungen → Allgemein → Speicherbelegung** zeigt die Kapazität der Partition mit dem Konfigurationsverzeichnis, die Gesamtgröße des Konfigurationsverzeichnisses und die Belegung nach Zweck: Laufzeitprotokolle, Besucher-Audit, Audit-Protokoll der Vorgänge, Konfigurationsverlauf, Konfigurationssicherungen, Schutzdaten, Warteschlange für erneute Benachrichtigungen (`notify/`), Overlay-Netzwerkdaten, IP-Listen, Zertifikate, GeoIP-Datenbank, verwaltete Programme (`bin/`), File-Browser-Daten (`filebrowser/`), Konfigurationsdateien (einschließlich Docker-Compose-Projekte in `compose/`) und Sonstiges, damit Sie sehen, was den Datenträger füllt. Es werden nur Größen gezählt, symbolischen Links wird nicht gefolgt; ein **Protokollverzeichnis** außerhalb des Konfigurationsverzeichnisses wird separat aufgeführt und nicht zu dessen Größe gezählt. Gezählt wird beim Öffnen des Tabs; **Aktualisieren** zählt erneut.
+**Einstellungen → Allgemein → Speicherbelegung** zeigt die Kapazität der Partition mit dem Konfigurationsverzeichnis, die Gesamtgröße des Konfigurationsverzeichnisses und die Belegung nach Zweck: Laufzeitprotokolle, Besucher-Audit, Audit-Protokoll der Vorgänge, Konfigurationsverlauf, Konfigurationssicherungen, Schutzdaten, Warteschlange für erneute Benachrichtigungen (`notify/`), Overlay-Netzwerkdaten, IP-Listen, Zertifikate, GeoIP-Datenbank, verwaltete Programme (`bin/`), File-Browser-Daten (`filebrowser/`), rclone-Mount-Daten und -Cache (`rclone/`), Konfigurationsdateien (einschließlich Docker-Compose-Projekte in `compose/`) und Sonstiges, damit Sie sehen, was den Datenträger füllt. Es werden nur Größen gezählt, symbolischen Links wird nicht gefolgt; ein **Protokollverzeichnis** außerhalb des Konfigurationsverzeichnisses wird separat aufgeführt und nicht zu dessen Größe gezählt. Gezählt wird beim Öffnen des Tabs; **Aktualisieren** zählt erneut.
 
-## Deklarative Konfiguration
+## Deklarative Konfiguration {#apply}
 
 Mit `-apply <Verzeichnis>` kopiert Gately bei jedem Start die Dateien `<Name>.json` aus diesem Verzeichnis in das Konfigurationsverzeichnis; Dateien mit identischem Inhalt werden nicht neu geschrieben. So lässt sich die Konfiguration zentral aus einem Git-Repository, einer Kubernetes-ConfigMap oder einem Deployment-Skript ausrollen.
 
@@ -42,7 +43,7 @@ Mit `-apply <Verzeichnis>` kopiert Gately bei jedem Start die Dateien `<Name>.js
 
 ## Verzeichnis für externe Programme
 
-Tailscale, frp, cloudflared und File Browser betreiben die offiziellen externen Programme. Gately sucht die ausführbare Datei in dieser Reihenfolge:
+Tailscale, frp, cloudflared, File Browser und rclone betreiben die offiziellen externen Programme. Gately sucht die ausführbare Datei in dieser Reihenfolge:
 
 1. dem in den Moduleinstellungen angegebenen Pfad;
 2. dem Unterverzeichnis `bin/` des Konfigurationsverzeichnisses;
@@ -108,6 +109,8 @@ Wenn Sie Gately aus der Ferne über eine Domain verwalten, können Änderungen a
 - ist bei Fristende noch nichts bestätigt, startet Gately neu und stellt beim Start die vorherige Konfiguration wieder her. Die geänderte Fassung bleibt im [Konfigurationsverlauf](/de/docs/guide/audit). Die Seite lädt neu, sobald Gately wieder da ist, und zeigt an, welche Änderungen zurückgesetzt wurden.
 
 Die Bestätigung läuft über einen WebSocket: Der Browser öffnet dafür immer eine neue Verbindung, die also über die geänderte Weiterleitung und die Listener geht. Vor der Änderung geöffnete langlebige Verbindungen erreichen nach einem Hot-Update weiterhin das alte Ziel und beweisen nichts über die neue Konfiguration.
+
+Schlägt der WebSocket für die Bestätigung fehl, sendet die Seite eine gewöhnliche Anfrage, um zu prüfen, ob Gately erreichbar ist. Ist es erreichbar, ist nur die neue WebSocket-Verbindung gescheitert, und der Dialog weist darauf hin, dass ein vorgeschalteter Proxy oder CDN, die Proxy-Einstellungen des Browsers oder Erweiterungen WebSockets blockieren könnten (außer die Änderung betrifft Zertifikate, TLS-Versionen oder Ports, die neue Verbindungen von sich aus scheitern lassen können). „Behalten“ zeigt dann einen passenden Hinweis.
 
 Einstellungen, die erst nach einem Neustart wirken (Listen-Adressen der Oberfläche, Modulschalter), werden beim Neustart aus der Verwaltungsoberfläche erfasst, und die Frist beginnt nach dem Neustart. Startet Gately 3-mal hintereinander ohne Bestätigung (etwa weil die neue Konfiguration den Betrieb verhindert), wird ebenfalls zurückgesetzt. Öffnen Sie die Oberfläche unter einer neuen Adresse, während eine Änderung aussteht, fragt ein Dialog „Behalten“ oder „Jetzt zurücksetzen“.
 

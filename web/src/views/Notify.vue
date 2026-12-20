@@ -145,6 +145,15 @@
           <el-form-item :label="t('notify.variables')">
             <div class="form-help mono">{title} {server} {message} {text} {type} {source} {level} {time}</div>
           </el-form-item>
+          <el-form-item :label="t('hookTest.label')">
+            <HookTestButton
+              kind="webhook"
+              :disabled="!editingChannel.webhook.url.trim()"
+              :templates="webhookTemplates(editingChannel.webhook)"
+              :run="testWebhook"
+            />
+            <div class="form-help">{{ t('notify.testWebhookHelp') }}</div>
+          </el-form-item>
         </template>
 
         <template v-else-if="editingChannel.kind === 'telegram'">
@@ -156,6 +165,20 @@
         <template v-else-if="editingChannel.kind === 'bark'">
           <el-form-item :label="t('notify.deviceKey')"><SecretInput v-model="editingChannel.secret" :reveal="secretReveal" :placeholder="secretHint" /></el-form-item>
           <el-form-item :label="t('notify.serviceUrl')"><el-input v-model="editingChannel.url" :placeholder="t('notify.barkUrlPlaceholder')" /></el-form-item>
+          <el-form-item :label="t('notify.barkCipher')">
+            <el-select :model-value="editingChannel.cipherMode || 'off'" style="width: 180px" data-testid="bark-cipher-mode" @update:model-value="onCipherModeChange">
+              <el-option :label="t('notify.barkCipherOff')" value="off" />
+              <el-option label="GCM" value="GCM" />
+              <el-option label="CBC" value="CBC" />
+              <el-option label="ECB" value="ECB" />
+            </el-select>
+          </el-form-item>
+          <el-form-item v-if="editingChannel.cipherMode" :label="t('notify.barkCipherKey')">
+            <SecretInput v-model="editingChannel.cipherKey" :reveal="cipherKeyReveal" :placeholder="cipherKeyHint || t('notify.barkCipherKeyPlaceholder')" />
+            <div class="form-help" data-testid="bark-cipher-help">{{ barkCipherHelp }}</div>
+            <!-- ECB 不使用 IV，相同明文得到相同密文：选中时提示风险 -->
+            <el-alert v-if="editingChannel.cipherMode === 'ECB'" class="ecb-warn" type="warning" :closable="false" show-icon :title="t('notify.barkCipherEcbWarn')" data-testid="bark-ecb-warn" />
+          </el-form-item>
         </template>
 
         <template v-else-if="editingChannel.kind === 'ntfy'">
@@ -186,6 +209,16 @@
           <el-form-item label="Token"><SecretInput v-model="editingChannel.secret" :reveal="secretReveal" :placeholder="secretHint" /></el-form-item>
         </template>
 
+        <template v-else-if="editingChannel.kind === 'wpush'">
+          <el-form-item label="API Key"><SecretInput v-model="editingChannel.secret" :reveal="secretReveal" :placeholder="secretHint" /></el-form-item>
+          <el-form-item :label="t('notify.wpushChannels')">
+            <el-select v-model="wpushChannels" multiple filterable allow-create default-first-option placeholder="wechat" style="width: 100%" data-testid="wpush-channels">
+              <el-option v-for="c in WPUSH_CHANNELS" :key="c" :label="c" :value="c" />
+            </el-select>
+            <div class="form-help">{{ t('notify.wpushChannelsHelp') }}</div>
+          </el-form-item>
+        </template>
+
         <template v-else-if="editingChannel.kind === 'smtp'">
           <el-form-item :label="t('notify.server')"><el-input v-model="editingChannel.host" placeholder="smtp.example.com" /></el-form-item>
           <el-form-item :label="t('notify.security')">
@@ -203,6 +236,7 @@
           <el-form-item :label="t('notify.user')"><el-input v-model="editingChannel.user" /></el-form-item>
           <el-form-item :label="t('notify.password')"><SecretInput v-model="editingChannel.secret" :reveal="secretReveal" :placeholder="secretHint" /></el-form-item>
           <el-form-item :label="t('notify.from')"><el-input v-model="editingChannel.from" :placeholder="t('notify.fromPlaceholder')" /></el-form-item>
+          <el-form-item :label="t('notify.fromName')"><el-input v-model="editingChannel.fromName" maxlength="64" :placeholder="t('notify.fromNamePlaceholder')" /></el-form-item>
           <el-form-item :label="t('notify.to')"><el-input v-model="editingChannel.target" :placeholder="t('notify.toPlaceholder')" /></el-form-item>
         </template>
 
@@ -227,13 +261,9 @@
       </template>
     </el-dialog>
 
-    <!-- 通知中心的全局设置：服务器名称与各渠道默认使用的代理 -->
+    <!-- 通知中心的全局设置：各渠道默认代理、重试与补推（服务器名称统一在概览页设置） -->
     <el-dialog v-model="settingsVisible" :title="t('notify.settings')" width="560px" :fullscreen="isMobile">
       <el-form label-width="110px" :label-position="labelPosition">
-        <el-form-item :label="t('notify.serverName')">
-          <el-input v-model="settingsDraft.serverName" maxlength="64" clearable :placeholder="settingsHostname" />
-          <div class="form-help">{{ t('notify.serverNameHelp', { host: settingsHostname || '-' }) }}</div>
-        </el-form-item>
         <el-form-item :label="t('notify.proxy')">
           <ProxyInput v-model="settingsDraft.proxy" :owner="settingsDraft" />
           <div class="form-help">{{ t('notify.proxyGlobalHelp') }}</div>
@@ -306,7 +336,9 @@ import { api, errorText } from '../api'
 import { SECRET_MASK, secretOf } from '../secrets'
 import SecretInput from '../components/SecretInput.vue'
 import ProxyInput from '../components/ProxyInput.vue'
+import HookTestButton from '../components/HookTestButton.vue'
 import { proxyLabel } from '../proxy'
+import { webhookTemplates, type HookTestResult } from '../hookTest'
 import PageHeader from '../components/PageHeader.vue'
 import EntityCard from '../components/EntityCard.vue'
 import GroupedList from '../components/GroupedList.vue'
@@ -348,6 +380,10 @@ interface Channel {
   url: string
   secret: string
   hasSecret?: boolean
+  // cipherMode 为 Bark 推送加密模式（GCM、CBC、ECB），留空不加密；cipherKey 的长度决定 AES-128/192/256
+  cipherMode?: string
+  cipherKey?: string
+  hasCipherKey?: boolean
   target: string
   host: string
   port: number
@@ -356,6 +392,7 @@ interface Channel {
   insecureSkipVerify?: boolean
   user: string
   from: string
+  fromName?: string
   webhook: WebhookCfg
   // proxy 为该渠道的代理：留空跟随通知设置，direct 直连，update 使用全局更新代理，或代理地址
   proxy: string
@@ -422,7 +459,17 @@ const kinds = computed(() => [
   { value: 'slack', label: 'Slack' },
   { value: 'serverchan', label: 'Server酱' },
   { value: 'pushplus', label: 'PushPlus' },
+  { value: 'wpush', label: 'WPush' },
 ])
+
+// WPush 的接收渠道代码，保存为逗号分隔的 target；sms、mail 按条扣 WPush 积分
+const WPUSH_CHANNELS = ['wechat', 'app', 'sms', 'mail', 'webhook', 'dingtalk', 'feishu', 'wechat_work', 'clawbot', 'qqbot']
+const wpushChannels = computed<string[]>({
+  get: () => editingChannel.value.target.split(',').map((x) => x.trim()).filter(Boolean),
+  set: (v) => {
+    editingChannel.value.target = v.map((x) => x.trim().toLowerCase()).filter(Boolean).join(',')
+  },
+})
 
 // 内置规则模板：点击后预填表单，仍需选择渠道后保存
 const ruleTemplates = computed(() => [
@@ -481,6 +528,32 @@ const polling = usePolling(load, 15000)
 const channelSecretKey = computed(() => editingChannel.value.key || copyChannelFrom.value?.key)
 const secretReveal = computed(() => secretOf(channelSecretKey.value && `/api/notify/channels/${channelSecretKey.value}/secrets`, 'secret'))
 const secretHint = computed(() => (editingChannel.value.hasSecret ? t('notify.secretSet') : ''))
+// Bark 加密密钥与设备 Key 一样用占位符表示“已设置”，点击显示时取回明文
+const cipherKeyReveal = computed(() => secretOf(channelSecretKey.value && `/api/notify/channels/${channelSecretKey.value}/secrets`, 'cipherKey'))
+const cipherKeyHint = computed(() => (editingChannel.value.hasCipherKey ? t('notify.secretSet') : ''))
+// 按已输入的密钥长度提示当前对应的算法，长度不合法时给出要求
+const barkCipherHelp = computed(() => {
+  const key = editingChannel.value.cipherKey ?? ''
+  if (key === SECRET_MASK) {
+    return t('notify.barkCipherKeyHelp')
+  }
+  const bytes = new TextEncoder().encode(key).length
+  const algo: Record<number, string> = { 16: 'AES-128', 24: 'AES-192', 32: 'AES-256' }
+  if (!key) {
+    return t('notify.barkCipherKeyHelp')
+  }
+  return algo[bytes] ? t('notify.barkCipherAlgo', { algo: algo[bytes], n: bytes }) : t('notify.barkCipherBadLen', { n: bytes })
+})
+// 下拉里「不加密」用 off 表示（空字符串会被显示成占位提示），写回渠道时转成空值；关闭加密时同时清掉密钥输入，
+// 避免残留的占位符或旧值被提交
+function onCipherModeChange(mode: string) {
+  if (mode === 'off') {
+    editingChannel.value.cipherMode = ''
+    editingChannel.value.cipherKey = ''
+    return
+  }
+  editingChannel.value.cipherMode = mode
+}
 // 输入框保留原始文本，回车可正常换行（见 useListText）
 const headersText = useListText(() => editingChannel.value.webhook.headers, (v) => (editingChannel.value.webhook.headers = v), { split: splitLines })
 
@@ -498,9 +571,12 @@ function emptyChannel(): Channel {
     insecureSkipVerify: false,
     user: '',
     from: '',
+    fromName: '',
     webhook: { enable: true, url: '', method: 'POST', headers: [], body: '{"text":"{title}\\n{text}"}', successContent: [], timeout: 0, insecureSkipVerify: false },
     proxy: '',
     remark: '',
+    cipherMode: '',
+    cipherKey: '',
   }
 }
 
@@ -543,6 +619,8 @@ function channelTarget(c: Channel) {
     case 'serverchan':
     case 'pushplus':
       return kindLabel(c.kind)
+    case 'wpush':
+      return `${kindLabel(c.kind)} · ${c.target || 'wechat'}`
     default:
       return c.url
   }
@@ -554,20 +632,16 @@ const savingSettings = ref(false)
 // 重试次数与补推保留时长：未设置时服务端使用默认值 3 次、24 小时
 const DEFAULT_RETRIES = 3
 const DEFAULT_BACKFILL_HOURS = 24
-const settingsDraft = ref({ proxy: '', serverName: '', retries: DEFAULT_RETRIES, backfillHours: DEFAULT_BACKFILL_HOURS })
-// 本机主机名：服务器名称留空时通知中使用它
-const settingsHostname = ref('')
+const settingsDraft = ref({ proxy: '', retries: DEFAULT_RETRIES, backfillHours: DEFAULT_BACKFILL_HOURS })
 
 async function openSettings() {
   try {
-    const s = await api.get<{ proxy?: string; serverName?: string; hostname?: string; retries?: number; backfillHours?: number }>('/api/notify/settings')
+    const s = await api.get<{ proxy?: string; retries?: number; backfillHours?: number }>('/api/notify/settings')
     settingsDraft.value = {
       proxy: s.proxy ?? '',
-      serverName: s.serverName ?? '',
       retries: s.retries ?? DEFAULT_RETRIES,
       backfillHours: s.backfillHours ?? DEFAULT_BACKFILL_HOURS,
     }
-    settingsHostname.value = s.hostname ?? ''
     settingsVisible.value = true
   } catch (e) {
     ElMessage.error((e as Error).message)
@@ -580,7 +654,6 @@ async function saveSettings() {
     const d = settingsDraft.value
     await api.put('/api/notify/settings', {
       proxy: d.proxy.trim(),
-      serverName: d.serverName.trim(),
       retries: d.retries ?? DEFAULT_RETRIES,
       backfillHours: d.backfillHours ?? DEFAULT_BACKFILL_HOURS,
     })
@@ -648,6 +721,9 @@ function openChannel(c?: Channel, copy = false) {
   if (c?.hasSecret) {
     editingChannel.value.secret = SECRET_MASK
   }
+  if (c?.hasCipherKey) {
+    editingChannel.value.cipherKey = SECRET_MASK
+  }
   copyChannelFrom.value = null
   if (c && copy) {
     copyChannelFrom.value = { key: c.key ?? '', name: c.name }
@@ -669,13 +745,21 @@ function openRule(r?: Rule, copy = false) {
   ruleVisible.value = true
 }
 
+// testWebhook 用对话框中尚未保存的 Webhook 渠道配置发送一条测试通知，返回请求与响应
+function testWebhook() {
+  return api.post<HookTestResult>('/api/notify/channels/test-webhook', { proxy: editingChannel.value.proxy, webhook: editingChannel.value.webhook })
+}
+
 async function saveChannel() {
   try {
-    const { key, hasSecret: _h, ...body } = editingChannel.value
+    const { key, hasSecret: _h, hasCipherKey: _hc, ...body } = editingChannel.value
     // 未查看也未修改的密钥仍是占位符，按原接口约定提交空值以保持原值；
     // 复制时原样提交占位符由后端沿用模板的密钥，留空则表示副本不要密钥
     if (body.secret === SECRET_MASK && !copyChannelFrom.value) {
       body.secret = ''
+    }
+    if (body.cipherKey === SECRET_MASK && !copyChannelFrom.value) {
+      body.cipherKey = ''
     }
     if (key) {
       await api.put(`/api/notify/channels/${key}`, body)
@@ -766,6 +850,9 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.ecb-warn {
+  margin-top: 6px;
+}
 .pending-alert {
   margin-bottom: 10px;
 }

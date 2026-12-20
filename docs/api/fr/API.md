@@ -38,6 +38,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `tailscale` | Réseau Tailscale | `tailscale:read`、`tailscale:write` |
 | `netbird` | Réseau NetBird | `netbird:read`、`netbird:write` |
 | `easytier` | Réseau EasyTier | `easytier:read`、`easytier:write` |
+| `wireguard` | Réseau WireGuard | `wireguard:read`、`wireguard:write` |
 | `frp` | Traversée de réseau frp | `frp:read`、`frp:write` |
 | `cloudflared` | Tunnel Cloudflare | `cloudflared:read`、`cloudflared:write` |
 | `ssl` | Certificat SSL | `ssl:read`、`ssl:write` |
@@ -54,7 +55,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `smb` | Service SMB | `smb:read`、`smb:write` |
 | `filebrowser` | File Browser | `filebrowser:read`、`filebrowser:write` |
 | `storage` | Montages de stockage | `storage:read`、`storage:write` |
+| `rclone` | Montage rclone | `rclone:read`、`rclone:write` |
 | `notify` | Centre de notifications | `notify:read`、`notify:write` |
+| `ntfy` | ntfy | `ntfy:read`、`ntfy:write` |
 | `perf` | Performances | `perf:read`、`perf:write` |
 | `nettools` | Diagnostic réseau | `nettools:read`、`nettools:write` |
 | `backup` | Sauvegarde de configuration | `backup:read`、`backup:write` |
@@ -133,7 +136,9 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | PUT | `/api/ddns/tasks/{key}/records-layout` | `ddns:write` | Réordonner et grouper les enregistrements DNS d'une tâche |
 | GET | `/api/ddns/providers` | `ddns:read` | Lister les fournisseurs DNS pris en charge et leurs paramètres requis |
 | GET | `/api/ddns/netinterfaces` | `ddns:read` | Lister les cartes réseau de cette machine et leurs adresses |
+| GET | `/api/ddns/dhcpv6-leases` | `ddns:read` | Lister les appareils ayant un bail DHCPv6 odhcpd en cours sur OpenWrt (regroupés par DUID) |
 | POST | `/api/ddns/iptest` | `ddns:write` | Tester l'obtention de l'IP publique |
+| POST | `/api/ddns/test-webhook` | Session connectée uniquement | Appelle une fois le webhook avec la configuration (éventuellement non enregistrée) de la tâche ; renvoie les valeurs des variables, la requête générée et la réponse |
 | GET | `/api/ddns/defaults` | `ddns:read` | Lire les valeurs par défaut DDNS |
 | GET | `/api/ddns/settings` | `ddns:read` | Lire les paramètres globaux DDNS |
 | PUT | `/api/ddns/settings` | `ddns:write` | Enregistrer les paramètres globaux DDNS |
@@ -160,6 +165,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | GET | `/api/stun/netinterfaces` | `stun:read` | Lister les cartes réseau de cette machine et leurs adresses |
 | GET | `/api/stun/settings` | `stun:read` | Lire les paramètres globaux STUN |
 | PUT | `/api/stun/settings` | `stun:write` | Enregistrer les paramètres globaux STUN |
+| POST | `/api/stun/test-hook` | Session connectée uniquement | Appelle une fois le webhook ou exécute une fois le script avec une configuration (éventuellement non enregistrée) ; renvoie les valeurs des variables et la requête et la réponse ou la sortie du script |
 
 ## Réseau Tailscale
 
@@ -184,6 +190,8 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | GET | `/api/tailscale/instances/{key}/status` | `tailscale:read` | Voir l'état de connexion d'une instance Tailscale |
 | POST | `/api/tailscale/instances/{key}/restart` | `tailscale:write` | Redémarrer une instance Tailscale |
 | POST | `/api/tailscale/instances/{key}/logout` | `tailscale:write` | Déconnecter une instance Tailscale |
+| GET | `/api/tailscale/instances/{key}/serve` | `tailscale:read` | Afficher les règles Serve / Funnel d'une instance et leur état |
+| PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | Enregistrer et appliquer les règles Serve / Funnel d'une instance |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Lire les paramètres du programme Tailscale |
 | PUT | `/api/tailscale/settings` | Session connectée uniquement | Enregistrer les paramètres du programme Tailscale |
 | GET | `/api/tailscale/install` | `tailscale:read` | Voir les informations d'installation et la progression d'un programme géré |
@@ -259,6 +267,33 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | DELETE | `/api/easytier/install/backups/{id}` | `easytier:write` | Supprimer une version précédente conservée |
 | POST | `/api/easytier/reset` | `easytier:write` | Rétablir les paramètres par défaut du module |
 
+## Réseau WireGuard
+
+| Méthode | Chemin | Permission requise | Description |
+| --- | --- | --- | --- |
+| GET | `/api/wireguard/logs` | `wireguard:read` | Consulter les journaux d'exécution d'un module |
+| GET | `/api/wireguard/logs/sources` | `wireguard:read` | Lister toutes les sources des journaux du module |
+| GET | `/api/wireguard/logs/export` | `wireguard:read` | Exporter les journaux du module |
+| DELETE | `/api/wireguard/logs` | `wireguard:write` | Vider les journaux d'exécution d'un module |
+| GET | `/api/wireguard/instances` | `wireguard:read` | Lister Interface WireGuard |
+| POST | `/api/wireguard/instances` | `wireguard:write` | Ajouter une interface WireGuard |
+| POST | `/api/wireguard/instances/{key}/copy` | `wireguard:write` | Dupliquer Interface WireGuard |
+| PUT | `/api/wireguard/instances/{key}` | `wireguard:write` | Modifier Interface WireGuard |
+| DELETE | `/api/wireguard/instances/{key}` | `wireguard:write` | Supprimer Interface WireGuard |
+| PUT | `/api/wireguard/instances/{key}/enable` | `wireguard:write` | Activer ou désactiver Interface WireGuard |
+| PUT | `/api/wireguard/instances-order` | `wireguard:write` | Réordonner Interface WireGuard |
+| PUT | `/api/wireguard/instances-enable` | `wireguard:write` | Activer ou désactiver en lot : Interface WireGuard |
+| POST | `/api/wireguard/instances-delete` | `wireguard:write` | Supprimer en lot : Interface WireGuard |
+| PUT | `/api/wireguard/instances-group` | `wireguard:write` | Définir le groupe de plusieurs éléments : Interface WireGuard |
+| GET | `/api/wireguard/instances/{key}/secrets` | `wireguard:write` | Afficher les secrets en clair |
+| GET | `/api/wireguard/status` | `wireguard:read` | Voir l'état d'exécution de toutes les interfaces WireGuard |
+| GET | `/api/wireguard/instances/{key}/status` | `wireguard:read` | Voir l'état d'exécution d'une interface WireGuard |
+| POST | `/api/wireguard/instances/{key}/restart` | `wireguard:write` | Recréer l'interface WireGuard |
+| GET | `/api/wireguard/instances/{key}/peers/{peer}/config` | `wireguard:write` | Exporter le fichier de configuration d'un pair |
+| POST | `/api/wireguard/keypair` | `wireguard:write` | Générer une paire de clés WireGuard |
+| POST | `/api/wireguard/psk` | `wireguard:write` | Générer une clé pré-partagée |
+| POST | `/api/wireguard/reset` | `wireguard:write` | Rétablir les paramètres par défaut du module |
+
 ## Traversée de réseau frp
 
 | Méthode | Chemin | Permission requise | Description |
@@ -301,6 +336,8 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | PUT | `/api/frp/proxies-group` | `frp:write` | Définir le groupe de plusieurs éléments : proxys frp |
 | GET | `/api/frp/proxies/{key}/secrets` | `frp:write` | Afficher les secrets en clair |
 | POST | `/api/frp/import` | `frp:write` | Importer une configuration frpc / frps existante (anciens ini et nouveaux toml pris en charge) ; aperçu uniquement si apply vaut false |
+| GET | `/api/frp/status` | `frp:read` | Lire l’état de toutes les instances activées (état des proxys frpc et résumé frps) |
+| GET | `/api/frp/servers/{key}/status` | `frp:read` | Lire les proxys, clients et sources de connexion d’une instance frps |
 | GET | `/api/frp/install` | `frp:read` | Voir les informations d'installation et la progression d'un programme géré |
 | POST | `/api/frp/install` | `frp:write` | Installer ou mettre à jour en ligne un programme géré |
 | POST | `/api/frp/install/check` | `frp:write` | Vérifier les mises à jour d'un programme géré |
@@ -367,6 +404,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | POST | `/api/ssl/certs/{key}/renew` | `ssl:write` | Émettre ou renouveler un certificat immédiatement |
 | GET | `/api/ssl/certs/{key}/download` | `ssl:write` | Télécharger le certificat et la clé privée |
 | POST | `/api/ssl/certs/{key}/deploy` | `ssl:write` | Déployer un certificat maintenant |
+| POST | `/api/ssl/test-script` | `ssl:write` | Exécute une fois le script de changement de certificat avec les paramètres de copie (éventuellement non enregistrés) ; renvoie les valeurs des variables, le code de sortie et la sortie |
 | GET | `/api/ssl/deploy-targets` | `ssl:read` | Lister les cibles de déploiement disponibles |
 | GET | `/api/ssl/fnos-certs` | `ssl:read` | Lister les certificats système de fnOS |
 | GET | `/api/ssl/providers` | `ssl:read` | Lister les fournisseurs de validation DNS pris en charge |
@@ -450,6 +488,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | POST | `/api/webservice/sites/batch` | `webservice:write` | Opérations groupées sur les sites : activer, désactiver, supprimer, ajouter, retirer ou remplacer des domaines, modifier certaines options ou déplacer vers un autre écouteur ; l'enregistrement n'a lieu que si tous les sites passent la validation, rien n'est modifié si l'un d'eux échoue |
 | GET | `/api/webservice/cache` | `webservice:read` | Nombre d'entrées et taille du cache de réponses du site (?listener=&site=) |
 | POST | `/api/webservice/cache/purge` | `webservice:write` | Vide le cache de réponses du site : laissez path vide pour tout vider, sinon seules les entrées dont le chemin correspond sont supprimées (même syntaxe que les chemins des règles de cache, * pris en charge) |
+| POST | `/api/webservice/listeners/{key}/ech/rotate` | `webservice:write` | Renouvelle la clé ECH du listener : la nouvelle clé est effective immédiatement et la précédente continue de déchiffrer ; renvoie la vue du listener, où ech.configList est la nouvelle configuration à publier dans l'enregistrement HTTPS |
 | POST | `/api/webservice/import/nginx` | `webservice:write` | Importer une configuration nginx |
 | GET | `/api/webservice/settings` | `webservice:read` | Lire les paramètres globaux du service Web |
 | GET | `/api/webservice/settings/secrets/totp` | `webservice:write` | Afficher en clair les secrets TOTP des utilisateurs partagés (indexés par nom d'utilisateur) |
@@ -657,6 +696,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | POST | `/api/cron/tasks-delete` | `cron:write` | Supprimer en lot : Tâche planifiée |
 | PUT | `/api/cron/tasks-group` | `cron:write` | Définir le groupe de plusieurs éléments : Tâche planifiée |
 | POST | `/api/cron/tasks/{key}/run` | `cron:write` | Exécuter immédiatement une tâche planifiée |
+| POST | `/api/cron/test` | Session connectée uniquement | Exécute une fois à titre de test une tâche (éventuellement non enregistrée), sans historique ni nouvelle tentative ; renvoie les valeurs des variables et la requête et la réponse ou la sortie de la commande |
 | POST | `/api/cron/parse` | `cron:write` | Analyser et prévisualiser une expression Cron |
 
 ## Gestion Docker
@@ -831,6 +871,36 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | POST | `/api/storage/files/{key}/rename` | `storage:write` | Renommer ou déplacer un fichier de stockage |
 | DELETE | `/api/storage/files/{key}` | `storage:write` | Supprimer un fichier du stockage |
 
+## Montage rclone
+
+| Méthode | Chemin | Permission requise | Description |
+| --- | --- | --- | --- |
+| GET | `/api/rclone/logs` | `rclone:read` | Consulter les journaux d'exécution d'un module |
+| GET | `/api/rclone/logs/sources` | `rclone:read` | Lister toutes les sources des journaux du module |
+| GET | `/api/rclone/logs/export` | `rclone:read` | Exporter les journaux du module |
+| DELETE | `/api/rclone/logs` | `rclone:write` | Vider les journaux d'exécution d'un module |
+| GET | `/api/rclone/mounts` | `rclone:read` | Lister Entrée |
+| POST | `/api/rclone/mounts` | `rclone:write` | Ajouter Entrée |
+| POST | `/api/rclone/mounts/{key}/copy` | `rclone:write` | Dupliquer Entrée |
+| PUT | `/api/rclone/mounts/{key}` | `rclone:write` | Modifier Entrée |
+| DELETE | `/api/rclone/mounts/{key}` | `rclone:write` | Supprimer Entrée |
+| PUT | `/api/rclone/mounts/{key}/enable` | `rclone:write` | Activer ou désactiver Entrée |
+| PUT | `/api/rclone/mounts-order` | `rclone:write` | Réordonner Entrée |
+| PUT | `/api/rclone/mounts-enable` | `rclone:write` | Activer ou désactiver en lot : Entrée |
+| POST | `/api/rclone/mounts-delete` | `rclone:write` | Supprimer en lot : Entrée |
+| PUT | `/api/rclone/mounts-group` | `rclone:write` | Définir le groupe de plusieurs éléments : Entrée |
+| GET | `/api/rclone/mounts/{key}/secrets` | `rclone:write` | Afficher les secrets en clair |
+| POST | `/api/rclone/mounts/{key}/restart` | `rclone:write` | Redémarrer un point de montage rclone |
+| GET | `/api/rclone/settings` | `rclone:read` | Lire les paramètres du programme rclone |
+| PUT | `/api/rclone/settings` | `rclone:write` | Enregistrer les paramètres du programme rclone |
+| GET | `/api/rclone/install` | `rclone:read` | Voir les informations d'installation et la progression d'un programme géré |
+| POST | `/api/rclone/install` | `rclone:write` | Installer ou mettre à jour en ligne un programme géré |
+| POST | `/api/rclone/install/check` | `rclone:write` | Vérifier les mises à jour d'un programme géré |
+| POST | `/api/rclone/install/rollback` | `rclone:write` | Revenir à une version précédente conservée |
+| DELETE | `/api/rclone/install` | `rclone:write` | Désinstaller un programme géré |
+| DELETE | `/api/rclone/install/backups/{id}` | `rclone:write` | Supprimer une version précédente conservée |
+| POST | `/api/rclone/reset` | `rclone:write` | Rétablir les paramètres par défaut du module |
+
 ## Centre de notifications
 
 | Méthode | Chemin | Permission requise | Description |
@@ -865,8 +935,31 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | GET | `/api/notify/event-types` | `notify:read` | Types d'événements auxquels s'abonner |
 | GET | `/api/notify/history` | `notify:read` | Dernières livraisons |
 | POST | `/api/notify/channels/{key}/test` | `notify:write` | Envoyer une notification de test au canal |
+| POST | `/api/notify/channels/test-webhook` | Session connectée uniquement | Envoie une notification de test avec la configuration (éventuellement non enregistrée) d'un canal webhook ; renvoie les valeurs des variables, la requête générée et la réponse |
 | GET | `/api/notify/pending` | `notify:read` | Notifications en attente |
 | DELETE | `/api/notify/pending` | `notify:write` | Vider les notifications en attente |
+
+## ntfy
+
+| Méthode | Chemin | Permission requise | Description |
+| --- | --- | --- | --- |
+| GET | `/api/ntfy/logs` | `ntfy:read` | Consulter les journaux d'exécution d'un module |
+| GET | `/api/ntfy/logs/sources` | `ntfy:read` | Lister toutes les sources des journaux du module |
+| GET | `/api/ntfy/logs/export` | `ntfy:read` | Exporter les journaux du module |
+| DELETE | `/api/ntfy/logs` | `ntfy:write` | Vider les journaux d'exécution d'un module |
+| GET | `/api/ntfy/server` | `ntfy:read` | Lire la configuration et l'état du serveur ntfy |
+| PUT | `/api/ntfy/server` | `ntfy:write` | Enregistrer la configuration du serveur ntfy et le démarrer ou l'arrêter selon le cas |
+| GET | `/api/ntfy/server/secrets` | `ntfy:write` | Afficher en clair le mot de passe administrateur et le jeton d'accès |
+| POST | `/api/ntfy/restart` | `ntfy:write` | Redémarrer le serveur ntfy |
+| GET | `/api/ntfy/settings` | `ntfy:read` | Lire les réglages du programme ntfy |
+| PUT | `/api/ntfy/settings` | `ntfy:write` | Enregistrer les réglages du programme ntfy |
+| GET | `/api/ntfy/install` | `ntfy:read` | Voir les informations d'installation et la progression d'un programme géré |
+| POST | `/api/ntfy/install` | `ntfy:write` | Installer ou mettre à jour en ligne un programme géré |
+| POST | `/api/ntfy/install/check` | `ntfy:write` | Vérifier les mises à jour d'un programme géré |
+| POST | `/api/ntfy/install/rollback` | `ntfy:write` | Revenir à une version précédente conservée |
+| DELETE | `/api/ntfy/install` | `ntfy:write` | Désinstaller un programme géré |
+| DELETE | `/api/ntfy/install/backups/{id}` | `ntfy:write` | Supprimer une version précédente conservée |
+| POST | `/api/ntfy/reset` | `ntfy:write` | Rétablir les paramètres par défaut du module |
 
 ## Performances
 
@@ -947,9 +1040,12 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 
 | Méthode | Chemin | Permission requise | Description |
 | --- | --- | --- | --- |
+| GET | `/api/health` | Sans connexion | Contrôle de santé |
 | GET | `/api/session` | Tout jeton valide | Consulter l'identité authentifiée actuelle |
 | GET | `/api/status` | `status:read` | Consulter l'état du système et des modules |
+| PUT | `/api/system/server-name` | Session connectée uniquement | Définir le nom du serveur |
 | GET | `/api/system/security` | `system:read` | Consulter le score de sécurité de l'interface d'administration |
+| PUT | `/api/system/security/ack` | Session connectée uniquement | Ignorer ou rétablir les rappels de renforcement |
 | GET | `/api/logs` | `logs:read` | Consulter les journaux système |
 | GET | `/api/logs/sources` | `logs:read` | Lister toutes les sources des journaux système |
 | GET | `/api/logs/export` | `logs:read` | Exporter les journaux système |
@@ -1021,6 +1117,8 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | PUT | `/api/account` | Session connectée uniquement | Modifier le nom d'utilisateur et le mot de passe de l'administrateur |
 | POST | `/api/account/sessions/revoke` | Session connectée uniquement | Se déconnecter de tous les appareils |
 | PUT | `/api/account/ui-language` | Session connectée uniquement | Enregistrer la langue de la console d'administration |
+| GET | `/api/account/ui-theme` | Session connectée uniquement | Lire les préférences de thème de l’interface d’administration |
+| PUT | `/api/account/ui-theme` | Session connectée uniquement | Enregistrer les préférences de thème de l’interface d’administration |
 | POST | `/api/account/password-check` | Session connectée uniquement | Vérifier à l'avance la robustesse du mot de passe |
 | GET | `/api/account/password-login` | Session connectée uniquement | Consulter si la connexion par mot de passe est désactivée |
 | PUT | `/api/account/password-login` | Session connectée uniquement | Désactiver ou réactiver la connexion par mot de passe de l'administrateur |
@@ -1038,6 +1136,12 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | POST | `/api/account/totp/disable` | Session connectée uniquement | Désactiver l'authentification à deux facteurs |
 
 ## Structures de données
+
+### app.healthResp
+
+| Champ | Type |
+| --- | --- |
+| `status` | string |
 
 ### backup.LocalFile
 
@@ -1093,6 +1197,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 
 | Champ | Type |
 | --- | --- |
+| `effectiveName` | string |
 | `enable` | boolean |
 | `hasPassword` | boolean |
 | `keep` | integer |
@@ -1118,6 +1223,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `apiToken` | string |
 | `edgeIpVersion` | string |
 | `enable` | boolean |
+| `extraArgs` | string |
 | `group` | string |
 | `key` | string |
 | `mode` | string |
@@ -1184,6 +1290,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `group` | string |
 | `key` | string |
 | `line` | string |
+| `proxied` | boolean |
 | `remark` | string |
 | `sub` | string |
 | `ttl` | integer |
@@ -1252,6 +1359,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 
 | Champ | Type |
 | --- | --- |
+| `autoFirewall` | boolean |
 | `devName` | string |
 | `dhcp` | boolean |
 | `enable` | boolean |
@@ -1352,6 +1460,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `baseUrl` | string |
 | `disableWebDav` | boolean |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `key` | string |
 | `listenIp` | string |
@@ -1386,6 +1495,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | --- | --- |
 | `access` | `frp.ClientAccess` |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `key` | string |
 | `name` | string |
@@ -1408,10 +1518,23 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `httpsPort` | integer |
 | `subdomainHost` | string |
 
+### frp.ClientProxyStatus
+
+| Champ | Type |
+| --- | --- |
+| `err` | string |
+| `localAddr` | string |
+| `name` | string |
+| `plugin` | string |
+| `remoteAddr` | string |
+| `status` | string |
+| `type` | string |
+
 ### frp.ClientSettings
 
 | Champ | Type |
 | --- | --- |
+| `extraConfig` | string |
 | `protocol` | string |
 | `quicKeepalivePeriod` | integer |
 | `quicMaxIdleTimeout` | integer |
@@ -1420,6 +1543,23 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `serverPort` | integer |
 | `token` | string |
 | `user` | string |
+
+### frp.ClientStatus
+
+| Champ | Type |
+| --- | --- |
+| `error` | string |
+| `proxies` | Tableau de `frp.ClientProxyStatus` |
+| `running` | boolean |
+
+### frp.ConnSource
+
+| Champ | Type |
+| --- | --- |
+| `count` | integer |
+| `first` | Heure (RFC 3339) |
+| `ip` | string |
+| `last` | Heure (RFC 3339) |
 
 ### frp.ImportRequest
 
@@ -1465,6 +1605,17 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `useCompression` | boolean |
 | `useEncryption` | boolean |
 
+### frp.ProxyConnStats
+
+| Champ | Type |
+| --- | --- |
+| `last` | Heure (RFC 3339) |
+| `lastMinute` | integer |
+| `minutes` | Tableau de integer |
+| `recent` | integer |
+| `sources` | Tableau de `frp.ConnSource` |
+| `total` | integer |
+
 ### frp.Server
 
 | Champ | Type |
@@ -1478,6 +1629,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `dashboardPwd` | string |
 | `dashboardUser` | string |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `ipDenyList` | Tableau de string |
 | `ipDenySets` | Tableau de string |
@@ -1498,6 +1650,39 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `vhostHttpPort` | integer |
 | `vhostHttpsPort` | integer |
 
+### frp.ServerClientStatus
+
+| Champ | Type |
+| --- | --- |
+| `clientId` | string |
+| `clientIp` | string |
+| `disconnectedAt` | integer |
+| `firstConnectedAt` | integer |
+| `hostname` | string |
+| `lastConnectedAt` | integer |
+| `online` | boolean |
+| `runId` | string |
+| `user` | string |
+| `version` | string |
+
+### frp.ServerProxyStatus
+
+| Champ | Type |
+| --- | --- |
+| `clientVersion` | string |
+| `conns` | `frp.ProxyConnStats` |
+| `curConns` | integer |
+| `domains` | Tableau de string |
+| `lastCloseTime` | string |
+| `lastStartTime` | string |
+| `name` | string |
+| `remotePort` | integer |
+| `status` | string |
+| `todayTrafficIn` | integer |
+| `todayTrafficOut` | integer |
+| `type` | string |
+| `user` | string |
+
 ### frp.ServerSettings
 
 | Champ | Type |
@@ -1510,6 +1695,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `dashboardPort` | integer |
 | `dashboardPwd` | string |
 | `dashboardUser` | string |
+| `extraConfig` | string |
 | `ipDenyList` | Tableau de string |
 | `ipDenySets` | Tableau de string |
 | `ipList` | Tableau de string |
@@ -1526,6 +1712,36 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `vhostHttpPort` | integer |
 | `vhostHttpsPort` | integer |
 
+### frp.ServerStatus
+
+| Champ | Type |
+| --- | --- |
+| `clientList` | Tableau de `frp.ServerClientStatus` |
+| `clients` | integer |
+| `clientsSupported` | boolean |
+| `curConns` | integer |
+| `error` | string |
+| `proxies` | integer |
+| `proxyList` | Tableau de `frp.ServerProxyStatus` |
+| `running` | boolean |
+| `timelineStart` | integer |
+| `totalTrafficIn` | integer |
+| `totalTrafficOut` | integer |
+| `version` | string |
+
+### frp.ServerSummary
+
+| Champ | Type |
+| --- | --- |
+| `clients` | integer |
+| `curConns` | integer |
+| `error` | string |
+| `proxies` | integer |
+| `running` | boolean |
+| `totalTrafficIn` | integer |
+| `totalTrafficOut` | integer |
+| `version` | string |
+
 ### frp.Settings
 
 | Champ | Type |
@@ -1540,6 +1756,13 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `frpc` | `frp.BinaryView` |
 | `frps` | `frp.BinaryView` |
 | `settings` | `frp.Settings` |
+
+### frp.StatusView
+
+| Champ | Type |
+| --- | --- |
+| `clients` | Table de correspondance de `frp.ClientStatus` |
+| `servers` | Table de correspondance de `frp.ServerSummary` |
 
 ### geoip.Info
 
@@ -1677,11 +1900,39 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `lines` | string |
 | `source` | string |
 
+### hooktest.Result
+
+| Champ | Type |
+| --- | --- |
+| `missingStunRules` | Tableau de string |
+| `script` | `script.Trial` |
+| `vars` | Tableau de `hooktest.Var` |
+| `webhook` | `webhook.Trial` |
+
+### hooktest.Var
+
+| Champ | Type |
+| --- | --- |
+| `name` | string |
+| `sample` | boolean |
+| `value` | string |
+
+### ipsource.DHCPv6Device
+
+| Champ | Type |
+| --- | --- |
+| `address` | string |
+| `addrs` | Tableau de string |
+| `duid` | string |
+| `hostname` | string |
+| `interface` | string |
+
 ### ipsource.Source
 
 | Champ | Type |
 | --- | --- |
 | `command` | string |
+| `duid` | string |
 | `enable` | boolean |
 | `interface` | string |
 | `regex` | string |
@@ -1937,8 +2188,11 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 
 | Champ | Type |
 | --- | --- |
+| `cipherKey` | string |
+| `cipherMode` | string |
 | `enable` | boolean |
 | `from` | string |
+| `fromName` | string |
 | `group` | string |
 | `host` | string |
 | `insecureSkipVerify` | boolean |
@@ -1990,7 +2244,6 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `backfillHours` | integer |
 | `proxy` | string |
 | `retries` | integer |
-| `serverName` | string |
 
 ### notify.pendingView
 
@@ -2006,15 +2259,27 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `title` | string |
 | `type` | string |
 
-### notify.settingsView
+### notify.testWebhookReq
 
 | Champ | Type |
 | --- | --- |
-| `backfillHours` | integer |
-| `hostname` | string |
 | `proxy` | string |
-| `retries` | integer |
-| `serverName` | string |
+| `webhook` | `webhook.Config` |
+
+### ntfy.Server
+
+| Champ | Type |
+| --- | --- |
+| `adminPassword` | string |
+| `adminUser` | string |
+| `baseUrl` | string |
+| `behindProxy` | boolean |
+| `enable` | boolean |
+| `extraConfig` | string |
+| `listenIp` | string |
+| `port` | integer |
+| `remark` | string |
+| `token` | string |
 
 ### perf.AlertState
 
@@ -2159,6 +2424,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `targetAddresses` | Tableau de string |
 | `targetPorts` | string |
 | `udpSessionTimeout` | integer |
+| `upstreamProxy` | string |
 
 ### proc.State
 
@@ -2171,6 +2437,13 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `running` | boolean |
 | `since` | Heure (RFC 3339) |
 
+### protoroute.HeaderMatch
+
+| Champ | Type |
+| --- | --- |
+| `name` | string |
+| `value` | string |
+
 ### protoroute.Route
 
 | Champ | Type |
@@ -2178,12 +2451,14 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `alpn` | Tableau de string |
 | `disabled` | boolean |
 | `domains` | Tableau de string |
+| `headers` | Tableau de `protoroute.HeaderMatch` |
 | `knock` | string |
 | `name` | string |
 | `protocol` | string |
 | `proxyProtocol` | string |
 | `targetAddresses` | Tableau de string |
 | `targetPort` | integer |
+| `targetWeb` | string |
 
 ### protoroute.Rule
 
@@ -2211,6 +2486,64 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `sniffTimeout` | number |
 | `targetAddresses` | Tableau de string |
 | `targetPorts` | string |
+| `targetWeb` | string |
+| `upstreamProxy` | string |
+
+### rclone.Mount
+
+| Champ | Type |
+| --- | --- |
+| `enable` | boolean |
+| `extraArgs` | string |
+| `group` | string |
+| `key` | string |
+| `mountMode` | string |
+| `mountPoint` | string |
+| `name` | string |
+| `options` | `rclone.Options` |
+| `password` | string |
+| `preset` | string |
+| `readOnly` | boolean |
+| `remark` | string |
+| `rootPath` | string |
+| `skipVerify` | boolean |
+| `type` | string |
+| `url` | string |
+| `username` | string |
+| `vendor` | string |
+
+### rclone.Options
+
+| Champ | Type |
+| --- | --- |
+| `allowNonEmpty` | boolean |
+| `allowOther` | boolean |
+| `attrTimeout` | string |
+| `bufferSize` | string |
+| `dirCacheTime` | string |
+| `gid` | string |
+| `networkMode` | boolean |
+| `noModTime` | boolean |
+| `readAhead` | string |
+| `readChunkSize` | string |
+| `uid` | string |
+| `umask` | string |
+| `vfsCacheMaxAge` | string |
+| `vfsCacheMaxSize` | string |
+| `vfsCacheMode` | string |
+| `volName` | string |
+
+### script.Trial
+
+| Champ | Type |
+| --- | --- |
+| `durationMs` | integer |
+| `error` | string |
+| `exitCode` | integer |
+| `ok` | boolean |
+| `output` | string |
+| `timedOut` | boolean |
+| `truncated` | boolean |
 
 ### ssl.ACMEConfig
 
@@ -2243,6 +2576,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `acme` | `ssl.ACMEConfig` |
 | `certFile` | string |
 | `certPem` | string |
+| `certUrl` | string |
 | `deploys` | Tableau de `ssl.Deploy` |
 | `enable` | boolean |
 | `fnosDomain` | string |
@@ -2252,10 +2586,13 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `key` | string |
 | `keyFile` | string |
 | `keyPem` | string |
+| `keyUrl` | string |
 | `mapping` | `ssl.Mapping` |
 | `remark` | string |
 | `source` | string |
 | `updatedAt` | Heure (RFC 3339) |
+| `urlHeaders` | string |
+| `urlProxy` | string |
 
 ### ssl.Deploy
 
@@ -2280,6 +2617,13 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `dir` | string |
 | `enable` | boolean |
 | `script` | string |
+
+### ssl.testScriptReq
+
+| Champ | Type |
+| --- | --- |
+| `mapping` | `ssl.Mapping` |
+| `remark` | string |
 
 ### storage.Mount
 
@@ -2363,6 +2707,16 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `webhook` | `webhook.Config` |
 | `webhookOnlyOnChange` | boolean |
 
+### stun.testHookReq
+
+| Champ | Type |
+| --- | --- |
+| `key` | string |
+| `name` | string |
+| `script` | string |
+| `target` | string |
+| `webhook` | `webhook.Config` |
+
 ### tailscale.Instance
 
 | Champ | Type |
@@ -2372,6 +2726,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Tableau de string |
 | `authKey` | string |
+| `autoFirewall` | boolean |
 | `daemonEnv` | string |
 | `daemonExtraArgs` | string |
 | `enable` | boolean |
@@ -2385,6 +2740,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
+| `serves` | Tableau de `tailscale.ServeRule` |
 | `socket` | string |
 | `socks5` | string |
 | `stateDir` | string |
@@ -2408,6 +2764,57 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `routes` | Tableau de string |
 | `rxBytes` | integer |
 | `txBytes` | integer |
+
+### tailscale.ServeApplied
+
+| Champ | Type |
+| --- | --- |
+| `funnel` | boolean |
+| `host` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `target` | string |
+
+### tailscale.ServeRule
+
+| Champ | Type |
+| --- | --- |
+| `enable` | boolean |
+| `funnel` | boolean |
+| `id` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `remark` | string |
+| `target` | string |
+
+### tailscale.ServeRuleView
+
+| Champ | Type |
+| --- | --- |
+| `active` | boolean |
+| `enable` | boolean |
+| `error` | string |
+| `funnel` | boolean |
+| `id` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `remark` | string |
+| `target` | string |
+| `url` | string |
+
+### tailscale.ServeView
+
+| Champ | Type |
+| --- | --- |
+| `applied` | Tableau de `tailscale.ServeApplied` |
+| `busy` | boolean |
+| `dnsName` | string |
+| `error` | string |
+| `rules` | Tableau de `tailscale.ServeRuleView` |
+| `running` | boolean |
 
 ### tailscale.Settings
 
@@ -2449,6 +2856,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | --- | --- |
 | `clientId` | string |
 | `clientSecret` | string |
+| `identityClaim` | string |
 | `issuer` | string |
 | `key` | string |
 | `name` | string |
@@ -2520,6 +2928,20 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `proxy` | string |
 | `successContent` | Tableau de string |
 | `timeout` | integer |
+| `url` | string |
+
+### webhook.Trial
+
+| Champ | Type |
+| --- | --- |
+| `body` | string |
+| `durationMs` | integer |
+| `error` | string |
+| `headers` | Tableau de string |
+| `method` | string |
+| `ok` | boolean |
+| `response` | string |
+| `status` | integer |
 | `url` | string |
 
 ### webpage.CheckReport
@@ -2628,6 +3050,25 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `history` | Tableau de `webservice.ConnView` |
 | `matched` | integer |
 | `total` | integer |
+
+### webservice.ECHKey
+
+| Champ | Type |
+| --- | --- |
+| `config` | string |
+| `created` | string |
+| `id` | integer |
+| `privateKey` | string |
+| `publicName` | string |
+
+### webservice.ECHSettings
+
+| Champ | Type |
+| --- | --- |
+| `configList` | string |
+| `enable` | boolean |
+| `keys` | Tableau de `webservice.ECHKey` |
+| `publicName` | string |
 
 ### webservice.ErrorPage
 
@@ -2762,6 +3203,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `accessScheme` | string |
 | `autoFirewall` | boolean |
 | `default` | `webservice.Site` |
+| `ech` | `webservice.ECHSettings` |
 | `enable` | boolean |
 | `http3` | boolean |
 | `httpPort` | integer |
@@ -2776,6 +3218,38 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `remark` | string |
 | `sites` | Tableau de `webservice.Site` |
 | `tls` | boolean |
+
+### webservice.ListenerView
+
+| Champ | Type |
+| --- | --- |
+| `acceptProxyProtocol` | boolean |
+| `accessPort` | integer |
+| `accessScheme` | string |
+| `autoFirewall` | boolean |
+| `default` | `webservice.Site` |
+| `ech` | `webservice.ECHSettings` |
+| `enable` | boolean |
+| `error` | string |
+| `firewall` | string |
+| `firewallFailed` | boolean |
+| `http3` | boolean |
+| `httpPort` | integer |
+| `httpPortMode` | string |
+| `key` | string |
+| `listenIp` | string |
+| `minTls` | string |
+| `name` | string |
+| `network` | string |
+| `plainHttp` | string |
+| `port` | integer |
+| `remark` | string |
+| `running` | boolean |
+| `siteCerts` | Table de correspondance de Tableau de `webservice.SiteCert` |
+| `sites` | Tableau de `webservice.Site` |
+| `stats` | Table de correspondance de Table de correspondance de integer |
+| `tls` | boolean |
+| `upstreams` | Table de correspondance de Tableau de `webservice.UpstreamStatus` |
 
 ### webservice.Location
 
@@ -2862,15 +3336,19 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `enable` | boolean |
 | `engines` | Tableau de `webservice.PanelEngine` |
 | `favicon` | string |
+| `foldNet` | boolean |
 | `footer` | string |
 | `footerUrl` | string |
 | `gap` | integer |
 | `group` | string |
 | `groupCount` | boolean |
 | `hideAppName` | boolean |
+| `hideBrand` | boolean |
 | `hideFooter` | boolean |
+| `hideGo` | boolean |
 | `hideLock` | boolean |
 | `hideSkin` | boolean |
+| `homeIcon` | string |
 | `icon` | string |
 | `iconSize` | integer |
 | `key` | string |
@@ -2898,6 +3376,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 
 | Champ | Type |
 | --- | --- |
+| `authOnly` | boolean |
 | `name` | string |
 | `url` | string |
 
@@ -2940,6 +3419,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `hideName` | boolean |
 | `icon` | string |
 | `lanUrl` | string |
+| `mdns` | boolean |
 | `name` | string |
 | `sameTab` | boolean |
 | `size` | string |
@@ -3072,6 +3552,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `authUsers` | Tableau de `webservice.AuthUser` |
 | `autoBanSeconds` | integer |
 | `enable` | boolean |
+| `lanCidrs` | Tableau de string |
 | `oauthCallbackBase` | string |
 | `oauthProviders` | Tableau de `thirdauth.Provider` |
 | `oidc` | `webservice.OIDCSettings` |
@@ -3134,6 +3615,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `knock` | string |
 | `knockGrant` | `webservice.KnockGrant` |
 | `knockLan` | boolean |
+| `knockLanCidrs` | Tableau de string |
 | `lbPolicy` | string |
 | `listDir` | boolean |
 | `locations` | Tableau de `webservice.Location` |
@@ -3157,6 +3639,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `sendProxyProtocol` | boolean |
 | `shareLinks` | Tableau de `webservice.ShareLink` |
 | `sharedUsers` | boolean |
+| `spaFallback` | boolean |
 | `statusCode` | integer |
 | `targets` | Tableau de string |
 | `text` | string |
@@ -3205,6 +3688,14 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `changed` | integer |
 | `moved` | Tableau de `webservice.SiteMoved` |
 | `unchanged` | integer |
+
+### webservice.SiteCert
+
+| Champ | Type |
+| --- | --- |
+| `domain` | string |
+| `name` | string |
+| `notAfter` | Heure (RFC 3339) |
 
 ### webservice.SiteMoveTarget
 
@@ -3600,6 +4091,86 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `timeout` | integer |
 | `username` | string |
 
+### wireguard.Instance
+
+| Champ | Type |
+| --- | --- |
+| `addresses` | string |
+| `autoFirewall` | boolean |
+| `driver` | string |
+| `enable` | boolean |
+| `forward` | boolean |
+| `group` | string |
+| `ifName` | string |
+| `key` | string |
+| `listenPort` | integer |
+| `masquerade` | boolean |
+| `mtu` | integer |
+| `name` | string |
+| `peers` | Tableau de `wireguard.Peer` |
+| `privateKey` | string |
+| `publicEndpoint` | string |
+| `remark` | string |
+
+### wireguard.KeyPair
+
+| Champ | Type |
+| --- | --- |
+| `privateKey` | string |
+| `publicKey` | string |
+
+### wireguard.Peer
+
+| Champ | Type |
+| --- | --- |
+| `allowedIPs` | string |
+| `clientAllowedIPs` | string |
+| `clientDNS` | string |
+| `enable` | boolean |
+| `endpoint` | string |
+| `keepalive` | integer |
+| `name` | string |
+| `presharedKey` | string |
+| `privateKey` | string |
+| `publicKey` | string |
+| `remark` | string |
+
+### wireguard.PeerConfigView
+
+| Champ | Type |
+| --- | --- |
+| `config` | string |
+| `name` | string |
+
+### wireguard.PeerStatus
+
+| Champ | Type |
+| --- | --- |
+| `endpoint` | string |
+| `lastHandshake` | Heure (RFC 3339) |
+| `name` | string |
+| `online` | boolean |
+| `publicKey` | string |
+| `rx` | integer |
+| `tx` | integer |
+
+### wireguard.StatusView
+
+| Champ | Type |
+| --- | --- |
+| `enable` | boolean |
+| `error` | string |
+| `iface` | string |
+| `key` | string |
+| `kind` | string |
+| `listenPort` | integer |
+| `name` | string |
+| `notes` | Tableau de string |
+| `online` | integer |
+| `peers` | Tableau de `wireguard.PeerStatus` |
+| `publicKey` | string |
+| `status` | string |
+
 ### wol.AgentInfo
 
 | Champ | Type |
@@ -3636,6 +4207,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `bemfaTopic` | string |
 | `broadcastIps` | Tableau de string |
 | `checkAddr` | string |
+| `checkMode` | string |
 | `enable` | boolean |
 | `group` | string |
 | `key` | string |

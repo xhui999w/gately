@@ -1,6 +1,6 @@
 # Notification Center
 
-The Notification Center subscribes to Gately's internal event bus and, according to your rules, pushes events such as DDNS changes, certificate expiry, WAF blocks and process failures to Webhook, Telegram, Bark, ntfy, Gotify, Pushover, Discord, Slack, ServerChan, PushPlus, WeCom, DingTalk, Feishu and email. The management UI is under the sidebar "Automation" group → "Notifications".
+The Notification Center subscribes to Gately's internal event bus and, according to your rules, pushes events such as DDNS changes, certificate expiry, WAF blocks and process failures to Webhook, Telegram, Bark, ntfy, Gotify, Pushover, Discord, Slack, ServerChan, PushPlus, WPush, WeCom, DingTalk, Feishu and email. The management UI is under the sidebar "Automation" group → "Notifications".
 
 ## How it works
 
@@ -28,7 +28,7 @@ Notification content and logs use the server language from "System settings". Wh
 
 ## Server name {#server-name}
 
-Every notification carries the name of the server that sent it: the title looks like `[Gately · fnOS-B760] Certificate expiring soon` and the body contains a "Server: fnOS-B760" line, so notifications from several servers delivered to the same mailbox or chat are easy to tell apart. Set the name under **Server name** in the page header's **Notification settings**; when it is empty the machine's hostname is used (the host's hostname when Docker uses host networking), and the title stays `[Gately]` if no hostname is available. The name is at most 64 characters and cannot contain control characters such as line breaks.
+Every notification carries the name of the server that sent it: the title looks like `[Gately · fnOS-B760] Certificate expiring soon` and the body contains a "Server: fnOS-B760" line, so notifications from several servers delivered to the same mailbox or chat are easy to tell apart. The name is Gately's global server name: click the pencil button next to the server name at the top of the Overview page to change it, and notifications, emails and backups all use it; when it is empty the machine's hostname is used (the host's hostname when Docker uses host networking), and the title stays `[Gately]` if no hostname is available. The name is at most 64 characters and cannot contain control characters such as line breaks.
 
 ## Channels
 
@@ -38,7 +38,7 @@ Click "Add channel", choose a type and fill in the fields. Every channel has a n
 | --- | --- | --- |
 | Webhook | Request URL | Request method (channels created in the UI default to POST; GET, POST, PUT or PATCH; a channel created through the API without a method uses GET), headers (one `Key: Value` per line), body (hidden and not sent for GET). Success-match content, timeout (seconds, default 20) and skip certificate verification can only be set through the API (`webhook.successContent`, `webhook.timeout`, `webhook.insecureSkipVerify`) and are not shown in the UI |
 | Telegram | Bot Token, Chat ID | API URL (leave empty to use `https://api.telegram.org`) |
-| Bark | Device Key | Server URL (leave empty to use `https://api.day.app`) |
+| Bark | Device Key | Server URL (leave empty to use `https://api.day.app`), push encryption (GCM, CBC or ECB with an encryption key, see below) |
 | WeCom | Bot URL | None |
 | DingTalk | Bot URL | Signing secret (fill in when the bot has "signature" enabled) |
 | Feishu | Bot URL | Signing secret (fill in when the bot has "signature verification" enabled) |
@@ -50,6 +50,7 @@ Click "Add channel", choose a type and fill in the fields. Every channel has a n
 | Slack | Webhook URL | None |
 | ServerChan | SendKey | None |
 | PushPlus | Token | None |
+| WPush | API Key | Receiving channels (empty means wechat; pick several such as app, dingtalk, feishu) |
 
 URL fields need a full address starting with `http://` or `https://`.
 
@@ -78,7 +79,7 @@ Extra fields carried by an event (such as `ip` and `container`) can also be used
 | SSL/TLS | `tls` | 465 |
 | None | `none` | 25 |
 
-A port of 0 uses the default port for the chosen encryption. You can enter several recipients separated by commas. Emails are sent as UTF-8 plain text. PLAIN authentication is used when the server supports AUTH and a username is set; when the sender is empty, the username is used.
+A port of 0 uses the default port for the chosen encryption. You can enter several recipients separated by commas. Emails are sent as UTF-8 plain text. PLAIN authentication is used when the server supports AUTH and a username is set; when the sender is empty, the username is used. You can also set a sender name (for example Gately); the inbox then shows “`Gately <sender address>`”, which makes notification emails easy to recognise.
 
 With STARTTLS or SSL/TLS the server certificate is verified by default. When a self-hosted mail server uses a self-signed certificate, or the certificate name does not match the server address you entered (for example a certificate valid only for `localhost`), tick "Skip certificate verification" (`insecureSkipVerify`). The connection can then be intercepted by a man in the middle, so fix the certificate when you can.
 
@@ -87,6 +88,16 @@ With STARTTLS or SSL/TLS the server certificate is verified by default. When a s
 - DingTalk: once a signing secret is set, requests automatically carry `timestamp` and `sign`.
 - Feishu: once a signing secret is set, the request body automatically carries `timestamp` and `sign`.
 - WeCom, DingTalk, Feishu and Bark check the business return code in the response. An HTTP 200 with a business failure is also recorded as a failed delivery.
+
+### Bark push encryption {#bark-encryption}
+
+When you set "Push encryption" to GCM, CBC or ECB on a channel and enter an encryption key, Gately encrypts the whole push (title, body and group) first and sends only `ciphertext` and `iv`, so the title and body never pass through the Bark server or any reverse proxy in plain text.
+
+- The mode and key in the Push Encryption settings of the Bark app must match exactly, otherwise the phone cannot decrypt the notification.
+- The key is measured in bytes and its length selects the algorithm: 16 bytes is AES-128, 24 bytes is AES-192, 32 bytes is AES-256. The hint under the input shows the algorithm currently in use.
+- Each push uses a random IV (12 characters for GCM, 16 for CBC, none for ECB); padding is PKCS7 (GCM needs none). Prefer GCM, since ECB produces identical ciphertext for identical content.
+- The encryption key is masked like the device key; click the eye icon to reveal it. Saving with the field untouched keeps the stored value, and switching "Push encryption" back to "Off" also clears the stored key.
+- The API fields are `cipherMode` (`GCM`, `CBC`, `ECB`; empty means no encryption) and `cipherKey`.
 
 ### Proxy {#proxy}
 
@@ -98,6 +109,34 @@ When the notification service cannot be reached directly and only works through 
 - With "No proxy", HTTP channels follow environment variables such as `HTTPS_PROXY` and `NO_PROXY`, and email connects directly, as before; "Direct" does not read the environment variables either.
 - Email supports proxies as well: through an `http(s)://` proxy it opens a tunnel to the mail server port with the CONNECT method (the proxy must allow connections to that port, which common proxies such as Clash do by default), and through a `socks5://` proxy the proxy resolves the server domain name. STARTTLS / SSL and authentication then happen inside the tunnel, so the proxy cannot see the mail content.
 - When the connection through the proxy fails, delivery records and test messages show "Connection through proxy … failed", with the proxy password replaced by `xxxxx`.
+
+## ntfy push server {#ntfy}
+
+Configure it under **ntfy push server** in the Automation group. Gately hosts [ntfy](https://ntfy.sh), a self-hosted push service: install the ntfy app on your phone, subscribe to a topic, and receive what the Notification Center sends, without any third-party server.
+
+The program is not built into Gately. The **Online install** card at the bottom downloads ntfy from GitHub to `bin/ntfy` in the config directory, with updates, specific versions, a per-program download proxy, rollback and uninstall; the server restarts after an update or rollback. See [Online install, update and rollback](/en/docs/modules/tunnels#install). You can also place the program yourself and enter its path. The macOS release of ntfy contains only the client, not the server, so it cannot be hosted on macOS.
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `enable` | off | When on, Gately starts and supervises the ntfy process |
+| `listenIp` / `port` | empty / 2586 | Listen address and port; use `127.0.0.1` for `listenIp` when ntfy is only reached through the Web service reverse proxy |
+| `baseUrl` | empty | External URL clients use to reach ntfy, such as `https://ntfy.example.com`. Required for attachments and for iOS and browser push |
+| `behindProxy` | off | Trust `X-Forwarded-For`; turn on when behind a reverse proxy |
+| `adminUser` / `adminPassword` | `admin` / generated | Admin account. The password needs at least 8 characters, is generated when left empty on save, and is synced to ntfy on every start |
+
+- ntfy denies anonymous access by default (`auth-default-access: deny-all`), so publishing and subscribing need an account or an access token. Gately generates an access token for the admin; the plain value can be revealed under **Access token**.
+- In the **Notification Center channel** card, enter a topic and click **Add as notification channel** to create an ntfy channel in the Notification Center that points to the local ntfy and uses the access token above. In the ntfy phone app, add your own server (external URL and admin account) and subscribe to the same topic to receive messages.
+- The config file, user database and message cache live under `ntfy/` in the config directory, and the config file is mode 0600; the admin password is written to the config as a bcrypt hash, never as plain text. **Reset to defaults** in the page header deletes this directory; see [Reset to defaults](/en/docs/modules/tunnels#reset).
+- For access from outside, add a reverse proxy site in the [Web service](/en/docs/modules/web) pointing to `http://127.0.0.1:2586`, protect it with HTTPS, and turn on **Behind a reverse proxy**. ntfy's WebSocket and long-lived subscriptions need the site's backend read and write timeouts to be long enough.
+- **Extra config**: **Extra config** accepts parameters the form lacks, in the YAML format of the ntfy `server.yml`. On save it is merged into the generated config, and a parameter with the same name takes the value from the extra config, for example visitor rate limits and email notifications:
+
+  ```yaml
+  visitor-request-limit-burst: 120
+  smtp-sender-addr: smtp.example.com:587
+  smtp-sender-from: ntfy@example.com
+  ```
+
+  The listen address, external address, reverse proxy settings, data file paths, admin account (`auth-users`) and access tokens (`auth-tokens`) are managed by the form or by Gately and cannot be written here. The available parameters are in the [ntfy configuration docs](https://docs.ntfy.sh/config/). Extra config may contain secrets (such as `smtp-sender-pass`); read-only accounts and read-only tokens cannot see its content.
 
 ## Rules
 
@@ -174,3 +213,5 @@ When creating a rule, click a template to prefill the events, level and silence 
 The "Test" button on a channel card sends a message titled "Test notification" directly to that channel. It bypasses rules and works even if the channel is not enabled. On success, "Test notification sent" is shown; on failure, the specific error is shown. Test results also appear in "Recent deliveries", with "Test" in the rule column.
 
 The matching API is `POST /api/notify/channels/{key}/test`, which can be called with the `notify:write` scope of an [API token](/en/docs/reference/api).
+
+The webhook channel's edit dialog also has **Send test**: it sends a test notification with what is filled in now (no need to save first), and the result window lists the values of `{title}` and the other variables, the request actually sent and the response, and points out variable names in the template that don't exist; this test is not added to recent deliveries. The endpoint is `POST /api/notify/channels/test-webhook` (login sessions only; API tokens get 403).

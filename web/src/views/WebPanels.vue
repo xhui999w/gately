@@ -31,7 +31,8 @@
     <!-- 面板列表：可分组、搜索；「排序与批量」中可拖动排序、批量移到分组、批量启停与删除（被站点引用的面板不能删除） -->
     <GroupedList v-else :gl="gl" :error="loadError" @retry="load" :compact="compact" grid :empty-text="t('panels.empty')">
       <template #item="{ it, item: p, sorting, bind }">
-        <EntityCard v-bind="bind" :off="!p.enable" :compact="compact || sorting" data-test="panel-card">
+        <!-- 点卡片空白处直接打开编辑（#202），开关、链接与按钮保持各自的作用 -->
+        <EntityCard v-bind="bind" :off="!p.enable" :compact="compact || sorting" :class="{ 'card-open': !sorting }" data-test="panel-card" @click="(e: MouseEvent) => onCardClick(e, p, sorting)">
           <template #lead>
             <SortCheck v-if="sorting" :gl="gl" :id="it.id" />
             <PanelIcon v-else-if="p.icon" :icon="p.icon" :name="p.title || p.name" :size="36" />
@@ -198,6 +199,7 @@
                   <div class="link-name">
                     <span class="ellipsis">{{ editing.links[i].name }}</span>
                     <el-tag v-if="editing.links[i].hide" size="small" type="info">{{ t('panels.hiddenTag') }}</el-tag>
+                    <el-tag v-if="editing.links[i].mdns" size="small" data-test="mdns-tag">{{ t('panels.mdnsTag') }}</el-tag>
                     <el-tag v-if="editing.links[i].authOnly && !isAuthGroup(editing.links[i].group)" size="small" type="warning" data-test="auth-tag"><Lock :size="11" /> {{ t('panels.authOnlyTag') }}</el-tag>
                     <el-tag v-if="editing.links[i].size" size="small" type="info" data-test="size-tag">{{ sizeLabel(sizeChoice(editing.links[i].size, editing.cardStyle)) }}</el-tag>
                     <el-tag v-if="editing.links[i].sameTab" size="small" type="info">{{ t('panels.sameTabTag') }}</el-tag>
@@ -236,6 +238,7 @@
           <div v-for="(e, i) in editing.engines" :key="i" class="engine-row" data-test="engine-row">
             <el-input v-model="e.name" maxlength="20" class="engine-name" :placeholder="t('panels.engineName')" :disabled="isReadonly" data-test="engine-name" />
             <el-input v-model="e.url" class="mono engine-url" :placeholder="engineUrlExample" :disabled="isReadonly" data-test="engine-url" />
+            <el-checkbox v-model="e.authOnly" class="engine-auth" :disabled="isReadonly" data-test="engine-auth-only">{{ t('panels.authOnly') }}</el-checkbox>
             <div v-if="!isReadonly" class="engine-actions">
               <el-button text size="small" :icon="ArrowUp" :disabled="i === 0" :aria-label="t('panels.moveUp')" @click="shiftEngine(i, -1)" />
               <el-button text size="small" :icon="ArrowDown" :disabled="i === editing.engines.length - 1" :aria-label="t('panels.moveDown')" @click="shiftEngine(i, 1)" />
@@ -352,6 +355,9 @@
               <PanelIconInput v-model="editing.favicon" :name="editing.title || editing.name" />
               <div class="form-help">{{ t('panels.faviconHelp') }}</div>
             </el-form-item>
+            <el-form-item :label="t('panels.homeIcon')">
+              <PanelHomeIconInput v-model="editing.homeIcon" :fallbacks="[editing.icon, editing.favicon]" />
+            </el-form-item>
             <el-form-item :label="t('panels.pageDesc')">
               <el-input v-model="editing.description" type="textarea" :rows="2" maxlength="400" data-test="panel-desc" />
               <div class="form-help">{{ t('panels.pageDescHelp') }}</div>
@@ -393,6 +399,14 @@
             <el-form-item :label="t('panels.langSwitch')">
               <el-switch v-model="editing.showLang" data-test="panel-lang-switch" />
               <div class="form-help">{{ t('panels.langSwitchHelp') }}</div>
+            </el-form-item>
+            <el-form-item :label="t('panels.header')">
+              <div class="panel-header-opts">
+                <el-checkbox v-model="editing.hideBrand" data-test="panel-hide-brand">{{ t('panels.hideBrand') }}</el-checkbox>
+                <el-checkbox v-model="editing.hideGo" data-test="panel-hide-go">{{ t('panels.hideGo') }}</el-checkbox>
+                <el-checkbox v-model="editing.foldNet" data-test="panel-fold-net">{{ t('panels.foldNet') }}</el-checkbox>
+              </div>
+              <div class="form-help">{{ t('panels.headerHelp') }}</div>
             </el-form-item>
             <el-form-item :label="t('panels.background')">
               <PanelBackgroundInput v-model="editing.background" @uploaded="onBgUploaded" />
@@ -507,6 +521,10 @@
           <el-checkbox v-else v-model="link.authOnly" data-test="link-auth-only">{{ t('panels.authOnly') }}</el-checkbox>
           <div v-if="isAuthGroup(link.group)" class="form-help auth-help" data-test="link-auth-group-help">{{ t('panels.authOnlyByGroup', { name: link.group.trim() || t('panels.ungrouped') }) }}</div>
           <div v-if="link.authOnly || isAuthGroup(link.group)" class="form-help auth-help">{{ t('panels.authOnlyHelp') }}</div>
+          <el-checkbox v-model="link.mdns" data-test="link-mdns">{{ t('panels.mdns') }}</el-checkbox>
+          <div v-if="link.mdns" class="form-help auth-help" data-test="link-mdns-help">
+            {{ link.authOnly || isAuthGroup(link.group) ? t('panels.mdnsAuthOnly') : t('panels.mdnsHelp') }}
+          </div>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -570,6 +588,7 @@ import { useGroupRename, useGroupedList } from '../composables/useGroupSort'
 import { useCompactView } from '../composables/useCompactView'
 import PanelIcon from '../components/PanelIcon.vue'
 import PanelIconInput from '../components/PanelIconInput.vue'
+import PanelHomeIconInput from '../components/PanelHomeIconInput.vue'
 import PanelBackgroundInput from '../components/PanelBackgroundInput.vue'
 import PanelBgPreview from '../components/PanelBgPreview.vue'
 import SunPanelImport from '../components/SunPanelImport.vue'
@@ -783,6 +802,21 @@ function rowKey(i: number) {
 const linkGroups = computed(() => groupLinks(editing.value.links))
 const groupNames = computed(() => linkGroups.value.map((g) => g.name).filter(Boolean))
 
+// onCardClick 在卡片空白处点击时打开编辑（只读账号为查看）；排序模式、点在开关/链接/按钮上或正在选中文字时不处理
+function onCardClick(e: MouseEvent, p: PanelView, sorting: boolean) {
+  if (sorting) {
+    return
+  }
+  const target = e.target as HTMLElement | null
+  if (target?.closest('a, button, input, label, .el-switch')) {
+    return
+  }
+  if (window.getSelection()?.toString()) {
+    return
+  }
+  openEditor(p)
+}
+
 function openEditor(p?: PanelView, copy = false) {
   editing.value = p ? toPanel(JSON.parse(JSON.stringify(p))) : emptyPanel()
   editingKey.value = p && !copy ? (p.key ?? '') : ''
@@ -843,7 +877,7 @@ function pickPreset(i: number) {
 }
 function addBlankEngine() {
   const first = !editing.value.engines.length
-  editing.value.engines.push({ name: '', url: '' })
+  editing.value.engines.push({ name: '', url: '', authOnly: false })
   if (first) {
     editing.value.defaultEngine = 1
   }
@@ -1283,6 +1317,15 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.panel-header-opts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  width: 100%;
+}
+.panel-header-opts .el-checkbox {
+  margin-right: 0;
+}
 .skin-select {
   width: 240px;
   max-width: 100%;
@@ -1336,6 +1379,10 @@ onMounted(async () => {
   max-width: 460px;
   margin: -8px auto 16px;
   text-align: center;
+}
+/* 卡片空白处可点击进入编辑 */
+.card-open {
+  cursor: pointer;
 }
 .grid-icon {
   width: 36px;
@@ -1745,6 +1792,10 @@ onMounted(async () => {
   flex: 1;
   min-width: 0;
 }
+.engine-auth {
+  flex: none;
+  margin-right: 0;
+}
 .engine-actions {
   display: flex;
   flex: none;
@@ -1878,6 +1929,10 @@ onMounted(async () => {
   .engine-url {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+  .engine-auth {
+    grid-column: 1 / -1;
+    grid-row: 3;
   }
   .engine-default {
     flex-wrap: wrap;

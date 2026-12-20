@@ -179,3 +179,44 @@ func TestPanelGroupCountAndAltBadge(t *testing.T) {
 		t.Error("单地址链接不应有角标")
 	}
 }
+
+// 访客可在页面设置里隐藏标题、隐藏搜索按钮、收起内外网切换：页面带上对应样式、脚本与文案，默认不加类名。
+func TestPanelVisitorHeaderOptions(t *testing.T) {
+	p := Panel{Key: "p1", Name: "家里", Enable: true, Links: []PanelLink{{Name: "NAS", URL: "https://nas.example.com"}}}
+	h, _ := panelHandler(t, []Panel{p})
+	body := panelGet(h, "/", "203.0.113.9:1").Body.String()
+	for _, want := range []string{
+		"html.nb .brand{display:none}",
+		"html.ng .go{display:none!important}",
+		"html.nf .net:not(.open)",
+		`[["hideBrand","nb"],["hideGo","ng"],["foldNet","nf"]]`,
+		`HEAD.forEach(function(o){var l=h("label","ck2")`,
+		`"hideBrand":"隐藏标题和图标"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("页面缺少 %s", want)
+		}
+	}
+}
+
+// 面板可设置页头的默认外观：<html> 带上 nb/ng/nf 类名，页面数据带上默认值，访客的选择只在明确选择时覆盖。
+func TestPanelHeaderDefaults(t *testing.T) {
+	p := Panel{Key: "p1", Name: "家里", Enable: true, HideBrand: true, HideGo: true, FoldNet: true, Links: []PanelLink{{Name: "NAS", URL: "https://nas.example.com"}}}
+	h, _ := panelHandler(t, []Panel{p})
+	body := panelGet(h, "/", "203.0.113.9:1").Body.String()
+	if !regexp.MustCompile(`<html[^>]* class="nb ng nf"`).MatchString(body) {
+		t.Errorf("html 类名: %.300s", body)
+	}
+	if !strings.Contains(body, `"layout":{"style":"card","icon":0,"hideBrand":true,"hideGo":true,"foldNet":true}`) {
+		t.Errorf("页面数据缺少页头默认值")
+	}
+	if !strings.Contains(body, `if(typeof s[o[0]]==="boolean"){r.classList.toggle(o[1],s[o[0]])}`) {
+		t.Errorf("头部脚本应只在访客明确选择时覆盖默认值")
+	}
+	p.HideGo, p.FoldNet = false, false
+	h, _ = panelHandler(t, []Panel{p})
+	body = panelGet(h, "/", "203.0.113.9:1").Body.String()
+	if !regexp.MustCompile(`<html[^>]* class="nb"`).MatchString(body) || !strings.Contains(body, `"layout":{"style":"card","icon":0,"hideBrand":true}`) {
+		t.Errorf("只隐藏标题: %.300s", body)
+	}
+}

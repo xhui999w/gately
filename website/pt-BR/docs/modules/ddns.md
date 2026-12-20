@@ -37,14 +37,15 @@ Alibaba Cloud, Cloudflare, Tencent Cloud, DNSPod, Huawei Cloud, GoDaddy, Porkbun
 ## TTL, estado do proxy da Cloudflare e callback personalizado {#ttl}
 
 - **TTL**: com TTL 0, registros novos recebem o padrão do provedor (varia de provedor para provedor, por exemplo 1, ou seja «Automático», na Cloudflare), e atualizações mantêm o TTL existente ou usam o padrão conforme a API do provedor; com TTL 0, um registro cujo valor não mudou não é regravado só porque o TTL no provedor é diferente.
-- **Estado do proxy da Cloudflare**: com a Cloudflare como provedor, «Estado do proxy» aceita `true` ou `false`, e cada sincronização ajusta o proxy (nuvem laranja) dos registros existentes para esse valor; vazio deixa o estado do proxy dos registros existentes como está, e registros novos são criados sem proxy. Registros com proxy usam sempre TTL 1 (Automático).
+- **Estado do proxy da Cloudflare**: com a Cloudflare como provedor, «Estado do proxy» na aba Básico oferece «Não alterar», «Com proxy (nuvem laranja)» e «Somente DNS (nuvem cinza)». Com proxy ou Somente DNS ajusta os registros existentes para esse estado a cada sincronização; «Não alterar» deixa o estado do proxy dos registros existentes como está, e os novos são criados sem proxy. Na aba Registros cada registro A, AAAA ou CNAME também pode ser definido como Com proxy ou Só DNS, sobrepondo a configuração da tarefa; o padrão é «Da tarefa». Com o proxy ativo os visitantes chegam à Cloudflare e só as portas HTTP/HTTPS comuns funcionam; para um NAS pessoal o normal é Somente DNS. Depois de alterar e salvar, a próxima verificação sincroniza de novo. Registros com proxy usam sempre TTL 1 (Automático).
 - **Callback personalizado**: o endereço de callback, os cabeçalhos e o corpo da requisição podem usar as variáveis `{ip}`, `{domain}` (domínio completo), `{subDomain}` (registro de host), `{zone}` (domínio raiz), `{recordType}`, `{ttl}` (600 quando o TTL é 0) e `{timestamp}` (hora Unix atual em segundos); valores colocados no endereço são codificados para URL.
 
 ## Como o IP é obtido
 
 - **URL**: consulta um endereço de verificação de IP público (substitua por qualquer serviço ou hospede o seu);
 - **Interface de rede**: lê diretamente o endereço de uma interface de rede específica, indicado para dispositivos que já têm IP público;
-- **Comando**: executa um comando e usa a saída dele, indicado para ambientes de rede incomuns.
+- **Comando**: executa um comando e usa a saída dele, indicado para ambientes de rede incomuns;
+- **Concessão DHCPv6** (somente IPv6): quando o Gately roda em um roteador OpenWrt, obtém o endereço IPv6 atual de um dispositivo da LAN nas concessões DHCPv6 do odhcpd pelo DUID, para criar registros AAAA de dispositivos da LAN. Ao editar a tarefa, escolha o dispositivo na lista de concessões (mostra nome de host, DUID e endereço atual) ou informe o DUID diretamente se o dispositivo estiver offline. As concessões são lidas primeiro com `ubus call dhcp ipv6leases` e, se não for possível, do arquivo de concessões do odhcpd (`dhcp.odhcpd.leasefile`, padrão `/tmp/odhcpd.leases`). Com a regex de filtro vazia, apenas endereços públicos são usados; para usar uma ULA (`fd00::/8`) ou endereço link-local, selecione-o com uma regex como `^fd`. Se o dispositivo tiver vários endereços, vence o de maior validade restante.
 
 IPv4 e IPv6 são compatíveis.
 
@@ -81,6 +82,8 @@ Linhas que duplicam registros existentes são ignoradas. Linhas inválidas são 
 ## Notificações
 
 Um Webhook pode ser chamado quando o IP muda ou a sincronização falha. Se o endereço de callback não for alcançável diretamente, escolha em "Proxy" do Webhook o proxy global de atualização ou informe um endereço de proxy com `http://`, `https://` ou `socks5://`; a travessia STUN e as requisições HTTP das tarefas agendadas têm a mesma opção.
+
+**Enviar teste**, na aba Webhook, chama uma vez com o que está preenchido agora (sem precisar salvar ou ativar antes): IPv4 / IPv6 são obtidos das fontes de IP da tarefa e variáveis de domínio como `{successDomains}` usam como exemplo os registros ativados da tarefa. A janela de resultado lista o valor de cada variável (os que ainda não podem ser obtidos são marcados como "Exemplo"), a requisição realmente enviada (URL, cabeçalhos e corpo após a substituição) e a resposta, e aponta nomes de variáveis com erro de digitação e regras STUN referenciadas que ainda não têm endereço público.
 
 A notificação de falha de sincronização (`ddns.failed`) só é enviada após 3 rodadas consecutivas com falha, ou 2 rodadas com falha que abranjam mais de 5 minutos, e apenas uma vez por sequência de falhas; uma sincronização bem-sucedida zera a contagem. O log continua registrando cada falha. Chamadas à API do provedor de DNS que falham com HTTP 5xx, tempo esgotado ou erro de conexão são repetidas no local até 2 vezes com uma breve espera; 4xx não é repetido.
 

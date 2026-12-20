@@ -33,6 +33,7 @@
       "guide/configuration": "Конфигурация и параметры запуска",
       "guide/lists": "Группы, порядок, пакетные операции и дублирование",
       "guide/cli-mcp": "CLI и MCP",
+      "guide/high-availability": "Отказоустойчивость",
       "guide/migration": "Руководство по миграции",
       "guide/benchmarks": "Сравнение производительности",
       "guide/faq": "FAQ",
@@ -53,7 +54,7 @@
       "modules/waf": "Брандмауэр WAF",
       "modules/guard": "Защита от вторжений",
       "modules/knock": "Port Knocking",
-      "modules/tunnels": "Tailscale / NetBird / EasyTier / frp / cloudflared",
+      "modules/tunnels": "Tailscale / NetBird / EasyTier / WireGuard / frp / cloudflared",
       "modules/docker": "Управление Docker",
       "modules/terminal": "Веб-терминал",
       "modules/nettools": "Сетевая диагностика",
@@ -98,8 +99,8 @@
   "home": {
     "pill": "Бесплатно и с открытым кодом · Apache-2.0",
     "announce": {
-      "text": "v0.7.0: перегруппированная боковая панель и страница «Диагностика», статистика трафика сетевых карт, исходящий прокси сайта, резервная копия по почте →",
-      "link": "/ru/news/v0.7.0"
+      "text": "v0.7.7: Tailscale Serve / Funnel, DDNS по арендам DHCPv6, глобальные диапазоны LAN →",
+      "link": "/ru/news/v0.7.7"
     },
     "titleLine1": "Единый вход для ваших self-hosted сервисов",
     "titleLine2": "Обратный прокси, HTTPS, DDNS, обход NAT, WAF и блокировки в одном бинарном файле",
@@ -154,7 +155,7 @@
         {
           "from": "Вручную запускаемые frpc, cloudflared, tailscaled",
           "module": "Сети и туннели",
-          "text": "Управляемые frp, Cloudflare Tunnel, Tailscale, NetBird и EasyTier с установкой, обновлением и откатом"
+          "text": "Встроенный WireGuard, а также управляемые frp, Cloudflare Tunnel, Tailscale, NetBird и EasyTier с установкой, обновлением и откатом"
         },
         {
           "from": "Пробивка NAT без публичного IPv4",
@@ -192,7 +193,7 @@
       },
       {
         "title": "Сети и туннели",
-        "text": "Запускает и контролирует туннели Tailscale, NetBird, EasyTier, frp (frpc / frps) и cloudflared как управляемые процессы, с онлайн-установкой, обновлением, откатом и удалением."
+        "text": "Встроенный WireGuard. Запускает и контролирует туннели Tailscale, NetBird, EasyTier, frp (frpc / frps) и cloudflared как управляемые процессы, с онлайн-установкой, обновлением, откатом и удалением."
       },
       {
         "title": "Управление Docker",
@@ -224,7 +225,7 @@
       },
       {
         "title": "Центр уведомлений",
-        "text": "Webhook, Telegram, Bark, ntfy, Gotify, Pushover, Discord, Slack, ServerChan, PushPlus, WeCom, DingTalk, Feishu и электронная почта; встроенные шаблоны правил и подавление дубликатов."
+        "text": "Webhook, Telegram, Bark, ntfy, Gotify, Pushover, Discord, Slack, ServerChan, PushPlus, WPush, WeCom, DingTalk, Feishu и электронная почта; встроенные шаблоны правил и подавление дубликатов."
       },
       {
         "title": "Резервное копирование конфигурации",

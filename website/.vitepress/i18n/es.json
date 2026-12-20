@@ -33,6 +33,7 @@
       "guide/configuration": "Configuración y parámetros de ejecución",
       "guide/lists": "Agrupar, ordenar, operar en lote y duplicar",
       "guide/cli-mcp": "CLI y MCP",
+      "guide/high-availability": "Alta disponibilidad",
       "guide/migration": "Guía de migración",
       "guide/benchmarks": "Comparativa de rendimiento",
       "guide/faq": "Preguntas frecuentes",
@@ -53,7 +54,7 @@
       "modules/waf": "Cortafuegos WAF",
       "modules/guard": "Prevención de intrusiones",
       "modules/knock": "Port Knocking",
-      "modules/tunnels": "Tailscale / NetBird / EasyTier / frp / cloudflared",
+      "modules/tunnels": "Tailscale / NetBird / EasyTier / WireGuard / frp / cloudflared",
       "modules/docker": "Gestión de Docker",
       "modules/terminal": "Terminal web",
       "modules/nettools": "Diagnóstico de red",
@@ -98,8 +99,8 @@
   "home": {
     "pill": "Gratis y de código abierto · Apache-2.0",
     "announce": {
-      "text": "v0.7.0: barra lateral reagrupada y página de Diagnóstico, estadísticas de tráfico de las tarjetas de red, proxy de salida por sitio, copia por correo →",
-      "link": "/es/news/v0.7.0"
+      "text": "v0.7.7: Tailscale Serve / Funnel, DDNS con concesiones DHCPv6, rangos de LAN globales →",
+      "link": "/es/news/v0.7.7"
     },
     "titleLine1": "Una sola puerta de entrada para tus servicios autoalojados",
     "titleLine2": "Proxy inverso, HTTPS, DDNS, traversal de NAT, WAF y bloqueos en un solo binario",
@@ -154,7 +155,7 @@
         {
           "from": "frpc, cloudflared y tailscaled gestionados a mano",
           "module": "Redes y túneles",
-          "text": "frp, Cloudflare Tunnel, Tailscale, NetBird y EasyTier gestionados, con instalación, actualización y reversión"
+          "text": "WireGuard integrado, además de frp, Cloudflare Tunnel, Tailscale, NetBird y EasyTier gestionados, con instalación, actualización y reversión"
         },
         {
           "from": "Soluciones de perforación de NAT sin IPv4 pública",
@@ -192,7 +193,7 @@
       },
       {
         "title": "Redes y túneles",
-        "text": "Supervisa los túneles de Tailscale, NetBird, EasyTier, frp (frpc / frps) y cloudflared como procesos gestionados, con instalación, actualización, reversión y desinstalación en línea."
+        "text": "WireGuard integrado. Supervisa los túneles de Tailscale, NetBird, EasyTier, frp (frpc / frps) y cloudflared como procesos gestionados, con instalación, actualización, reversión y desinstalación en línea."
       },
       {
         "title": "Gestión de Docker",
@@ -224,7 +225,7 @@
       },
       {
         "title": "Centro de notificaciones",
-        "text": "Webhook, Telegram, Bark, ntfy, Gotify, Pushover, Discord, Slack, ServerChan, PushPlus, WeCom, DingTalk, Feishu y correo; plantillas de reglas integradas, con silenciamiento y eliminación de duplicados."
+        "text": "Webhook, Telegram, Bark, ntfy, Gotify, Pushover, Discord, Slack, ServerChan, PushPlus, WPush, WeCom, DingTalk, Feishu y correo; plantillas de reglas integradas, con silenciamiento y eliminación de duplicados."
       },
       {
         "title": "Copia de seguridad de la configuración",

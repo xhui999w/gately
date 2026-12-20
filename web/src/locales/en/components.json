@@ -182,7 +182,10 @@
     "tailscale": "This stops all Tailscale instances (a Gately-managed tailscaled using the default state directory logs out first), deletes all instances and program settings, and deletes the login state in the default state directories; custom state directories are kept.",
     "netbird": "This stops all NetBird instances (a daemon managed by Gately that uses the default state directory logs out first, removing this machine from the network), deletes all instances and program settings, and deletes the login state and keys in the default state directories; custom state directories are kept.",
     "easytier": "This stops all EasyTier instances, deletes all instances and program settings (network secrets included). EasyTier keeps no other state in the config directory.",
-    "filebrowser": "This stops and deletes all instances together with their users, share links and caches (files in the shared directories are not touched), and clears the program path and the download proxy."
+    "wireguard": "This deletes all WireGuard interfaces and their forwarding rules, and all interface settings (private keys included). Peers need to be configured again.",
+    "filebrowser": "This stops and deletes all instances together with their users, share links and caches (files in the shared directories are not touched), and clears the program path and the download proxy.",
+    "rclone": "Stops and unmounts every mount, deletes their data and cache, and clears the program path, cache directory and download proxy settings (files on the remote drive are not affected).",
+    "ntfy": "This stops ntfy and deletes its data (user database, message cache and attachments), and clears the admin password, access token, program path and download proxy settings."
   },
   "secretInput": {
     "show": "Show",
@@ -205,5 +208,20 @@
     "conflict": "\"{addr}\" includes port {port}, which differs from target port {ports}, so saving will fail. Enter the port in one place only.",
     "mixed": "Several target addresses include different ports, so saving will fail. Remove the ports from the addresses and enter the port in the target port field.",
     "invalid": "\"{addr}\" is not a valid target address: enter only a hostname or IP (IPv6 with a port as [address]:port), without http:// or a path."
+  },
+  "extraConfig": {
+    "toggleConfig": "Extra config ({program})",
+    "toggleArgs": "Extra arguments ({program})",
+    "labelArgs": "Arguments",
+    "helpToml": "Options the form does not cover, in {program} TOML config format: write transport.poolCount = 5 or use a [transport] section. On save they are merged into the config Gately generates and checked; values here take precedence. Set options that the form already has in the form.",
+    "helpYaml": "Options the form does not cover, in {program} YAML config format. On save they are merged level by level into the config Gately generates; values here take precedence. Set options that the form already has in the form.",
+    "helpArgs": "Arguments appended to the {program} command line; quotes are supported. Set tokens, protocol and other options that the form already has in the form.",
+    "docs": "Option reference"
+  },
+  "discovery": {
+    "label": "LAN discovery",
+    "name": "Discovery name",
+    "namePlaceholder": "Empty for \"hostname (Gately)\"",
+    "nameHelp": "Service name shown on the local network"
   }
 }

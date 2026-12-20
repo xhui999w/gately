@@ -1,6 +1,6 @@
 ---
 title: "다운로드"
-description: "Gately 최신 바이너리와 fnOS 및 OpenWrt 패키지를 내려받거나 Docker 이미지로 배포하세요."
+description: "Gately 최신 바이너리와 Debian / Ubuntu, fnOS, OpenWrt 패키지를 내려받거나 Docker 이미지로 배포하세요."
 ---
 
 # Gately 다운로드
@@ -21,6 +21,16 @@ docker pull vanjayak/gately:latest
 
 전체 배포 옵션은 [설치 및 배포](/ko/docs/guide/install)를 참고하세요.
 
+## Debian / Ubuntu(apt) {#apt}
+
+Debian, Ubuntu 및 파생 배포판(amd64, arm64, armhf, riscv64)은 명령 한 줄로 apt 저장소를 추가하고 설치할 수 있으며, 설치 후에는 systemd 서비스로 실행됩니다.
+
+```bash
+curl -fsSL https://gately.cn/apt/setup.sh | sudo sh
+```
+
+이후에는 `sudo apt update && sudo apt upgrade`로 업그레이드합니다. 저장소를 수동으로 추가하는 방법은 [설치 및 배포 · Debian / Ubuntu](/ko/docs/guide/install#apt)를 참고하세요. 아래 목록의 Debian / Ubuntu 그룹에서는 `.deb` 패키지도 받을 수 있습니다.
+
 ## 바이너리
 
 사용하는 플랫폼용 압축 파일을 내려받아 압축을 풀고 `./gately -c /etc/gately`를 실행합니다. Linux(amd64 / arm64 / arm / mips / mipsle / riscv64), macOS, Windows, FreeBSD를 지원합니다.
@@ -30,6 +40,17 @@ docker pull vanjayak/gately:latest
 ::: tip 다운로드가 느린가요?
 일부 네트워크 환경에서는 GitHub 접속이 느릴 수 있습니다. NAS와 소프트 라우터 사용자는 프록시를 통해 먼저 받아 오거나 Docker 이미지를 사용하세요.
 :::
+
+## Homebrew {#homebrew}
+
+macOS와 Linux에서는 Homebrew로 설치하고 `brew services`로 로그인 시 Gately를 시작할 수 있습니다.
+
+```bash
+brew install vanjayak/tap/gately
+brew services start gately
+```
+
+이후 업그레이드는 `brew upgrade gately`로 합니다. 자세한 내용은 [설치 · Homebrew](/ko/docs/guide/install#homebrew)를 참고하세요.
 
 ## fnOS 네이티브 앱 {#fnos}
 

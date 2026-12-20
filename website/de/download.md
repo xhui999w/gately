@@ -1,6 +1,6 @@
 ---
 title: "Download"
-description: "Laden Sie die neuesten Gately-Binärdateien sowie fnOS- und OpenWrt-Pakete herunter oder setzen Sie das Docker-Image ein."
+description: "Laden Sie die neuesten Gately-Binärdateien sowie Debian-/Ubuntu-, fnOS- und OpenWrt-Pakete herunter oder setzen Sie das Docker-Image ein."
 ---
 
 # Gately herunterladen
@@ -21,6 +21,16 @@ docker pull vanjayak/gately:latest
 
 Alle Bereitstellungsoptionen finden Sie unter [Installation](/de/docs/guide/install).
 
+## Debian / Ubuntu (apt) {#apt}
+
+Debian, Ubuntu und davon abgeleitete Distributionen (amd64, arm64, armhf, riscv64) fügen das apt-Repository mit einem Befehl hinzu und installieren Gately; danach läuft es als systemd-Dienst:
+
+```bash
+curl -fsSL https://gately.cn/apt/setup.sh | sudo sh
+```
+
+Spätere Upgrades laufen mit `sudo apt update && sudo apt upgrade`. Die manuelle Einrichtung des Repositorys steht unter [Installation · Debian / Ubuntu](/de/docs/guide/install#apt); die Gruppe Debian / Ubuntu in der Liste unten enthält auch `.deb`-Pakete.
+
 ## Binärdateien
 
 Laden Sie das Archiv für Ihre Plattform herunter, entpacken Sie es und starten Sie `./gately -c /etc/gately`. Unterstützte Plattformen: Linux (amd64 / arm64 / arm / mips / mipsle / riscv64), macOS, Windows und FreeBSD.
@@ -30,6 +40,17 @@ Laden Sie das Archiv für Ihre Plattform herunter, entpacken Sie es und starten 
 ::: tip Downloads langsam?
 GitHub ist in manchen Netzwerken langsam. Nutzer von NAS und Soft-Routern können zuerst über einen Proxy laden oder stattdessen das Docker-Image verwenden.
 :::
+
+## Homebrew {#homebrew}
+
+Installieren Sie unter macOS und Linux mit Homebrew und lassen Sie `brew services` Gately bei der Anmeldung starten:
+
+```bash
+brew install vanjayak/tap/gately
+brew services start gately
+```
+
+Später aktualisieren Sie mit `brew upgrade gately`. Siehe [Installation · Homebrew](/de/docs/guide/install#homebrew).
 
 ## Native fnOS-App {#fnos}
 

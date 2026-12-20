@@ -24,6 +24,12 @@ Cuando Gately se ejecuta en fnOS, elija «Certificado del sistema fnOS» como or
 
 La opción no aparece si Gately no está en fnOS o los archivos no están montados. Si el certificado se elimina en fnOS, Gately conserva el último certificado cargado y muestra el error en su estado.
 
+## Obtener desde URL {#url}
+
+Pensado para equipos secundarios que toman los certificados de un servidor ascendente que los emite de forma centralizada: elige **Obtener desde URL** como origen e introduce las URL de descarga del certificado y de la clave privada. Gately las descarga cada 30 minutos y solo sustituye el certificado local si la clave coincide y no ha caducado; después se ejecutan como siempre la asignación de certificados y el despliegue automático. Mientras el servidor ascendente esté sin conexión se sigue usando el certificado actual y el estado muestra el error. Puede ser otro Gately (URL como `https://ascendente/api/ssl/certs/<clave>/download?type=pem` y `?type=key`, con la cabecera `Authorization: Bearer <token de API>`; como la descarga incluye la clave privada, el token necesita permiso de escritura en el módulo de certificados), WebDAV o un enlace de descarga de OpenList (los parámetros de firma van en la URL). Una cabecera por línea; se ocultan tras guardar. También puede fijarse un proxy de salida solo para la descarga.
+
+Las cabeceras de la solicitud y las contraseñas de la URL solo se envían al host que indicaste: se quitan cuando una redirección va a otro host y no se siguen redirecciones de https a http. Con cabeceras o contraseña, `http://` solo se admite para direcciones de la red local (loopback, IP privadas y nombres locales como `.lan` o `.local`); los hosts públicos necesitan `https://`. Tras cambiar el esquema o el host de una URL de descarga, vuelve a introducir las cabeceras.
+
 ## Validación DNS-01
 
 Elige DNS-01 en el «Método» del certificado y selecciona un proveedor de DNS. Durante la emisión, Gately añade el registro TXT `_acme-challenge` mediante la API del proveedor y lo elimina al terminar la validación.
@@ -68,6 +74,8 @@ Al cambiar el perfil de un certificado ya emitido entre predeterminado y corta d
 
 Cuando un certificado está activado, Gately escribe `.crt`, `.key`, `.pem` y `_issuerCertificate.crt` en el directorio de mapeo y ejecuta el script de cambio.
 
+**Ejecutar prueba**, bajo el directorio de mapeo, ejecuta el script una vez con las mismas variables de entorno que tras actualizar los archivos del certificado (`$certName`, `$certDir`, `$certFile`, `$keyFile` y sus formas en mayúsculas con prefijo `GATELY_`) y muestra el código de salida y la salida, sin guardar antes; mientras los archivos del certificado aún no se han escrito en el directorio, `$certFile` y `$keyFile` se marcan como ejemplo. El script se ejecuta de verdad, por lo que pide confirmación.
+
 ## Despliegue automático
 
 En el «Despliegue automático» del certificado puedes añadir varios destinos de despliegue, que se ejecutan automáticamente cada vez que el certificado se emite, se renueva o se actualiza:
@@ -75,6 +83,7 @@ En el «Despliegue automático» del certificado puedes añadir varios destinos 
 - **Copiar a directorio local**: escribe el certificado en un directorio de esta máquina y ejecuta allí el comando "Ejecutar tras copiar". Puedes añadir varios directorios, cada uno con un comando distinto. Si los archivos de un directorio se borran o cambian, la siguiente comprobación los vuelve a copiar. Si Gately se ejecuta en Docker, el directorio y el comando están dentro del contenedor;
 - **Subir a host SSH**: elige una conexión SSH ya existente en el [Terminal web](/es/docs/modules/terminal) y se reutilizan su dirección, su método de autenticación y su proxy. Los archivos del certificado (`<nota>.crt`, `.key`, `.pem` y `_issuerCertificate.crt`, igual que en el mapeo de certificados, por lo que la nota es obligatoria) se escriben en el «Directorio remoto» y después se ejecuta en el host remoto el comando de «Ejecutar tras subir», por ejemplo `systemctl reload nginx`; el comando puede usar `$certName`, `$certDir`, `$certFile` y `$keyFile`. Cada archivo se escribe primero en un archivo temporal con los permisos ya ajustados y luego se renombra para sustituir al anterior; la clave privada queda con permisos 0600;
 - **Reiniciar contenedores locales**: cuando cambia el certificado, los contenedores Docker elegidos se reinician uno tras otro; útil para servicios en contenedores que montan el directorio de mapeo y necesitan reiniciarse para cargar el certificado nuevo.
+- **Escribir en un punto de montaje de almacenamiento**: escribe el certificado en un punto de Almacenamiento (directorio local, WebDAV, etc.). El directorio es relativo al punto de montaje y se crea si no existe. Sirve para sincronizar certificados entre varias instancias de Gately: despliegue en WebDAV desde la instancia que obtiene el certificado y léalo del mismo almacenamiento en las demás. La clave privada se escribe en texto plano, así que confirme que el almacenamiento y las cuentas con acceso son de confianza y use WebDAV sobre HTTPS.
 
 "Copiar a directorio local" y "Subir a host SSH" admiten nombres de archivo para el certificado (cadena completa) y la clave privada, como `fullchain.pem` y `privkey.pem`. Con ambos indicados solo se escriben esos dos archivos y la nota puede quedar vacía; si se dejan vacíos se usan los nombres del mapeo de certificados. `$certFile` y `$keyFile` apuntan a los archivos realmente escritos.
 

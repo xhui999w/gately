@@ -322,6 +322,30 @@
             <el-switch v-model="editingListener.http3" />
             <span class="help">{{ t('web.http3Help') }}</span>
           </el-form-item>
+          <!-- ECH：加密 ClientHello 中的真实 SNI；密钥由服务端生成，这里只展示需要发布到 HTTPS 记录的公开配置 -->
+          <el-form-item v-if="editingListener.tls && editingListener.ech" label="ECH">
+            <el-switch v-model="editingListener.ech.enable" />
+            <span class="help">{{ t('web.echHelp') }}</span>
+          </el-form-item>
+          <template v-if="editingListener.tls && editingListener.ech?.enable">
+            <el-form-item :label="t('web.echPublicName')" :rules="[{ required: true, message: t('web.echPublicNameRequired'), trigger: 'blur' }]" prop="ech.publicName">
+              <el-input v-model="editingListener.ech.publicName" placeholder="public.example.com" class="w-320" />
+              <div class="form-help">{{ t('web.echPublicNameHelp') }}</div>
+            </el-form-item>
+            <el-form-item :label="t('web.echRecord')">
+              <template v-if="echConfigShown">
+                <el-input :model-value="editingListener.ech.configList" type="textarea" :rows="3" readonly class="ech-config" />
+                <div class="ech-actions">
+                  <el-button size="small" @click="copyText(editingListener.ech.configList ?? '')">{{ t('web.echCopyValue') }}</el-button>
+                  <el-button size="small" @click="copyText(echRecordExample)">{{ t('web.echCopyRecord') }}</el-button>
+                  <el-button size="small" @click="rotateEch">{{ t('web.echRotate') }}</el-button>
+                </div>
+                <div class="form-help">{{ t('web.echRecordHelp') }}</div>
+              </template>
+              <div v-else class="form-help">{{ t('web.echPending') }}</div>
+              <div v-if="editingListener.http3" class="form-help warn">{{ t('web.echHttp3Note') }}</div>
+            </el-form-item>
+          </template>
           <el-form-item :label="t('web.acceptProxy')">
             <el-switch v-model="editingListener.acceptProxyProtocol" />
             <span class="help">{{ t('web.acceptProxyHelp') }}</span>
@@ -438,6 +462,10 @@
               <el-form-item :label="t('web.cleanUrls')">
                 <el-switch v-model="site.cleanUrls" />
                 <div class="form-help">{{ t('web.cleanUrlsHelp') }}</div>
+              </el-form-item>
+              <el-form-item :label="t('web.spaFallback')">
+                <el-switch v-model="site.spaFallback" />
+                <div class="form-help">{{ t('web.spaFallbackHelp') }}</div>
               </el-form-item>
               <el-form-item :label="t('web.notFoundPage')"><el-input v-model="site.notFoundPage" class="w-260" placeholder="404.html" /></el-form-item>
             </template>
@@ -620,7 +648,7 @@
             <SiteTraffic v-model:site="site" :cache-target="siteCacheTarget" :has-backends="hasBackends" />
           </el-tab-pane>
           <!-- 错误页：断开连接与固定文本站点不产生错误页；默认站点的设置同时用于未匹配任何站点的 404，始终显示 -->
-          <el-tab-pane v-if="siteIsDefault || (site.type !== 'close' && site.type !== 'text')" :label="t('errorPages.tab')" name="errorPage" lazy>
+          <el-tab-pane v-if="siteIsDefault || site.type !== 'close'" :label="t('errorPages.tab')" name="errorPage" lazy>
             <ErrorPagePicker v-model="site.errorPage" :site-type="site.type" :is-default="siteIsDefault" :not-found-page="site.notFoundPage" />
           </el-tab-pane>
           <el-tab-pane v-if="site.type !== 'close'" :label="t('web.tabHeaders')" name="headers">
@@ -648,6 +676,11 @@
         <el-form-item :label="t('web.enableModule')"><el-switch v-model="settings.enable" /></el-form-item>
         <el-form-item :label="t('web.trustedProxies')">
           <el-input v-model="trustedText" type="textarea" :rows="4" class="mono" :placeholder="t('web.trustedPlaceholder')" />
+        </el-form-item>
+        <!-- 全局内网网段：导航面板内外网判断与站点准入“局域网地址无需放行”共用 -->
+        <el-form-item :label="t('web.lanCidrs')" data-test="web-lan-cidrs">
+          <el-input v-model="lanCidrsText" type="textarea" :rows="2" class="mono" placeholder="100.64.0.0/10" />
+          <div class="form-help">{{ t('web.lanCidrsHelp') }}</div>
         </el-form-item>
         <!-- 站点在 CDN / WAF 之后时，按可信代理的请求头取得访客真实地址 -->
         <el-divider content-position="left">{{ t('web.realIPDivider') }}</el-divider>
@@ -710,7 +743,7 @@
           <div class="users-summary">
             <span>{{ t('web.usersSummary', { users: settings.authUsers.length, clients: settings.oidc.clients.length }) }}</span>
             <el-tag size="small" :type="settings.oidc.enable ? 'success' : 'info'">{{ settings.oidc.enable ? t('web.oidcOn') : t('web.oidcOff') }}</el-tag>
-            <router-link to="/webusers" class="users-link" @click="settingsVisible = false">{{ t('web.manageUsers') }}</router-link>
+            <router-link to="/web/users" class="users-link" @click="settingsVisible = false">{{ t('web.manageUsers') }}</router-link>
           </div>
           <div class="form-help">{{ t('web.manageUsersHelp') }}</div>
         </el-form-item>
@@ -812,6 +845,7 @@ import CopyHint from '../components/CopyHint.vue'
 import AdvancedToggle from '../components/AdvancedToggle.vue'
 import { createItem, uniqueName, type CopySource } from '../copyDraft'
 import UrlLink from '../components/UrlLink.vue'
+import { echHttpsRecord } from '../ech'
 import { accessPort, accessScheme, forwardedEntry, siteLink, type ForwardEntry, type ForwardSource, type SiteLink } from '../siteUrl'
 import { listenErrorKind } from '../netaddr'
 import { certRequestDomains, siteCertState, type SiteCert, type SiteCertState } from '../siteCert'
@@ -867,6 +901,7 @@ interface Site {
   listDir: boolean
   cleanUrls: boolean
   notFoundPage: string
+  spaFallback: boolean
   // 导航面板站点引用的面板 key
   panel: string
   text: string
@@ -906,6 +941,8 @@ interface Site {
   // knock 为准入的敲门规则 key：来源地址须持有该规则的有效授权才能访问；knockLan 为局域网地址免放行
   knock?: string
   knockLan?: boolean
+  // knockLanCidrs 为开启 knockLan 时额外视为局域网的 IP 或 CIDR
+  knockLanCidrs?: string[]
   // knockGrant 为放行入口：访客通过本站点认证后为其地址登记敲门授权
   knockGrant: KnockGrant
   rules: PathRule[]
@@ -965,6 +1002,8 @@ interface Listener {
   tls: boolean
   minTls: string
   http3: boolean
+  // ECH 设置：keys 与 configList 只读，由服务端生成，保存时被忽略
+  ech?: { enable: boolean; publicName: string; configList?: string; keys?: { id: number; publicName: string; created: string }[] }
   // 开启 HTTPS 后同端口收到明文 HTTP 的处理方式：'' 不接受，redirect 跳转到 HTTPS，serve 直接服务
   plainHttp?: '' | 'redirect' | 'serve'
   // 额外的明文 HTTP 端口（0 为不开启）与其处理方式：redirect 跳转到主端口的 HTTPS，serve 直接服务；主端口为 HTTP 时只能 serve
@@ -1114,6 +1153,8 @@ const enabling = ref(false)
 interface WebSettings {
   enable: boolean
   trustedProxies: string[] | null
+  // lanCidrs 为全局额外视为内网的访客网段（如组网的 100.64.0.0/10）
+  lanCidrs?: string[] | null
   // realIPFrom 为可信代理（CDN / WAF 回源地址段），为空不启用真实 IP；realIPHeaders 为按顺序查找的真实 IP 头
   realIPFrom: string[] | null
   realIPHeaders: string[] | null
@@ -1221,6 +1262,15 @@ const trustedText = bind(
   },
 )
 
+const lanCidrsText = bind(
+  () => settings.value?.lanCidrs,
+  (v) => {
+    if (settings.value) {
+      settings.value.lanCidrs = v
+    }
+  },
+)
+
 const realIPFromText = bind(
   () => settings.value?.realIPFrom,
   (v) => {
@@ -1277,6 +1327,7 @@ function emptySite(): Site {
     listDir: false,
     cleanUrls: false,
     notFoundPage: '',
+    spaFallback: false,
     panel: '',
     text: '',
     contentType: '',
@@ -1307,6 +1358,7 @@ function emptySite(): Site {
     denyClose: false,
     knock: '',
     knockLan: false,
+    knockLanCidrs: [],
     knockGrant: emptyKnockGrant(),
     rules: [],
     shareLinks: [],
@@ -1336,6 +1388,7 @@ function emptyListener(): Listener {
     tls: true,
     minTls: '1.2',
     http3: false,
+    ech: { enable: false, publicName: '' },
     plainHttp: '',
     httpPort: 0,
     httpPortMode: '',
@@ -1926,14 +1979,57 @@ const listenerAdvCount = computed(() => {
     l.tls && l.minTls && l.minTls !== '1.2',
     l.tls && !!l.plainHttp,
     l.tls && l.http3,
+    l.tls && !!l.ech?.enable,
     l.acceptProxyProtocol,
     l.autoFirewall,
     !!l.remark?.trim(),
   ].filter(Boolean).length
 })
 
+// echSavedName 为打开编辑框时已保存的 ECH 公开域名，改动后展示的配置不再有效，需保存后重新生成
+const echSavedName = ref('')
+// echConfigShown 为是否展示 ECHConfigList：只在编辑已保存、公开域名未改动的监听时有效
+const echConfigShown = computed(() => {
+  const l = editingListener.value
+  return !!(l.key && l.ech?.enable && l.ech.configList && l.ech.publicName.trim().toLowerCase() === echSavedName.value)
+})
+// echRecordExample 为可直接参考的 HTTPS 记录写法
+const echRecordExample = computed(() => {
+  const l = editingListener.value
+  const host = l.sites?.flatMap((s) => s.domains ?? []).find((d) => d && !d.includes('*')) || 'example.com'
+  return echHttpsRecord(host, l.ech?.configList ?? '', l)
+})
+
+async function rotateEch() {
+  const l = editingListener.value
+  if (!l.key) {
+    return
+  }
+  try {
+    await ElMessageBox.confirm(t('web.echRotateConfirm'), t('web.echRotate'), { type: 'warning' })
+  } catch {
+    return
+  }
+  try {
+    const saved = await api.post<ListenerView>(`/api/webservice/listeners/${l.key}/ech/rotate`, {})
+    if (l.ech && saved.ech) {
+      l.ech.configList = saved.ech.configList
+      l.ech.keys = saved.ech.keys
+    }
+    ElMessage.success(t('web.echRotated'))
+    emit('saved')
+    await load()
+  } catch (e) {
+    ElMessage.error((e as Error).message)
+  }
+}
+
 function openListener(l?: ListenerView, copy = false) {
   editingListener.value = l ? plain(l) : emptyListener()
+  if (!editingListener.value.ech) {
+    editingListener.value.ech = { enable: false, publicName: '' }
+  }
+  echSavedName.value = (l?.ech?.publicName ?? '').trim().toLowerCase()
   listenerAdv.value = listenerAdvCount.value > 0
   copyListenerFrom.value = null
   copySiteCount.value = 0
@@ -1971,6 +2067,8 @@ async function saveListener() {
   saving.value = true
   try {
     const { key, ...body } = editingListener.value
+    // 密钥与配置列表由服务端维护，只提交开关与公开域名；关闭 HTTPS 时 ECH 一并关闭（此时界面隐藏了 ECH 区域）
+    body.ech = { enable: !!body.tls && !!body.ech?.enable, publicName: (body.ech?.publicName ?? '').trim() }
     const from = copyListenerFrom.value
     let saved: ListenerView
     if (key) {
@@ -2163,6 +2261,7 @@ function openSite(l: ListenerView, row?: SiteRow, copy = false) {
   draft.loginStyle = draft.loginStyle ?? ''
   draft.knock = draft.knock ?? ''
   draft.knockLan = !!draft.knockLan
+  draft.knockLanCidrs = [...(draft.knockLanCidrs ?? [])]
   draft.knockGrant = { ...emptyKnockGrant(), ...(draft.knockGrant ?? {}) }
   // 未开启放行入口时后端返回的时长与前缀为 0，开启时按默认值填写
   draft.knockGrant.minutes = draft.knockGrant.minutes || 360
@@ -2191,12 +2290,11 @@ function openSite(l: ListenerView, row?: SiteRow, copy = false) {
     })
 }
 
-// 切换站点类型后当前页签可能不再显示（如改成断开连接或固定文本），回到基本设置
+// 切换站点类型后当前页签可能不再显示（如改成断开连接），回到基本设置
 watch(
   () => site.value.type,
   (type) => {
-    const hidden = type === 'close' ? siteTab.value !== 'basic' : siteTab.value === 'errorPage' && type === 'text' && !siteIsDefault.value
-    if (hidden) {
+    if (type === 'close' && siteTab.value !== 'basic') {
       siteTab.value = 'basic'
     }
   },
@@ -2792,6 +2890,21 @@ onMounted(async () => {
 }
 .w-160 {
   width: 160px;
+}
+.w-320 {
+  width: 320px;
+  max-width: 100%;
+}
+.ech-config {
+  width: 100%;
+  font-family: var(--el-font-family-mono, monospace);
+  font-size: 12px;
+}
+.ech-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
 }
 .access-row {
   display: flex;

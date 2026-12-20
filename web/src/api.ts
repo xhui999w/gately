@@ -151,6 +151,9 @@ export interface Status {
   timeZone: string
   configDir: string
   host: HostStats
+  // 生效的服务器名称（自定义名称优先，否则为主机名）与自定义的原值
+  serverName?: string
+  customServerName?: string
 }
 
 // HostStats 对应 /api/status 中的 host：主机与进程资源占用，不支持的字段缺省。
@@ -242,6 +245,8 @@ export interface OAuthProvider {
   issuer: string
   // 服务器访问该提供方时使用的代理，留空直连
   proxy?: string
+  // OIDC/Google 的身份主标识字段：auto、email、preferred_username、sub，空值按 auto
+  identityClaim?: string
 }
 
 // ThirdLogin 是管理界面的第三方登录设置。
@@ -354,16 +359,16 @@ export interface BuildProfile {
   languages: string[]
 }
 
-// SelfUpgrade 表示当前部署方式能否在线升级；不能时 reason 为 os / docker / fnos / opkg / apk / readonly。
+// SelfUpgrade 表示当前部署方式能否在线升级；不能时 reason 为 os / docker / fnos / opkg / apk / dpkg / homebrew / readonly。
 export interface SelfUpgrade {
   supported: boolean
-  reason?: 'os' | 'docker' | 'fnos' | 'opkg' | 'apk' | 'readonly'
+  reason?: 'os' | 'docker' | 'fnos' | 'opkg' | 'apk' | 'dpkg' | 'homebrew' | 'readonly'
   // 将被替换的可执行文件路径
   executable?: string
   // 定制构建：可以上传升级包，但不提供在线下载升级（发布页的完整版本会装回全部功能）
   custom?: boolean
-  // OpenWrt 安装包部署所用的包管理器：在线升级下载安装包交给它安装，不支持上传升级包
-  package?: 'opkg' | 'apk'
+  // 安装包部署（OpenWrt ipk / apk 或 deb）所用的包管理器：在线升级下载安装包交给它安装，不支持上传升级包
+  package?: 'opkg' | 'apk' | 'dpkg'
 }
 
 // UpgradeStatus 对应 GET /api/system/upgrade/status：在线升级任务的进度。

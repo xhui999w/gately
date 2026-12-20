@@ -33,6 +33,7 @@
       "guide/configuration": "Configuration & Runtime Options",
       "guide/lists": "List Grouping, Sorting, Bulk Operations & Duplication",
       "guide/cli-mcp": "CLI & MCP",
+      "guide/high-availability": "High Availability",
       "guide/migration": "Migration guide",
       "guide/benchmarks": "Benchmarks",
       "guide/faq": "FAQ",
@@ -53,7 +54,7 @@
       "modules/waf": "WAF Firewall",
       "modules/guard": "Intrusion Prevention",
       "modules/knock": "Port Knocking",
-      "modules/tunnels": "Tailscale / NetBird / EasyTier / frp / cloudflared",
+      "modules/tunnels": "Tailscale / NetBird / EasyTier / WireGuard / frp / cloudflared",
       "modules/docker": "Docker Management",
       "modules/terminal": "Web Terminal",
       "modules/nettools": "Network Diagnostics",
@@ -98,8 +99,8 @@
   "home": {
     "pill": "Free and open source · Apache-2.0",
     "announce": {
-      "text": "v0.7.0 released: sidebar regrouping and Diagnostics page, network traffic stats, site outbound proxy, email backup →",
-      "link": "/en/news/v0.7.0"
+      "text": "v0.7.7 released: Tailscale Serve / Funnel, DDNS from DHCPv6 leases, global LAN ranges →",
+      "link": "/en/news/v0.7.7"
     },
     "titleLine1": "One gateway for your self-hosted services",
     "titleLine2": "Reverse proxy, HTTPS, DDNS, NAT traversal, WAF and bans, in one binary",
@@ -154,7 +155,7 @@
         {
           "from": "Hand-run frpc, cloudflared, tailscaled",
           "module": "Networking & tunnels",
-          "text": "Managed frp, Cloudflare Tunnel, Tailscale, NetBird and EasyTier with install, update and rollback"
+          "text": "Built-in WireGuard, plus managed frp, Cloudflare Tunnel, Tailscale, NetBird and EasyTier with install, update and rollback"
         },
         {
           "from": "Hole-punching setups without a public IPv4",
@@ -192,7 +193,7 @@
       },
       {
         "title": "Networking & Tunnels",
-        "text": "Supervises Tailscale, NetBird, EasyTier, frp (frpc / frps) and cloudflared tunnels as managed processes, with online install, update, rollback and uninstall."
+        "text": "Built-in WireGuard. Supervises Tailscale, NetBird, EasyTier, frp (frpc / frps) and cloudflared tunnels as managed processes, with online install, update, rollback and uninstall."
       },
       {
         "title": "Docker Management",
@@ -224,7 +225,7 @@
       },
       {
         "title": "Notification Center",
-        "text": "Webhook, Telegram, Bark, ntfy, Gotify, Pushover, Discord, Slack, ServerChan, PushPlus, WeCom, DingTalk, Feishu and email; built-in rule templates, with silencing and de-duplication."
+        "text": "Webhook, Telegram, Bark, ntfy, Gotify, Pushover, Discord, Slack, ServerChan, PushPlus, WPush, WeCom, DingTalk, Feishu and email; built-in rule templates, with silencing and de-duplication."
       },
       {
         "title": "Configuration Backup",

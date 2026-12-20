@@ -79,10 +79,12 @@ type siteHandler struct {
 	ipList []netip.Prefix
 	// ipDenyList 为优先拒绝名单中手填的 IP 与网段
 	ipDenyList []netip.Prefix
-	stats      *SiteStats
-	log        *logbuf.Logger
-	auth       *authenticator
-	handler    http.Handler
+	// knockLAN 为敲门准入额外视为局域网的网段（Site.KnockLANCIDRs）
+	knockLAN []netip.Prefix
+	stats    *SiteStats
+	log      *logbuf.Logger
+	auth     *authenticator
+	handler  http.Handler
 	// robotsFile 与 faviconFile 为站点自带的 robots.txt 与 favicon.ico 响应，未设置时为 nil
 	robotsFile, faviconFile *siteFile
 	// pipeline 为 WAF（可选）→ 跨域 → 认证 → 站点处理器
@@ -128,7 +130,8 @@ func clientAddr(r *http.Request) netip.AddrPort {
 
 // clientPortHeaders 为向后端传递访客源端口的请求头（#83）：X-Real-Port 与 X-Real-IP 成对，
 // 是 nginx 常用的写法（proxy_set_header X-Real-Port $remote_port）；X-Forwarded-For-Port 与 X-Forwarded-For 成对。
-// 两者取值相同，后端按自己的约定读取其一。X-Forwarded-Port 表示访客连接 Gately 的端口（监听端口），与它们不同。
+// 两者取值相同，后端按自己的约定读取其一。X-Forwarded-Port 表示访客访问的端口（本层的监听端口；
+// 采信可信代理的 X-Forwarded-Host 时为访客最初访问的端口，见 trustedForwardedPort），与它们不同。
 var clientPortHeaders = []string{"X-Real-Port", "X-Forwarded-For-Port"}
 
 // forwardedHeaders 是表示访客来源与访问方式的请求头，只应由 Gately 写入。
@@ -232,6 +235,9 @@ func buildSiteHandlerShared(s Site, log *logbuf.Logger, auth *authenticator, waf
 		return nil, err
 	}
 	if h.ipDenyList, err = parsePrefixes(s.IPDenyList); err != nil {
+		return nil, err
+	}
+	if h.knockLAN, err = parsePrefixes(s.KnockLANCIDRs); err != nil {
 		return nil, err
 	}
 	if h.rules, err = compileRules(s.Rules); err != nil {
@@ -734,8 +740,15 @@ func (h *siteHandler) newProxy(s Site, p *pool, strip string) http.Handler {
 				if pr.In.TLS == nil && requestIsHTTPS(pr.In) {
 					pr.Out.Header.Set("X-Forwarded-Proto", "https")
 				}
+				// 多层反向代理：上层是可信代理时，向后端写访客最初访问的域名，而非上层转来的后端 Host；
+				// 端口随之改为访客最初访问的端口，否则 X-Forwarded-Host 与 X-Forwarded-Port 指向不同的地址
+				port := localPort(pr.In)
+				if fh := trustedForwardedHost(pr.In); fh != "" {
+					pr.Out.Header.Set("X-Forwarded-Host", fh)
+					port = trustedForwardedPort(pr.In, fh)
+				}
 				pr.Out.Header.Set("X-Real-Ip", clientAddr(pr.In).Addr().String())
-				if port := localPort(pr.In); port != "" {
+				if port != "" {
 					pr.Out.Header.Set("X-Forwarded-Port", port)
 				}
 				setClientPort(pr.Out.Header, clientAddr(pr.In))
@@ -1192,7 +1205,7 @@ func (h *siteHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if f := h.markerHook(r, ar); f != nil {
 		rec.beforeHeaders = f
 	}
-	var wafBlocked *atomic.Bool
+	var wafBlocked *httpx.WAFFlag
 	if h.site.WAF != "" {
 		if admin != "" || trusted {
 			pipeline = h.inner
@@ -1201,8 +1214,12 @@ func (h *siteHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	pipeline.ServeHTTP(rec, r)
-	if wafBlocked != nil && wafBlocked.Load() && !ar.killed.Load() {
+	if wafBlocked != nil && wafBlocked.Blocked() && !ar.killed.Load() {
 		h.block(rec, blockWAF)
+		// drop 等动作下 WAF 没有写出响应：按站点的拒绝方式返回 403 或断开连接
+		if wafBlocked.Dropped() {
+			h.deny(rec)
+		}
 	}
 }
 
@@ -1306,6 +1323,10 @@ func (h *siteHandler) serveInner(rec http.ResponseWriter, r *http.Request) {
 	}
 	// 站点自带的 robots.txt 与 favicon.ico 直接响应，不需要认证（爬虫与浏览器不会带登录凭据）
 	if h.serveSiteFile(rec, r) {
+		return
+	}
+	// 导航面板的主屏幕图标与 manifest 同样不需要认证（iOS 添加到主屏幕时的图标请求不带 Cookie）
+	if h.servePanelHome(rec, r) {
 		return
 	}
 	// 登录页等认证保留路径始终交给认证器处理，其余路径按规则决定是否需要认证

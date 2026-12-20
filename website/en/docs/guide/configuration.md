@@ -6,6 +6,7 @@
 | --- | --- |
 | `-c` | Config directory; can also be set with the `GATELY_CONFIG_DIR` environment variable |
 | `-listen` | Override the admin UI listen address, e.g. `:16680` |
+| `-safe-path` | Override the admin UI security entry, e.g. `-safe-path /x7k2`. It takes precedence over the value in the config file; saving other settings keeps the file value, and an entry changed in the UI takes effect once the flag is removed. An invalid value is ignored with a warning in the system log. The OpenWrt LuCI plugin uses it to set the security entry |
 | `-apply` | Declarative config directory; can also be set with the `GATELY_APPLY_DIR` environment variable. See below |
 | `-gateway-socket` | Also serve the admin UI on this Unix socket, for example for the fnOS unified gateway |
 | `-gateway-prefix` | Path prefix used when accessed through the gateway, for example `/app/gately` |
@@ -30,9 +31,9 @@ All configuration lives in the config directory, with one plain-text `<name>.jso
 `ssl.json` contains certificate private keys. Before committing it to version control, make sure the repository is private, or add the file to your ignore list.
 :::
 
-**Settings → General → Storage usage** shows the capacity of the partition holding the config directory, the total size of the config directory and usage by purpose: run logs, visitor audit, operation audit log, config history, config backups, protection data, notification resend queue (`notify/`), overlay network data, IP lists, certificates, GeoIP database, managed programs (`bin/`), File Browser data (`filebrowser/`), config files (including Docker compose projects in `compose/`) and other, so you can tell what is filling the disk. Only sizes are counted and symbolic links are not followed; a **Log directory** outside the config directory is listed separately and not counted in the config directory size. It is counted when you open the tab; click **Refresh** to count again.
+**Settings → General → Storage usage** shows the capacity of the partition holding the config directory, the total size of the config directory and usage by purpose: run logs, visitor audit, operation audit log, config history, config backups, protection data, notification resend queue (`notify/`), overlay network data, IP lists, certificates, GeoIP database, managed programs (`bin/`), File Browser data (`filebrowser/`), rclone mount data and cache (`rclone/`), config files (including Docker compose projects in `compose/`) and other, so you can tell what is filling the disk. Only sizes are counted and symbolic links are not followed; a **Log directory** outside the config directory is listed separately and not counted in the config directory size. It is counted when you open the tab; click **Refresh** to count again.
 
-## Declarative configuration
+## Declarative configuration {#apply}
 
 With `-apply <dir>`, every start copies the `<name>.json` files in that directory over the config directory; files with identical content are not rewritten. This suits distributing configuration from a git repository, a Kubernetes ConfigMap or a deployment script.
 
@@ -42,7 +43,7 @@ With `-apply <dir>`, every start copies the `<name>.json` files in that director
 
 ## External program directory
 
-Tailscale, frp, cloudflared and File Browser supervise the official external programs. Gately looks for each executable in this order:
+Tailscale, frp, cloudflared, File Browser and rclone supervise the official external programs. Gately looks for each executable in this order:
 
 1. The path set in the module settings;
 2. The `bin/` subdirectory of the config directory;
@@ -108,6 +109,8 @@ When you manage Gately remotely through a domain, changing port forwarding, prot
 - If it still isn't confirmed when time runs out, Gately restarts and restores the previous configuration on startup. The changed version is kept in [Config History](/en/docs/guide/audit). The page reloads once Gately is back and tells you which changes were rolled back.
 
 Confirmation uses a WebSocket: browsers always open a new connection for it, so it goes through the changed forwarding and listeners. Long-lived connections opened before the change still reach the old target after a hot update and prove nothing about the new configuration.
+
+When the WebSocket used for confirmation fails to open, the page sends an ordinary request to check whether Gately is reachable. If it is, only the new WebSocket connection failed, and the dialog points to a proxy or CDN in front of Gately, or browser proxy settings or extensions, blocking WebSockets (except when the change involves certificates, TLS versions or ports, which can break new connections by themselves). In that case "Keep" shows a matching hint.
 
 Settings that only take effect after a restart (admin UI listen addresses, module switches) are recorded when you restart from the admin UI, and the timer starts after the restart. If Gately starts 3 times in a row without a confirmation (for example the new configuration keeps it from running), the change is rolled back too. If you open the admin UI at a new address while a change is pending, a dialog asks you to "Keep changes" or "Roll back now".
 

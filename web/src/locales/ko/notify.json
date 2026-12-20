@@ -37,6 +37,14 @@
   "deviceKey": "기기 Key",
   "serviceUrl": "서비스 주소",
   "barkUrlPlaceholder": "비워 두면 https://api.day.app 사용",
+  "barkCipher": "푸시 암호화",
+  "barkCipherOff": "암호화 안 함",
+  "barkCipherKey": "암호화 키",
+  "barkCipherKeyPlaceholder": "16, 24 또는 32자",
+  "barkCipherKeyHelp": "Bark 앱의 '푸시 암호화' 모드 및 키와 정확히 일치해야 합니다. 키 길이로 알고리즘이 정해집니다(16바이트 AES-128, 24바이트 AES-192, 32바이트 AES-256).",
+  "barkCipherAlgo": "현재 {algo}({n}바이트)",
+  "barkCipherBadLen": "키가 현재 {n}바이트입니다. 16, 24 또는 32바이트여야 합니다",
+  "barkCipherEcbWarn": "ECB 모드에서는 같은 푸시 내용이 같은 암호문이 되어 어떤 푸시가 반복되는지 제3자가 알아챌 수 있습니다. Bark 클라이언트가 ECB만 지원하는 경우가 아니라면 GCM을 사용하세요.",
   "server": "서버",
   "security": "암호화 방식",
   "starttls": "STARTTLS (587)",
@@ -47,8 +55,10 @@
   "port": "포트",
   "user": "사용자 이름",
   "password": "비밀번호",
-  "from": "발신자",
+  "from": "발신 주소",
   "fromPlaceholder": "비워 두면 사용자 이름 사용",
+  "fromName": "발신자 이름",
+  "fromNamePlaceholder": "선택 사항. 예: Gately. 받은 편지함에 발신자로 표시됩니다",
   "to": "수신자",
   "toPlaceholder": "여러 개는 쉼표로 구분",
   "botUrl": "봇 주소",
@@ -75,6 +85,8 @@
   "accessToken": "액세스 토큰(선택)",
   "appToken": "앱 토큰",
   "userKey": "사용자 키",
+  "wpushChannels": "수신 채널",
+  "wpushChannelsHelp": "비워 두면 WeChat 공식 계정(wechat)으로 보냅니다. app, dingtalk, feishu 등을 여러 개 선택할 수 있으며, 먼저 WPush 콘솔에서 해당 채널을 연결해야 합니다. sms와 mail은 건당 WPush 포인트가 차감됩니다.",
   "webhookUrl": "Webhook URL",
   "template": "템플릿",
   "tpl": {
@@ -112,8 +124,6 @@
     }
   },
   "settings": "알림 설정",
-  "serverName": "서버 이름",
-  "serverNameHelp": "모든 알림의 제목과 본문에 표시되어 여러 서버에서 보낸 알림을 구분할 수 있습니다. 비워 두면 호스트 이름을 사용합니다(이 장치: {host}). Webhook 템플릿에서 {'{'}server{'}'} 변수를 사용할 수 있습니다.",
   "proxy": "프록시",
   "proxyGlobalHelp": "모든 채널이 기본으로 사용하는 프록시입니다. 채널마다 따로 설정하거나 직접 연결로 바꿀 수 있습니다. http://, https://, socks5:// 프록시를 지원하며 \"전역 업데이트 프록시 사용\"은 시스템 설정의 업데이트 프록시를 재사용합니다. 프록시를 쓰지 않으면 HTTP 채널은 HTTPS_PROXY 등 환경 변수를 따르고 메일은 직접 연결합니다.",
   "proxyChannelHelp": "알림 서비스에 직접 연결되지 않고 프록시로만 접근할 수 있는 네트워크용입니다. 기본값은 알림 설정의 전역 프록시를 따릅니다.",
@@ -128,5 +138,6 @@
   "pendingCount": "알림 {n}건 전송 실패, 채널이 복구되면 재전송합니다:",
   "clearPending": "비우기",
   "clearPendingConfirm": "재전송 대기 알림을 모두 비울까요? 비우면 다시 보내지 않습니다.",
-  "pendingCleared": "재전송 대기 알림을 비웠습니다"
+  "pendingCleared": "재전송 대기 알림을 비웠습니다",
+  "testWebhookHelp": "현재 입력한 내용으로(먼저 저장하지 않아도) 테스트 알림을 한 번 보내 변수 값과 결과를 확인합니다. 발송 기록에는 남지 않습니다."
 }

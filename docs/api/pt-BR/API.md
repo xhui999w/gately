@@ -38,6 +38,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `tailscale` | Rede Tailscale | `tailscale:read`、`tailscale:write` |
 | `netbird` | Rede NetBird | `netbird:read`、`netbird:write` |
 | `easytier` | Rede EasyTier | `easytier:read`、`easytier:write` |
+| `wireguard` | Rede WireGuard | `wireguard:read`、`wireguard:write` |
 | `frp` | Travessia de rede interna frp | `frp:read`、`frp:write` |
 | `cloudflared` | Túnel Cloudflare | `cloudflared:read`、`cloudflared:write` |
 | `ssl` | Certificado SSL | `ssl:read`、`ssl:write` |
@@ -54,7 +55,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `smb` | Serviço SMB | `smb:read`、`smb:write` |
 | `filebrowser` | File Browser | `filebrowser:read`、`filebrowser:write` |
 | `storage` | Montagens de armazenamento | `storage:read`、`storage:write` |
+| `rclone` | Montagem rclone | `rclone:read`、`rclone:write` |
 | `notify` | Central de notificações | `notify:read`、`notify:write` |
+| `ntfy` | ntfy | `ntfy:read`、`ntfy:write` |
 | `perf` | Desempenho | `perf:read`、`perf:write` |
 | `nettools` | Diagnóstico de rede | `nettools:read`、`nettools:write` |
 | `backup` | Backup de configuração | `backup:read`、`backup:write` |
@@ -133,7 +136,9 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | PUT | `/api/ddns/tasks/{key}/records-layout` | `ddns:write` | Reordenar e agrupar os registros DNS de uma tarefa |
 | GET | `/api/ddns/providers` | `ddns:read` | Listar provedores de DNS suportados e seus parâmetros necessários |
 | GET | `/api/ddns/netinterfaces` | `ddns:read` | Listar placas de rede e endereços desta máquina |
+| GET | `/api/ddns/dhcpv6-leases` | `ddns:read` | Listar dispositivos com concessões DHCPv6 atuais do odhcpd no OpenWrt (agrupados por DUID) |
 | POST | `/api/ddns/iptest` | `ddns:write` | Testar a obtenção do IP público |
+| POST | `/api/ddns/test-webhook` | Somente sessão de login | Chama o webhook uma vez com a configuração (ainda não salva) da tarefa; retorna os valores das variáveis, a requisição gerada e a resposta |
 | GET | `/api/ddns/defaults` | `ddns:read` | Ler valores padrão do DDNS |
 | GET | `/api/ddns/settings` | `ddns:read` | Ler configurações globais do DDNS |
 | PUT | `/api/ddns/settings` | `ddns:write` | Salvar configurações globais do DDNS |
@@ -160,6 +165,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/stun/netinterfaces` | `stun:read` | Listar placas de rede e endereços desta máquina |
 | GET | `/api/stun/settings` | `stun:read` | Ler configurações globais do STUN |
 | PUT | `/api/stun/settings` | `stun:write` | Salvar configurações globais do STUN |
+| POST | `/api/stun/test-hook` | Somente sessão de login | Chama o webhook ou executa o script uma vez com uma configuração (ainda não salva); retorna os valores das variáveis e a requisição e resposta ou a saída do script |
 
 ## Rede Tailscale
 
@@ -184,6 +190,8 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/tailscale/instances/{key}/status` | `tailscale:read` | Ver o estado de conexão de uma instância do Tailscale |
 | POST | `/api/tailscale/instances/{key}/restart` | `tailscale:write` | Reiniciar uma instância do Tailscale |
 | POST | `/api/tailscale/instances/{key}/logout` | `tailscale:write` | Sair do login de uma instância do Tailscale |
+| GET | `/api/tailscale/instances/{key}/serve` | `tailscale:read` | Ver as regras de Serve / Funnel de uma instância e seu estado |
+| PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | Salvar e aplicar as regras de Serve / Funnel de uma instância |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Ler as configurações do programa Tailscale |
 | PUT | `/api/tailscale/settings` | Somente sessão de login | Salvar as configurações do programa Tailscale |
 | GET | `/api/tailscale/install` | `tailscale:read` | Ver as informações de instalação e o progresso de um programa gerenciado |
@@ -259,6 +267,33 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | DELETE | `/api/easytier/install/backups/{id}` | `easytier:write` | Excluir uma versão anterior salva |
 | POST | `/api/easytier/reset` | `easytier:write` | Restaurar as configurações padrão do módulo |
 
+## Rede WireGuard
+
+| Método | Caminho | Permissão necessária | Descrição |
+| --- | --- | --- | --- |
+| GET | `/api/wireguard/logs` | `wireguard:read` | Ver logs de execução do módulo |
+| GET | `/api/wireguard/logs/sources` | `wireguard:read` | Listar todas as origens dos logs do módulo |
+| GET | `/api/wireguard/logs/export` | `wireguard:read` | Exportar logs do módulo |
+| DELETE | `/api/wireguard/logs` | `wireguard:write` | Limpar logs de execução do módulo |
+| GET | `/api/wireguard/instances` | `wireguard:read` | Listar Interface WireGuard |
+| POST | `/api/wireguard/instances` | `wireguard:write` | Adicionar interface WireGuard |
+| POST | `/api/wireguard/instances/{key}/copy` | `wireguard:write` | Duplicar Interface WireGuard |
+| PUT | `/api/wireguard/instances/{key}` | `wireguard:write` | Modificar Interface WireGuard |
+| DELETE | `/api/wireguard/instances/{key}` | `wireguard:write` | Excluir Interface WireGuard |
+| PUT | `/api/wireguard/instances/{key}/enable` | `wireguard:write` | Ativar ou desativar Interface WireGuard |
+| PUT | `/api/wireguard/instances-order` | `wireguard:write` | Reordenar Interface WireGuard |
+| PUT | `/api/wireguard/instances-enable` | `wireguard:write` | Ativar ou desativar em lote: Interface WireGuard |
+| POST | `/api/wireguard/instances-delete` | `wireguard:write` | Excluir em lote: Interface WireGuard |
+| PUT | `/api/wireguard/instances-group` | `wireguard:write` | Definir o grupo de vários itens: Interface WireGuard |
+| GET | `/api/wireguard/instances/{key}/secrets` | `wireguard:write` | Ver segredos em texto puro |
+| GET | `/api/wireguard/status` | `wireguard:read` | Ver o estado de execução de todas as interfaces WireGuard |
+| GET | `/api/wireguard/instances/{key}/status` | `wireguard:read` | Ver o estado de execução de uma interface WireGuard |
+| POST | `/api/wireguard/instances/{key}/restart` | `wireguard:write` | Recriar interface WireGuard |
+| GET | `/api/wireguard/instances/{key}/peers/{peer}/config` | `wireguard:write` | Exportar o arquivo de configuração do peer |
+| POST | `/api/wireguard/keypair` | `wireguard:write` | Gerar par de chaves WireGuard |
+| POST | `/api/wireguard/psk` | `wireguard:write` | Gerar chave pré-compartilhada |
+| POST | `/api/wireguard/reset` | `wireguard:write` | Restaurar as configurações padrão do módulo |
+
 ## Travessia de rede interna frp
 
 | Método | Caminho | Permissão necessária | Descrição |
@@ -301,6 +336,8 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | PUT | `/api/frp/proxies-group` | `frp:write` | Definir o grupo de vários itens: proxies do frp |
 | GET | `/api/frp/proxies/{key}/secrets` | `frp:write` | Ver segredos em texto puro |
 | POST | `/api/frp/import` | `frp:write` | Importar configuração existente de frpc / frps (suporta ini antigo e toml novo); com apply igual a false apenas pré-visualiza |
+| GET | `/api/frp/status` | `frp:read` | Ler o status de todas as instâncias ativadas (status dos proxies do frpc e resumo do frps) |
+| GET | `/api/frp/servers/{key}/status` | `frp:read` | Ler os proxies, clientes e origens de conexão de uma instância frps |
 | GET | `/api/frp/install` | `frp:read` | Ver as informações de instalação e o progresso de um programa gerenciado |
 | POST | `/api/frp/install` | `frp:write` | Instalar ou atualizar online um programa gerenciado |
 | POST | `/api/frp/install/check` | `frp:write` | Verificar atualizações de um programa gerenciado |
@@ -367,6 +404,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | POST | `/api/ssl/certs/{key}/renew` | `ssl:write` | Emitir ou renovar o certificado imediatamente |
 | GET | `/api/ssl/certs/{key}/download` | `ssl:write` | Baixar certificado e chave privada |
 | POST | `/api/ssl/certs/{key}/deploy` | `ssl:write` | Implantar um certificado agora |
+| POST | `/api/ssl/test-script` | `ssl:write` | Executa uma vez o script de mudança de certificado com as configurações de mapeamento (ainda não salvas); retorna os valores das variáveis, o código de saída e a saída |
 | GET | `/api/ssl/deploy-targets` | `ssl:read` | Listar destinos de implantação disponíveis |
 | GET | `/api/ssl/fnos-certs` | `ssl:read` | Listar certificados do sistema fnOS |
 | GET | `/api/ssl/providers` | `ssl:read` | Listar provedores de validação DNS suportados |
@@ -450,6 +488,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | POST | `/api/webservice/sites/batch` | `webservice:write` | Operações em lote de sites: ativar, desativar, excluir, adicionar, remover ou substituir domínios, alterar algumas opções ou mover para outro listener; só é salvo se todos os sites passarem na validação e nada muda se algum falhar |
 | GET | `/api/webservice/cache` | `webservice:read` | Número de entradas e tamanho do cache de respostas do site (?listener=&site=) |
 | POST | `/api/webservice/cache/purge` | `webservice:write` | Limpa o cache de respostas do site: deixe path vazio para limpar tudo; caso contrário, apenas as entradas cujo caminho corresponda (mesma sintaxe dos caminhos das regras de cache, suporta *) |
+| POST | `/api/webservice/listeners/{key}/ech/rotate` | `webservice:write` | Gira a chave ECH do listener: a nova chave vale imediatamente e a anterior continua descriptografando; retorna a visão do listener, em que ech.configList é a nova configuração a publicar no registro HTTPS |
 | POST | `/api/webservice/import/nginx` | `webservice:write` | Importar configuração do nginx |
 | GET | `/api/webservice/settings` | `webservice:read` | Ler configurações globais do serviço web |
 | GET | `/api/webservice/settings/secrets/totp` | `webservice:write` | Ver segredos TOTP dos usuários compartilhados em texto puro (por nome de usuário) |
@@ -657,6 +696,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | POST | `/api/cron/tasks-delete` | `cron:write` | Excluir em lote: Tarefa agendada |
 | PUT | `/api/cron/tasks-group` | `cron:write` | Definir o grupo de vários itens: Tarefa agendada |
 | POST | `/api/cron/tasks/{key}/run` | `cron:write` | Executar uma tarefa agendada imediatamente |
+| POST | `/api/cron/test` | Somente sessão de login | Executa uma vez como teste uma tarefa (ainda não salva), sem registrar no histórico nem repetir; retorna os valores das variáveis e a requisição e resposta ou a saída do comando |
 | POST | `/api/cron/parse` | `cron:write` | Analisar e pré-visualizar expressão Cron |
 
 ## Gerenciamento do Docker
@@ -831,6 +871,36 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | POST | `/api/storage/files/{key}/rename` | `storage:write` | Renomear ou mover arquivo do armazenamento |
 | DELETE | `/api/storage/files/{key}` | `storage:write` | Excluir arquivo do armazenamento |
 
+## Montagem rclone
+
+| Método | Caminho | Permissão necessária | Descrição |
+| --- | --- | --- | --- |
+| GET | `/api/rclone/logs` | `rclone:read` | Ver logs de execução do módulo |
+| GET | `/api/rclone/logs/sources` | `rclone:read` | Listar todas as origens dos logs do módulo |
+| GET | `/api/rclone/logs/export` | `rclone:read` | Exportar logs do módulo |
+| DELETE | `/api/rclone/logs` | `rclone:write` | Limpar logs de execução do módulo |
+| GET | `/api/rclone/mounts` | `rclone:read` | Listar Entrada |
+| POST | `/api/rclone/mounts` | `rclone:write` | Adicionar Entrada |
+| POST | `/api/rclone/mounts/{key}/copy` | `rclone:write` | Duplicar Entrada |
+| PUT | `/api/rclone/mounts/{key}` | `rclone:write` | Modificar Entrada |
+| DELETE | `/api/rclone/mounts/{key}` | `rclone:write` | Excluir Entrada |
+| PUT | `/api/rclone/mounts/{key}/enable` | `rclone:write` | Ativar ou desativar Entrada |
+| PUT | `/api/rclone/mounts-order` | `rclone:write` | Reordenar Entrada |
+| PUT | `/api/rclone/mounts-enable` | `rclone:write` | Ativar ou desativar em lote: Entrada |
+| POST | `/api/rclone/mounts-delete` | `rclone:write` | Excluir em lote: Entrada |
+| PUT | `/api/rclone/mounts-group` | `rclone:write` | Definir o grupo de vários itens: Entrada |
+| GET | `/api/rclone/mounts/{key}/secrets` | `rclone:write` | Ver segredos em texto puro |
+| POST | `/api/rclone/mounts/{key}/restart` | `rclone:write` | Reiniciar um ponto de montagem do rclone |
+| GET | `/api/rclone/settings` | `rclone:read` | Ler configurações do programa rclone |
+| PUT | `/api/rclone/settings` | `rclone:write` | Salvar configurações do programa rclone |
+| GET | `/api/rclone/install` | `rclone:read` | Ver as informações de instalação e o progresso de um programa gerenciado |
+| POST | `/api/rclone/install` | `rclone:write` | Instalar ou atualizar online um programa gerenciado |
+| POST | `/api/rclone/install/check` | `rclone:write` | Verificar atualizações de um programa gerenciado |
+| POST | `/api/rclone/install/rollback` | `rclone:write` | Mudar para uma versão anterior salva |
+| DELETE | `/api/rclone/install` | `rclone:write` | Desinstalar um programa gerenciado |
+| DELETE | `/api/rclone/install/backups/{id}` | `rclone:write` | Excluir uma versão anterior salva |
+| POST | `/api/rclone/reset` | `rclone:write` | Restaurar as configurações padrão do módulo |
+
 ## Central de notificações
 
 | Método | Caminho | Permissão necessária | Descrição |
@@ -865,8 +935,31 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/notify/event-types` | `notify:read` | Tipos de evento que podem ser assinados |
 | GET | `/api/notify/history` | `notify:read` | Registros de entrega recentes |
 | POST | `/api/notify/channels/{key}/test` | `notify:write` | Enviar notificação de teste ao canal |
+| POST | `/api/notify/channels/test-webhook` | Somente sessão de login | Envia uma notificação de teste com a configuração (ainda não salva) de um canal webhook; retorna os valores das variáveis, a requisição gerada e a resposta |
 | GET | `/api/notify/pending` | `notify:read` | Notificações pendentes |
 | DELETE | `/api/notify/pending` | `notify:write` | Limpar notificações pendentes |
+
+## ntfy
+
+| Método | Caminho | Permissão necessária | Descrição |
+| --- | --- | --- | --- |
+| GET | `/api/ntfy/logs` | `ntfy:read` | Ver logs de execução do módulo |
+| GET | `/api/ntfy/logs/sources` | `ntfy:read` | Listar todas as origens dos logs do módulo |
+| GET | `/api/ntfy/logs/export` | `ntfy:read` | Exportar logs do módulo |
+| DELETE | `/api/ntfy/logs` | `ntfy:write` | Limpar logs de execução do módulo |
+| GET | `/api/ntfy/server` | `ntfy:read` | Ler a configuração e o estado do servidor ntfy |
+| PUT | `/api/ntfy/server` | `ntfy:write` | Salvar a configuração do servidor ntfy e iniciá-lo ou pará-lo conforme necessário |
+| GET | `/api/ntfy/server/secrets` | `ntfy:write` | Exibir a senha do administrador e o token de acesso em texto claro |
+| POST | `/api/ntfy/restart` | `ntfy:write` | Reiniciar o servidor ntfy |
+| GET | `/api/ntfy/settings` | `ntfy:read` | Ler as configurações do programa ntfy |
+| PUT | `/api/ntfy/settings` | `ntfy:write` | Salvar as configurações do programa ntfy |
+| GET | `/api/ntfy/install` | `ntfy:read` | Ver as informações de instalação e o progresso de um programa gerenciado |
+| POST | `/api/ntfy/install` | `ntfy:write` | Instalar ou atualizar online um programa gerenciado |
+| POST | `/api/ntfy/install/check` | `ntfy:write` | Verificar atualizações de um programa gerenciado |
+| POST | `/api/ntfy/install/rollback` | `ntfy:write` | Mudar para uma versão anterior salva |
+| DELETE | `/api/ntfy/install` | `ntfy:write` | Desinstalar um programa gerenciado |
+| DELETE | `/api/ntfy/install/backups/{id}` | `ntfy:write` | Excluir uma versão anterior salva |
+| POST | `/api/ntfy/reset` | `ntfy:write` | Restaurar as configurações padrão do módulo |
 
 ## Desempenho
 
@@ -947,9 +1040,12 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 
 | Método | Caminho | Permissão necessária | Descrição |
 | --- | --- | --- | --- |
+| GET | `/api/health` | Sem login | Verificação de saúde |
 | GET | `/api/session` | Qualquer token válido | Ver a identidade autenticada atual |
 | GET | `/api/status` | `status:read` | Ver o estado do sistema e dos módulos |
+| PUT | `/api/system/server-name` | Somente sessão de login | Definir o nome do servidor |
 | GET | `/api/system/security` | `system:read` | Consultar a pontuação de segurança do painel de administração |
+| PUT | `/api/system/security/ack` | Somente sessão de login | Ignorar ou restaurar lembretes de reforço |
 | GET | `/api/logs` | `logs:read` | Ver logs do sistema |
 | GET | `/api/logs/sources` | `logs:read` | Listar todas as origens dos logs do sistema |
 | GET | `/api/logs/export` | `logs:read` | Exportar logs do sistema |
@@ -1021,6 +1117,8 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | PUT | `/api/account` | Somente sessão de login | Modificar usuário e senha do administrador |
 | POST | `/api/account/sessions/revoke` | Somente sessão de login | Sair de todos os dispositivos |
 | PUT | `/api/account/ui-language` | Somente sessão de login | Registrar o idioma do console de administração |
+| GET | `/api/account/ui-theme` | Somente sessão de login | Ler as preferências de tema da interface de administração |
+| PUT | `/api/account/ui-theme` | Somente sessão de login | Salvar as preferências de tema da interface de administração |
 | POST | `/api/account/password-check` | Somente sessão de login | Verificar previamente a força da senha |
 | GET | `/api/account/password-login` | Somente sessão de login | Consultar se o login por senha está desativado |
 | PUT | `/api/account/password-login` | Somente sessão de login | Desativar ou ativar o login por senha do administrador |
@@ -1038,6 +1136,12 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | POST | `/api/account/totp/disable` | Somente sessão de login | Desativar verificação em duas etapas |
 
 ## Estruturas de dados
+
+### app.healthResp
+
+| Campo | Tipo |
+| --- | --- |
+| `status` | string |
 
 ### backup.LocalFile
 
@@ -1093,6 +1197,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 
 | Campo | Tipo |
 | --- | --- |
+| `effectiveName` | string |
 | `enable` | boolean |
 | `hasPassword` | boolean |
 | `keep` | integer |
@@ -1118,6 +1223,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `apiToken` | string |
 | `edgeIpVersion` | string |
 | `enable` | boolean |
+| `extraArgs` | string |
 | `group` | string |
 | `key` | string |
 | `mode` | string |
@@ -1184,6 +1290,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `group` | string |
 | `key` | string |
 | `line` | string |
+| `proxied` | boolean |
 | `remark` | string |
 | `sub` | string |
 | `ttl` | integer |
@@ -1252,6 +1359,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 
 | Campo | Tipo |
 | --- | --- |
+| `autoFirewall` | boolean |
 | `devName` | string |
 | `dhcp` | boolean |
 | `enable` | boolean |
@@ -1352,6 +1460,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `baseUrl` | string |
 | `disableWebDav` | boolean |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `key` | string |
 | `listenIp` | string |
@@ -1386,6 +1495,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | --- | --- |
 | `access` | `frp.ClientAccess` |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `key` | string |
 | `name` | string |
@@ -1408,10 +1518,23 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `httpsPort` | integer |
 | `subdomainHost` | string |
 
+### frp.ClientProxyStatus
+
+| Campo | Tipo |
+| --- | --- |
+| `err` | string |
+| `localAddr` | string |
+| `name` | string |
+| `plugin` | string |
+| `remoteAddr` | string |
+| `status` | string |
+| `type` | string |
+
 ### frp.ClientSettings
 
 | Campo | Tipo |
 | --- | --- |
+| `extraConfig` | string |
 | `protocol` | string |
 | `quicKeepalivePeriod` | integer |
 | `quicMaxIdleTimeout` | integer |
@@ -1420,6 +1543,23 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `serverPort` | integer |
 | `token` | string |
 | `user` | string |
+
+### frp.ClientStatus
+
+| Campo | Tipo |
+| --- | --- |
+| `error` | string |
+| `proxies` | Array de `frp.ClientProxyStatus` |
+| `running` | boolean |
+
+### frp.ConnSource
+
+| Campo | Tipo |
+| --- | --- |
+| `count` | integer |
+| `first` | Hora (RFC 3339) |
+| `ip` | string |
+| `last` | Hora (RFC 3339) |
 
 ### frp.ImportRequest
 
@@ -1465,6 +1605,17 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `useCompression` | boolean |
 | `useEncryption` | boolean |
 
+### frp.ProxyConnStats
+
+| Campo | Tipo |
+| --- | --- |
+| `last` | Hora (RFC 3339) |
+| `lastMinute` | integer |
+| `minutes` | Array de integer |
+| `recent` | integer |
+| `sources` | Array de `frp.ConnSource` |
+| `total` | integer |
+
 ### frp.Server
 
 | Campo | Tipo |
@@ -1478,6 +1629,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `dashboardPwd` | string |
 | `dashboardUser` | string |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `ipDenyList` | Array de string |
 | `ipDenySets` | Array de string |
@@ -1498,6 +1650,39 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `vhostHttpPort` | integer |
 | `vhostHttpsPort` | integer |
 
+### frp.ServerClientStatus
+
+| Campo | Tipo |
+| --- | --- |
+| `clientId` | string |
+| `clientIp` | string |
+| `disconnectedAt` | integer |
+| `firstConnectedAt` | integer |
+| `hostname` | string |
+| `lastConnectedAt` | integer |
+| `online` | boolean |
+| `runId` | string |
+| `user` | string |
+| `version` | string |
+
+### frp.ServerProxyStatus
+
+| Campo | Tipo |
+| --- | --- |
+| `clientVersion` | string |
+| `conns` | `frp.ProxyConnStats` |
+| `curConns` | integer |
+| `domains` | Array de string |
+| `lastCloseTime` | string |
+| `lastStartTime` | string |
+| `name` | string |
+| `remotePort` | integer |
+| `status` | string |
+| `todayTrafficIn` | integer |
+| `todayTrafficOut` | integer |
+| `type` | string |
+| `user` | string |
+
 ### frp.ServerSettings
 
 | Campo | Tipo |
@@ -1510,6 +1695,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `dashboardPort` | integer |
 | `dashboardPwd` | string |
 | `dashboardUser` | string |
+| `extraConfig` | string |
 | `ipDenyList` | Array de string |
 | `ipDenySets` | Array de string |
 | `ipList` | Array de string |
@@ -1526,6 +1712,36 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `vhostHttpPort` | integer |
 | `vhostHttpsPort` | integer |
 
+### frp.ServerStatus
+
+| Campo | Tipo |
+| --- | --- |
+| `clientList` | Array de `frp.ServerClientStatus` |
+| `clients` | integer |
+| `clientsSupported` | boolean |
+| `curConns` | integer |
+| `error` | string |
+| `proxies` | integer |
+| `proxyList` | Array de `frp.ServerProxyStatus` |
+| `running` | boolean |
+| `timelineStart` | integer |
+| `totalTrafficIn` | integer |
+| `totalTrafficOut` | integer |
+| `version` | string |
+
+### frp.ServerSummary
+
+| Campo | Tipo |
+| --- | --- |
+| `clients` | integer |
+| `curConns` | integer |
+| `error` | string |
+| `proxies` | integer |
+| `running` | boolean |
+| `totalTrafficIn` | integer |
+| `totalTrafficOut` | integer |
+| `version` | string |
+
 ### frp.Settings
 
 | Campo | Tipo |
@@ -1540,6 +1756,13 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `frpc` | `frp.BinaryView` |
 | `frps` | `frp.BinaryView` |
 | `settings` | `frp.Settings` |
+
+### frp.StatusView
+
+| Campo | Tipo |
+| --- | --- |
+| `clients` | Mapa de `frp.ClientStatus` |
+| `servers` | Mapa de `frp.ServerSummary` |
 
 ### geoip.Info
 
@@ -1677,11 +1900,39 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `lines` | string |
 | `source` | string |
 
+### hooktest.Result
+
+| Campo | Tipo |
+| --- | --- |
+| `missingStunRules` | Array de string |
+| `script` | `script.Trial` |
+| `vars` | Array de `hooktest.Var` |
+| `webhook` | `webhook.Trial` |
+
+### hooktest.Var
+
+| Campo | Tipo |
+| --- | --- |
+| `name` | string |
+| `sample` | boolean |
+| `value` | string |
+
+### ipsource.DHCPv6Device
+
+| Campo | Tipo |
+| --- | --- |
+| `address` | string |
+| `addrs` | Array de string |
+| `duid` | string |
+| `hostname` | string |
+| `interface` | string |
+
 ### ipsource.Source
 
 | Campo | Tipo |
 | --- | --- |
 | `command` | string |
+| `duid` | string |
 | `enable` | boolean |
 | `interface` | string |
 | `regex` | string |
@@ -1937,8 +2188,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 
 | Campo | Tipo |
 | --- | --- |
+| `cipherKey` | string |
+| `cipherMode` | string |
 | `enable` | boolean |
 | `from` | string |
+| `fromName` | string |
 | `group` | string |
 | `host` | string |
 | `insecureSkipVerify` | boolean |
@@ -1990,7 +2244,6 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `backfillHours` | integer |
 | `proxy` | string |
 | `retries` | integer |
-| `serverName` | string |
 
 ### notify.pendingView
 
@@ -2006,15 +2259,27 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `title` | string |
 | `type` | string |
 
-### notify.settingsView
+### notify.testWebhookReq
 
 | Campo | Tipo |
 | --- | --- |
-| `backfillHours` | integer |
-| `hostname` | string |
 | `proxy` | string |
-| `retries` | integer |
-| `serverName` | string |
+| `webhook` | `webhook.Config` |
+
+### ntfy.Server
+
+| Campo | Tipo |
+| --- | --- |
+| `adminPassword` | string |
+| `adminUser` | string |
+| `baseUrl` | string |
+| `behindProxy` | boolean |
+| `enable` | boolean |
+| `extraConfig` | string |
+| `listenIp` | string |
+| `port` | integer |
+| `remark` | string |
+| `token` | string |
 
 ### perf.AlertState
 
@@ -2159,6 +2424,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `targetAddresses` | Array de string |
 | `targetPorts` | string |
 | `udpSessionTimeout` | integer |
+| `upstreamProxy` | string |
 
 ### proc.State
 
@@ -2171,6 +2437,13 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `running` | boolean |
 | `since` | Hora (RFC 3339) |
 
+### protoroute.HeaderMatch
+
+| Campo | Tipo |
+| --- | --- |
+| `name` | string |
+| `value` | string |
+
 ### protoroute.Route
 
 | Campo | Tipo |
@@ -2178,12 +2451,14 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `alpn` | Array de string |
 | `disabled` | boolean |
 | `domains` | Array de string |
+| `headers` | Array de `protoroute.HeaderMatch` |
 | `knock` | string |
 | `name` | string |
 | `protocol` | string |
 | `proxyProtocol` | string |
 | `targetAddresses` | Array de string |
 | `targetPort` | integer |
+| `targetWeb` | string |
 
 ### protoroute.Rule
 
@@ -2211,6 +2486,64 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `sniffTimeout` | number |
 | `targetAddresses` | Array de string |
 | `targetPorts` | string |
+| `targetWeb` | string |
+| `upstreamProxy` | string |
+
+### rclone.Mount
+
+| Campo | Tipo |
+| --- | --- |
+| `enable` | boolean |
+| `extraArgs` | string |
+| `group` | string |
+| `key` | string |
+| `mountMode` | string |
+| `mountPoint` | string |
+| `name` | string |
+| `options` | `rclone.Options` |
+| `password` | string |
+| `preset` | string |
+| `readOnly` | boolean |
+| `remark` | string |
+| `rootPath` | string |
+| `skipVerify` | boolean |
+| `type` | string |
+| `url` | string |
+| `username` | string |
+| `vendor` | string |
+
+### rclone.Options
+
+| Campo | Tipo |
+| --- | --- |
+| `allowNonEmpty` | boolean |
+| `allowOther` | boolean |
+| `attrTimeout` | string |
+| `bufferSize` | string |
+| `dirCacheTime` | string |
+| `gid` | string |
+| `networkMode` | boolean |
+| `noModTime` | boolean |
+| `readAhead` | string |
+| `readChunkSize` | string |
+| `uid` | string |
+| `umask` | string |
+| `vfsCacheMaxAge` | string |
+| `vfsCacheMaxSize` | string |
+| `vfsCacheMode` | string |
+| `volName` | string |
+
+### script.Trial
+
+| Campo | Tipo |
+| --- | --- |
+| `durationMs` | integer |
+| `error` | string |
+| `exitCode` | integer |
+| `ok` | boolean |
+| `output` | string |
+| `timedOut` | boolean |
+| `truncated` | boolean |
 
 ### ssl.ACMEConfig
 
@@ -2243,6 +2576,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `acme` | `ssl.ACMEConfig` |
 | `certFile` | string |
 | `certPem` | string |
+| `certUrl` | string |
 | `deploys` | Array de `ssl.Deploy` |
 | `enable` | boolean |
 | `fnosDomain` | string |
@@ -2252,10 +2586,13 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `key` | string |
 | `keyFile` | string |
 | `keyPem` | string |
+| `keyUrl` | string |
 | `mapping` | `ssl.Mapping` |
 | `remark` | string |
 | `source` | string |
 | `updatedAt` | Hora (RFC 3339) |
+| `urlHeaders` | string |
+| `urlProxy` | string |
 
 ### ssl.Deploy
 
@@ -2280,6 +2617,13 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `dir` | string |
 | `enable` | boolean |
 | `script` | string |
+
+### ssl.testScriptReq
+
+| Campo | Tipo |
+| --- | --- |
+| `mapping` | `ssl.Mapping` |
+| `remark` | string |
 
 ### storage.Mount
 
@@ -2363,6 +2707,16 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `webhook` | `webhook.Config` |
 | `webhookOnlyOnChange` | boolean |
 
+### stun.testHookReq
+
+| Campo | Tipo |
+| --- | --- |
+| `key` | string |
+| `name` | string |
+| `script` | string |
+| `target` | string |
+| `webhook` | `webhook.Config` |
+
 ### tailscale.Instance
 
 | Campo | Tipo |
@@ -2372,6 +2726,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Array de string |
 | `authKey` | string |
+| `autoFirewall` | boolean |
 | `daemonEnv` | string |
 | `daemonExtraArgs` | string |
 | `enable` | boolean |
@@ -2385,6 +2740,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
+| `serves` | Array de `tailscale.ServeRule` |
 | `socket` | string |
 | `socks5` | string |
 | `stateDir` | string |
@@ -2408,6 +2764,57 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `routes` | Array de string |
 | `rxBytes` | integer |
 | `txBytes` | integer |
+
+### tailscale.ServeApplied
+
+| Campo | Tipo |
+| --- | --- |
+| `funnel` | boolean |
+| `host` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `target` | string |
+
+### tailscale.ServeRule
+
+| Campo | Tipo |
+| --- | --- |
+| `enable` | boolean |
+| `funnel` | boolean |
+| `id` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `remark` | string |
+| `target` | string |
+
+### tailscale.ServeRuleView
+
+| Campo | Tipo |
+| --- | --- |
+| `active` | boolean |
+| `enable` | boolean |
+| `error` | string |
+| `funnel` | boolean |
+| `id` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `remark` | string |
+| `target` | string |
+| `url` | string |
+
+### tailscale.ServeView
+
+| Campo | Tipo |
+| --- | --- |
+| `applied` | Array de `tailscale.ServeApplied` |
+| `busy` | boolean |
+| `dnsName` | string |
+| `error` | string |
+| `rules` | Array de `tailscale.ServeRuleView` |
+| `running` | boolean |
 
 ### tailscale.Settings
 
@@ -2449,6 +2856,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | --- | --- |
 | `clientId` | string |
 | `clientSecret` | string |
+| `identityClaim` | string |
 | `issuer` | string |
 | `key` | string |
 | `name` | string |
@@ -2520,6 +2928,20 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `proxy` | string |
 | `successContent` | Array de string |
 | `timeout` | integer |
+| `url` | string |
+
+### webhook.Trial
+
+| Campo | Tipo |
+| --- | --- |
+| `body` | string |
+| `durationMs` | integer |
+| `error` | string |
+| `headers` | Array de string |
+| `method` | string |
+| `ok` | boolean |
+| `response` | string |
+| `status` | integer |
 | `url` | string |
 
 ### webpage.CheckReport
@@ -2628,6 +3050,25 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `history` | Array de `webservice.ConnView` |
 | `matched` | integer |
 | `total` | integer |
+
+### webservice.ECHKey
+
+| Campo | Tipo |
+| --- | --- |
+| `config` | string |
+| `created` | string |
+| `id` | integer |
+| `privateKey` | string |
+| `publicName` | string |
+
+### webservice.ECHSettings
+
+| Campo | Tipo |
+| --- | --- |
+| `configList` | string |
+| `enable` | boolean |
+| `keys` | Array de `webservice.ECHKey` |
+| `publicName` | string |
 
 ### webservice.ErrorPage
 
@@ -2762,6 +3203,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `accessScheme` | string |
 | `autoFirewall` | boolean |
 | `default` | `webservice.Site` |
+| `ech` | `webservice.ECHSettings` |
 | `enable` | boolean |
 | `http3` | boolean |
 | `httpPort` | integer |
@@ -2776,6 +3218,38 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `remark` | string |
 | `sites` | Array de `webservice.Site` |
 | `tls` | boolean |
+
+### webservice.ListenerView
+
+| Campo | Tipo |
+| --- | --- |
+| `acceptProxyProtocol` | boolean |
+| `accessPort` | integer |
+| `accessScheme` | string |
+| `autoFirewall` | boolean |
+| `default` | `webservice.Site` |
+| `ech` | `webservice.ECHSettings` |
+| `enable` | boolean |
+| `error` | string |
+| `firewall` | string |
+| `firewallFailed` | boolean |
+| `http3` | boolean |
+| `httpPort` | integer |
+| `httpPortMode` | string |
+| `key` | string |
+| `listenIp` | string |
+| `minTls` | string |
+| `name` | string |
+| `network` | string |
+| `plainHttp` | string |
+| `port` | integer |
+| `remark` | string |
+| `running` | boolean |
+| `siteCerts` | Mapa de Array de `webservice.SiteCert` |
+| `sites` | Array de `webservice.Site` |
+| `stats` | Mapa de Mapa de integer |
+| `tls` | boolean |
+| `upstreams` | Mapa de Array de `webservice.UpstreamStatus` |
 
 ### webservice.Location
 
@@ -2862,15 +3336,19 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `enable` | boolean |
 | `engines` | Array de `webservice.PanelEngine` |
 | `favicon` | string |
+| `foldNet` | boolean |
 | `footer` | string |
 | `footerUrl` | string |
 | `gap` | integer |
 | `group` | string |
 | `groupCount` | boolean |
 | `hideAppName` | boolean |
+| `hideBrand` | boolean |
 | `hideFooter` | boolean |
+| `hideGo` | boolean |
 | `hideLock` | boolean |
 | `hideSkin` | boolean |
+| `homeIcon` | string |
 | `icon` | string |
 | `iconSize` | integer |
 | `key` | string |
@@ -2898,6 +3376,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 
 | Campo | Tipo |
 | --- | --- |
+| `authOnly` | boolean |
 | `name` | string |
 | `url` | string |
 
@@ -2940,6 +3419,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `hideName` | boolean |
 | `icon` | string |
 | `lanUrl` | string |
+| `mdns` | boolean |
 | `name` | string |
 | `sameTab` | boolean |
 | `size` | string |
@@ -3072,6 +3552,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `authUsers` | Array de `webservice.AuthUser` |
 | `autoBanSeconds` | integer |
 | `enable` | boolean |
+| `lanCidrs` | Array de string |
 | `oauthCallbackBase` | string |
 | `oauthProviders` | Array de `thirdauth.Provider` |
 | `oidc` | `webservice.OIDCSettings` |
@@ -3134,6 +3615,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `knock` | string |
 | `knockGrant` | `webservice.KnockGrant` |
 | `knockLan` | boolean |
+| `knockLanCidrs` | Array de string |
 | `lbPolicy` | string |
 | `listDir` | boolean |
 | `locations` | Array de `webservice.Location` |
@@ -3157,6 +3639,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `sendProxyProtocol` | boolean |
 | `shareLinks` | Array de `webservice.ShareLink` |
 | `sharedUsers` | boolean |
+| `spaFallback` | boolean |
 | `statusCode` | integer |
 | `targets` | Array de string |
 | `text` | string |
@@ -3205,6 +3688,14 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `changed` | integer |
 | `moved` | Array de `webservice.SiteMoved` |
 | `unchanged` | integer |
+
+### webservice.SiteCert
+
+| Campo | Tipo |
+| --- | --- |
+| `domain` | string |
+| `name` | string |
+| `notAfter` | Hora (RFC 3339) |
 
 ### webservice.SiteMoveTarget
 
@@ -3600,6 +4091,86 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `timeout` | integer |
 | `username` | string |
 
+### wireguard.Instance
+
+| Campo | Tipo |
+| --- | --- |
+| `addresses` | string |
+| `autoFirewall` | boolean |
+| `driver` | string |
+| `enable` | boolean |
+| `forward` | boolean |
+| `group` | string |
+| `ifName` | string |
+| `key` | string |
+| `listenPort` | integer |
+| `masquerade` | boolean |
+| `mtu` | integer |
+| `name` | string |
+| `peers` | Array de `wireguard.Peer` |
+| `privateKey` | string |
+| `publicEndpoint` | string |
+| `remark` | string |
+
+### wireguard.KeyPair
+
+| Campo | Tipo |
+| --- | --- |
+| `privateKey` | string |
+| `publicKey` | string |
+
+### wireguard.Peer
+
+| Campo | Tipo |
+| --- | --- |
+| `allowedIPs` | string |
+| `clientAllowedIPs` | string |
+| `clientDNS` | string |
+| `enable` | boolean |
+| `endpoint` | string |
+| `keepalive` | integer |
+| `name` | string |
+| `presharedKey` | string |
+| `privateKey` | string |
+| `publicKey` | string |
+| `remark` | string |
+
+### wireguard.PeerConfigView
+
+| Campo | Tipo |
+| --- | --- |
+| `config` | string |
+| `name` | string |
+
+### wireguard.PeerStatus
+
+| Campo | Tipo |
+| --- | --- |
+| `endpoint` | string |
+| `lastHandshake` | Hora (RFC 3339) |
+| `name` | string |
+| `online` | boolean |
+| `publicKey` | string |
+| `rx` | integer |
+| `tx` | integer |
+
+### wireguard.StatusView
+
+| Campo | Tipo |
+| --- | --- |
+| `enable` | boolean |
+| `error` | string |
+| `iface` | string |
+| `key` | string |
+| `kind` | string |
+| `listenPort` | integer |
+| `name` | string |
+| `notes` | Array de string |
+| `online` | integer |
+| `peers` | Array de `wireguard.PeerStatus` |
+| `publicKey` | string |
+| `status` | string |
+
 ### wol.AgentInfo
 
 | Campo | Tipo |
@@ -3636,6 +4207,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `bemfaTopic` | string |
 | `broadcastIps` | Array de string |
 | `checkAddr` | string |
+| `checkMode` | string |
 | `enable` | boolean |
 | `group` | string |
 | `key` | string |

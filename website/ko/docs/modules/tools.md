@@ -10,6 +10,8 @@
 | `listenIp` | 비어 있음 | 수신 주소이며 비우면 모든 주소에서 수신합니다 |
 | `port` | 18800 | 수신 포트 |
 | `tls` | 꺼짐 | HTTPS를 켭니다. 인증서는 [SSL 인증서](/ko/docs/modules/ssl) 모듈이 SNI에 따라 제공합니다 |
+| `mdns` | 꺼짐 | 이 서비스를 로컬 네트워크에 알립니다(`_webdav._tcp`, HTTPS 사용 시 `_webdavs._tcp`). [LAN 검색](#discovery) 참고 |
+| `mdnsName` | 비어 있음 | 알릴 때 표시할 이름. 비워 두면 "호스트 이름 (Gately)". 63바이트 이하, 점은 쓸 수 없습니다 |
 | `users` | 없음 | 다중 사용자. 사용자마다 `name`, `password`, `root`(절대 경로 디렉터리), `readOnly`를 지정하거나 `mounts`로 여러 디렉터리를 마운트합니다 |
 | `sharedUsers` | 꺼짐 | [공유 사용자](#shared-users)가 이 서비스에 로그인하도록 허용 |
 
@@ -40,6 +42,8 @@
 | `passiveStart` / `passiveEnd` | 0 | 패시브 모드 데이터 포트 범위. 둘 다 0이면 시스템이 무작위로 할당하고, 입력할 때는 1 ≤ 시작 ≤ 끝 ≤ 65535를 만족해야 하며 방화벽과 포트 매핑에서 이 범위를 열어 두어야 합니다 |
 | `publicHost` | 비어 있음 | 패시브 모드에서 외부에 알리는 IP. NAT 뒤에 있을 때 공인 IP 또는 포워딩된 IP를 입력하며 IP 주소만 가능하고, 비우면 연결 주소를 자동으로 사용합니다 |
 | `tlsMode` | 0 | 0은 평문과 FTPS 모두 허용, 1은 명시적 FTPS(`AUTH TLS`) 필수, 2는 암시적 FTPS(연결 즉시 암호화)입니다. 0이 아니면 인증서는 [SSL 인증서](/ko/docs/modules/ssl) 모듈이 SNI에 따라 제공합니다 |
+| `mdns` | 꺼짐 | 이 서비스를 로컬 네트워크에 알립니다(`_ftp._tcp`). [LAN 검색](#discovery) 참고. 암시적 FTPS 는 대응하는 검색 유형이 없어 알리지 않습니다 |
+| `mdnsName` | 비어 있음 | 알릴 때 표시할 이름. 비워 두면 "호스트 이름 (Gately)". 63바이트 이하, 점은 쓸 수 없습니다 |
 | `idleTimeout` | 900 | 연결이 유휴 상태로 몇 초가 지나면 끊을지 |
 | `connectionTimeout` | 30 | 데이터 연결을 맺는 타임아웃(초) |
 | `disableActiveMode` | 꺼짐 | 패시브 모드만 사용하며 NAT 환경에 더 적합합니다 |
@@ -58,7 +62,8 @@
 | `listenIp` | 비어 있음 | 수신 주소이며 비우면 모든 주소에서 수신합니다 |
 | `port` | 445 | 수신 포트. Windows 는 445 에만 연결합니다. fnOS, Synology 등 NAS 에 기본 탑재된 Samba 가 445 를 사용 중이면 다른 포트를 사용하세요. macOS, Linux 와 대부분의 플레이어는 주소에 포트를 지정할 수 있습니다 |
 | `requireEncryption` | 꺼짐 | 모든 연결에 SMB 3 암호화를 요구합니다. SMB 2 만 지원하는 오래된 기기와 일부 TV 는 연결할 수 없습니다 |
-| `mdns` | 꺼짐 | Bonjour 로 서비스를 알려 macOS Finder 의 '네트워크' 에 표시합니다. Docker에서는 host 네트워크일 때만 동작합니다 |
+| `mdns` | 꺼짐 | 이 서비스를 로컬 네트워크에 알려(`_smb._tcp`) macOS Finder 의 '네트워크'에 표시합니다. [LAN 검색](#discovery) 참고 |
+| `mdnsName` | 비어 있음 | 알릴 때 표시할 이름. 비워 두면 "호스트 이름 (Gately)". 63바이트 이하, 점은 쓸 수 없습니다 |
 | `users` | 없음 | 다중 사용자이며 필드는 WebDAV 와 같은 `name`, `password`, `root`, `readOnly` 또는 `mounts` 입니다. 사용자 이름은 대소문자를 구분하지 않으며 중복될 수 없습니다 |
 | `sharedUsers` | 꺼짐 | [공유 사용자](#shared-users)가 이 서비스에 로그인하도록 허용 |
 
@@ -78,6 +83,17 @@
 - Linux: `mount -t cifs //호스트/공유이름 /mnt -o username=사용자이름,port=포트`
 
 클라이언트가 연결되지 않거나 인증에 실패하면 환경 변수 `GATELY_SMB_DEBUG=1`을 설정하고 Gately를 다시 시작하세요. 프로토콜 디버그 로그가 실행 로그에 기록됩니다. 확인이 끝나면 변수를 제거하세요.
+
+## LAN 검색 {#discovery}
+
+WebDAV, FTP, SMB 는 각각 'LAN 검색'을 켜서 mDNS(Bonjour / DNS-SD)로 서비스를 로컬 네트워크에 알릴 수 있습니다. 지원하는 클라이언트는 주소를 입력하지 않고도 서비스를 보고 열 수 있습니다.
+
+- **SMB**: macOS Finder 사이드바의 '네트워크', Linux 파일 관리자(Nautilus 의 '다른 위치' 등), Android 와 TV 의 대부분 SMB 클라이언트. Windows 탐색기의 '네트워크'는 다른 검색 프로토콜을 써서 mDNS 알림을 보지 못합니다.
+- **WebDAV / FTP**: Linux 파일 관리자(Nautilus 의 '다른 위치' 등 GVfs 기반 파일 관리자)와 Bonjour 를 지원하는 앱(일부 Android 파일 관리자와 플레이어 등). macOS Finder 와 Windows 는 이 두 서비스를 표시하지 않습니다.
+
+표시 이름 기본값은 "호스트 이름 (Gately)"로 NAS 자체의 같은 종류 서비스와 구분되며, '표시 이름'에서 원하는 이름으로 바꿀 수 있습니다. 같은 유형에 이름이 겹치면 " (2)" 같은 접미사가 붙습니다. 수신 주소를 비워 두면 질의를 받은 네트워크 인터페이스의 이 기기 IPv4 주소를 알리고(Docker 브리지 등 다른 인터페이스 주소는 넣지 않음), 특정 주소를 지정하면 그 주소를, 루프백 주소이면 알리지 않습니다. [내비게이션 패널](/ko/docs/modules/web#nav-panel)의 링크도 '로컬 네트워크에 알림'으로 알릴 수 있습니다.
+
+모든 알림은 하나의 응답기를 함께 쓰며, 시스템의 avahi·mDNSResponder 와 5353 포트를 공유하고 이 기기 서브넷에서 온 질의에만 응답합니다. Docker 배포는 host 네트워크가 필요하며, 브리지 네트워크의 알림은 LAN 에 닿지 않습니다.
 
 ## 공유 사용자 {#shared-users}
 
@@ -125,6 +141,18 @@ API는 `GET` / `PUT /api/fileusers`이며 API 토큰에는 `fileusers:read` / `f
 - 공유 디렉터리가 없는 인스턴스는 시작하지 않으며 카드에 이유가 표시됩니다.
 - 외부 접속은 [Web 서비스](/ko/docs/modules/web)에서 `http://127.0.0.1:포트`를 가리키는 리버스 프록시 사이트를 추가해 HTTPS와 접근 제어로 보호하고 "프록시 헤더 신뢰"를 켜는 방식을 권장합니다. `proxy` 방식은 Web 서비스의 포워드 인증으로 사용자 이름을 헤더에 넣어야 하며, File Browser 포트를 외부에 열면 헤더를 위조해 로그인할 수 있으므로 열지 마세요.
 - 파일은 Gately 프로세스의 권한으로 읽고 씁니다.
+- **추가 설정**: 편집 창의 "추가 설정"에 폼에 없는 매개변수를 FileBrowser Quantum `config.yaml`의 YAML 형식으로 입력합니다. 저장할 때 생성된 설정에 계층별로 병합되며, 이름이 같은 매개변수는 추가 설정의 값을 따릅니다. 예를 들어 사이트 이름 변경, 가입 허용, OIDC 로그인 켜기에 쓸 수 있습니다.
+
+  ```yaml
+  frontend:
+    name: 우리 집 파일
+  auth:
+    methods:
+      password:
+        signup: true
+  ```
+
+  위 표의 필드에 해당하는 매개변수, 데이터베이스, 캐시 디렉터리, 로그, 그리고 공유 디렉터리 `server.sources`(Gately는 공유 디렉터리가 설정 디렉터리와 겹치지 않는지 확인합니다)는 여기에 쓸 수 없으며, 저장할 때 충돌하는 매개변수 이름이 표시됩니다. 사용할 수 있는 매개변수는 [FileBrowser Quantum 설정 문서](https://filebrowserquantum.com/en/docs/configuration/)를 참고하세요. 추가 설정에는 비밀 값(예: OIDC의 `clientSecret`)이 들어 있을 수 있으며, 읽기 전용 계정과 읽기 전용 토큰은 그 내용을 볼 수 없습니다.
 
 ## 스토리지 마운트
 
@@ -141,6 +169,73 @@ API는 `GET` / `PUT /api/fileusers`이며 API 토큰에는 `fileusers:read` / `f
 | `readOnly` | 읽기 전용 마운트이며 파일 관리가 모든 쓰기 작업을 거부합니다 |
 
 온라인 파일 관리는 디렉터리 탐색, 파일 다운로드, 스트리밍 업로드(파일 전체를 메모리에 올리지 않음), 디렉터리 생성, 이름 변경, 삭제를 지원합니다. 마운트 지점은 백업 작업의 대상 위치로 쓸 수 있으며 백업 파일은 마운트 지점의 지정한 디렉터리에 기록되고 보관 정책에 따라 오래된 파일이 정리됩니다.
+
+## rclone 마운트 {#rclone}
+
+「파일 서비스」 그룹의 「rclone 마운트」에서 설정합니다. Gately는 [rclone](https://rclone.org)을 호스팅하여 원격 WebDAV 클라우드 드라이브를 이 기기의 디스크(Windows는 드라이브 문자) 또는 디렉터리로 마운트합니다. 마운트하면 이 기기의 프로그램, Gately의 WebDAV, FTP, SMB, File Browser, 그리고 [스토리지 마운트](#스토리지-마운트)에서 클라우드 드라이브를 로컬 디렉터리처럼 사용할 수 있습니다. 예를 들어 OpenList, Nextcloud 같은 WebDAV 서비스를 `/mnt/cloud`에 마운트한 뒤 SMB로 LAN에 공유할 수 있습니다.
+
+프로그램은 Gately에 포함되어 있지 않습니다. 페이지 아래 「온라인 설치」 카드는 GitHub에서 rclone 공식 릴리스 패키지를 설정 디렉터리의 `bin/rclone`으로 내려받아 SHA-256을 검증하며, 업데이트, 버전 지정 설치, 별도 다운로드 프록시, 롤백, 제거를 지원합니다. 업데이트나 롤백 후에는 활성화된 마운트 지점이 자동으로 다시 마운트됩니다. 자세한 내용은 [온라인 설치, 업데이트, 롤백](/ko/docs/modules/tunnels#install)을 참고하세요. 페이지 상단의 「기본 설정 복원」은 모든 마운트 지점을 언마운트하고 삭제하며 캐시도 함께 삭제합니다. [기본 설정 복원](/ko/docs/modules/tunnels#reset)을 참고하세요. 프로그램을 직접 배치하고 경로를 입력할 수도 있습니다. 프로그램은 입력한 경로, 설정 디렉터리의 `bin/`, `PATH` 순서로 찾습니다. 공식 릴리스 패키지는 Linux(amd64, arm64, armv5~v7, mips, mipsle), Windows(amd64), macOS(Intel, Apple 실리콘), FreeBSD(amd64)용이 제공되며 riscv64용 공식 패키지는 없으므로 rclone을 직접 설치한 뒤 경로를 입력해야 합니다.
+
+**시스템 의존성**: 페이지 상단에서 현재 시스템에 부족한 항목을 확인하고 설치 안내를 표시합니다.
+
+| 시스템 | 마운트 방식 | 필요한 항목 |
+| --- | --- | --- |
+| Linux(fnOS, Synology 등 NAS 포함) | FUSE | `/dev/fuse` 장치와 `fusermount3`(또는 `fusermount`). Debian, Ubuntu: `apt install fuse3`; 보통 이미 포함되어 있습니다 |
+| OpenWrt | FUSE | `kmod-fuse`와 `fuse3-utils`: `opkg install kmod-fuse fuse3-utils`(OpenWrt 25.12부터는 `apk add kmod-fuse fuse3-utils`) |
+| Docker | FUSE | Gately 공식 이미지에는 `fusermount3`가 포함되어 있습니다. 컨테이너에는 `--device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor:unconfined`가 필요하며, 마운트 지점 디렉터리를 `:rshared`로 컨테이너에 마운트해야 호스트와 다른 컨테이너에서 마운트 내용이 보입니다(아래 예시 참고). 이 디렉터리는 컨테이너 안에서 그 자체가 마운트 지점이므로 고급 매개변수에서 ‘비어 있지 않은 디렉터리 허용’을 켜야 합니다 |
+| macOS | NFS(기본) 또는 FUSE | 기본적으로 rclone의 NFS 방식(`nfsmount`)을 사용하므로 드라이버를 설치할 필요가 없습니다. macFUSE나 FUSE-T가 설치되어 있으면 자동으로 FUSE로 전환합니다. 「마운트 방식」을 직접 지정할 수도 있습니다 |
+| Windows | WinFsp | [WinFsp](https://winfsp.dev)를 설치합니다. 마운트 지점에는 드라이브 문자(예: `X:`, `*`을 입력하면 자동 할당) 또는 존재하지 않는 디렉터리를 입력할 수 있습니다. 드라이브 문자는 Gately를 시작한 로그온 세션에서만 보이므로 Windows 서비스로 실행하면 탐색기에 나타나지 않습니다. 이 경우 존재하지 않는 디렉터리를 마운트 지점으로 사용하세요 |
+| FreeBSD | FUSE | `fuse` 커널 모듈을 로드(`kldload fuse`)하고 `fusermount`를 설치합니다 |
+
+Docker Compose 예시(클라우드 드라이브를 호스트의 `/mnt/cloud`에 마운트):
+
+```yaml
+services:
+  gately:
+    image: ghcr.io/wangwanjie/gately:latest
+    network_mode: host
+    stop_grace_period: 40s
+    devices:
+      - /dev/fuse:/dev/fuse
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - ./gately-data:/etc/gately
+      - /mnt/cloud:/mnt/cloud:rshared
+```
+
+마운트 지점마다 별도의 rclone 프로세스가 실행됩니다.
+
+| 필드 | 기본값 | 설명 |
+| --- | --- | --- |
+| `name`, `remark`, `group`, `enable` | 없음 | 이름, 메모, 그룹, 사용 스위치. 사용하면 마운트하고, 사용 중지하거나 삭제하면 언마운트합니다; 이름, 메모, 그룹만 바꾸면 다시 마운트하지 않습니다 |
+| `url` | 없음 | WebDAV 주소. `http://` 또는 `https://`로 시작해야 하며 계정, 쿼리 매개변수, 앵커를 포함할 수 없습니다 |
+| `username`, `password` | 비어 있음 | 계정과 비밀번호. 비우면 익명 접속입니다. 비밀번호는 UI에서 마스킹되며 「표시」로 평문을 볼 수 있습니다 |
+| `vendor` | 비어 있음 | WebDAV 서비스 유형: `nextcloud`, `owncloud`, `sharepoint`, `sharepoint-ntlm`, `fastmail`, `rclone`. 비우면 일반 WebDAV입니다 |
+| `skipVerify` | 꺼짐 | HTTPS 인증서 검증을 건너뜁니다. 자체 서명 인증서에 사용합니다 |
+| `rootPath` | 비어 있음 | 원격의 특정 하위 디렉터리만 마운트합니다. 비우면 루트 디렉터리를 마운트합니다 |
+| `mountPoint` | 없음 | 마운트 지점. Linux와 macOS는 절대 경로이며 없으면 자동으로 만들고, 이미 있는 디렉터리는 비어 있어야 합니다(「비어 있지 않은 디렉터리 허용」을 켜면 예외). Windows는 드라이브 문자 또는 존재하지 않는 디렉터리입니다. 루트 디렉터리일 수 없고 Gately 설정 디렉터리와 겹칠 수 없으며, 활성화된 마운트 지점끼리 같거나 서로 중첩될 수 없습니다; `/etc`, `/usr`, `/boot`, `/proc`, `/var/spool` 같은 시스템 디렉터리나 `.ssh` 디렉터리 안에 둘 수 없고, 캐시 루트 디렉터리와도 겹칠 수 없습니다. `df`와 `mount`에 표시되는 파일 시스템 이름은 마운트 지점 이름을 따르며, FUSE 옵션에서 허용하지 않는 문자는 바뀝니다 |
+| `mountMode` | `auto` | `auto`는 시스템에 따라 자동 선택, `fuse`는 FUSE / WinFsp 사용, `nfs`는 NFS 사용(Windows에서는 지원하지 않음) |
+| `readOnly` | 꺼짐 | 읽기 전용으로 마운트 |
+| `preset` | `standard` | 매개변수 프리셋. 아래 표 참고 |
+| `options` | 비어 있음 | 고급 매개변수. 비워 둔 항목은 프리셋을 따릅니다: `vfsCacheMode`(`off`, `minimal`, `writes`, `full`), `vfsCacheMaxSize`, `vfsCacheMaxAge`, `dirCacheTime`, `readAhead`, `bufferSize`, `readChunkSize`, `attrTimeout`, `uid`, `gid`, `umask`, `allowOther`, `allowNonEmpty`, `noModTime`, `volName`(Windows, macOS), `networkMode`(Windows) |
+| `extraArgs` | 비어 있음 | rclone 명령줄에 그대로 추가됩니다. 따옴표와 백슬래시 이스케이프를 지원하며, `--rc`, `--config`, `--daemon`, `--password-command`, `--cache-dir`처럼 Gately가 관리하거나 보안 위험이 있는 옵션은 거부됩니다; `--addr`, `--metrics-addr`, `--cpuprofile`, `--temp-dir`, `--ca-cert`, `--dump`처럼 네트워크 서비스를 열거나 임의의 파일을 읽고 쓰거나 인증 정보를 로그에 남기는 옵션도 거부됩니다 |
+
+| 프리셋 | 적합한 용도 | 매개변수 |
+| --- | --- | --- |
+| `standard` | 일반 문서와 대부분의 WebDAV 서비스 | `vfsCacheMode=writes`, `dirCacheTime=5m` |
+| `media` | 동영상과 음악 재생 | `vfsCacheMode=full`, `vfsCacheMaxSize=10G`, `vfsCacheMaxAge=12h`, `dirCacheTime=30m`, `readAhead=128M`, `bufferSize=32M` |
+| `lowmem` | 라우터처럼 메모리와 플래시가 모두 작은 기기 | `vfsCacheMode=minimal`, `dirCacheTime=5m`, `bufferSize=4M`, `readChunkSize=8M` |
+| `custom` | 모두 직접 입력 | 프리셋 값을 사용하지 않으며 입력하지 않은 항목은 rclone 기본값을 사용 |
+
+- 계정, 비밀번호, 인증서 스위치는 환경 변수로 rclone에 전달되므로 명령줄에 보이지 않습니다. 비밀번호는 rclone의 난독화 형식으로 전달되며, rclone이 사용하는 설정 파일은 빈 파일이어서 기기에 이미 있는 `rclone.conf`를 읽지 않습니다.
+- rclone이 비정상 종료하면 Gately가 자동으로 다시 시작하며, 다시 시작하기 전에 끊어진 마운트 잔여물(Linux에서는 `Transport endpoint is not connected`)을 정리합니다. Gately 종료, 마운트 지점 사용 중지, 삭제 시에는 언마운트합니다. Gately는 rclone 자신의 마운트만 언마운트하며 다른 파일 시스템은 건드리지 않습니다. 카드에는 「마운트됨」, 「연결 끊김」 또는 오류 원인이 표시됩니다.
+- 캐시는 기본적으로 설정 디렉터리의 `rclone/<마운트 지점 key>/cache`에 저장됩니다. `media` 프리셋과 `full` 캐시 모드는 공간을 많이 차지하므로, 라우터처럼 플래시가 작은 기기에서는 페이지의 「캐시 루트 디렉터리」에 외장 디스크의 절대 경로를 입력하세요. 설정 페이지 「저장소 사용량」의 rclone 항목에서 이 공간을 집계합니다. 마운트 지점을 삭제하면 그 캐시도 함께 삭제됩니다. 캐시 루트 디렉터리는 시스템 디렉터리, Gately 설정 디렉터리, 어떤 마운트 지점 안에도 둘 수 없습니다.
+- `writes`와 `full` 캐시 모드에서는 클라우드 드라이브에 쓰는 파일을 먼저 로컬 캐시에 쓰고 기본적으로 약 5초 후 업로드합니다. 사용 중지, 재시작, 종료 시 rclone은 먼저 언마운트한 뒤 캐시에 남은 업로드를 마무리하며, Gately는 최대 30초 기다리고 시간이 지나면 강제 종료합니다. 따라서 큰 파일을 업로드하는 도중에는 마운트 지점을 사용 중지하지 마세요. 쓰기를 즉시 반영해야 하면 `off` 캐시 모드를 사용하세요. Windows에서는 비활성화하거나 종료할 때 rclone을 바로 끝내며 업로드를 기다리지 않습니다. Docker는 기본적으로 컨테이너 중지 10초 후 프로세스를 강제 종료하므로, 쓰기 캐시를 쓸 때는 Compose에 `stop_grace_period: 40s`(`docker stop -t 40`)를 설정하세요. 그렇지 않으면 캐시에 남은 내용은 다음 마운트 때 업로드됩니다.
+- Lucky에서 「시스템에 마운트」를 켠 WebDAV 스토리지는 `lucky_storagemanagement.lkcf`를 가져올 때 해당 rclone 마운트 지점도 함께 만들어집니다(기본적으로 사용 중지 상태이며 의존성을 확인한 뒤 활성화합니다. 가져올 때 활성화 상태 유지를 선택하면 Lucky의 상태대로 활성화됩니다). [Lucky에서 이전](/ko/docs/guide/migration)을 참고하세요.
+- 쓰기 권한 API 토큰은 클라우드 드라이브를 서버의 임의 디렉터리에 마운트하고 rclone 명령줄 매개변수를 실행할 수 있어 파일과 명령에 대한 쓰기 권한과 같습니다. 완전히 신뢰하는 스크립트에만 부여하세요.
 
 ## Wake-on-LAN
 
@@ -238,6 +333,7 @@ cron 표현식에 따라 정해진 시간에 명령을 실행하거나 HTTP 요�
 - 작업마다 최근 20회의 실행 기록을 보관하며 시작 시간, 소요 시간, 성공 여부, 수동 실행 여부, 출력(최대 4000자 요약)이 포함됩니다.
 - 작업에 실패 시 재시도를 설정할 수 있습니다. `retries`(0~5회)와 `retryInterval`(초, 1~3600, 재시도를 켜고 비워 두면 10). 재시도하는 동안 작업은 실행 중 상태를 유지하므로 그사이 도래한 트리거도 건너뛰며, 기록은 실행 한 번에 한 건으로 남고 시도 횟수가 표시됩니다.
 - 예약 실행이 재시도를 모두 소진하고도 실패하면 `cron.failed` 이벤트가 발행됩니다. 알림 센터에서 이 이벤트(또는 `cron.*`)를 구독하는 규칙을 추가하면 선택한 채널로 받을 수 있으며, 수동 실행의 실패는 알리지 않습니다. 작업 편집창의 '실패 알림' 스위치는 기본으로 켜져 있으며, 끄면 해당 작업만 알리지 않고(작업 필드 `muteFail`) 다른 작업에는 영향이 없습니다.
+- 편집 창의 「테스트 실행」/「테스트 전송」은 현재 입력한 내용으로(먼저 저장하지 않아도) 한 번 실행합니다. 명령은 종료 코드와 출력을, HTTP 요청은 변수 값·실제 요청·응답을 보여 줍니다. 테스트는 실행 기록에 남지 않고 재시도나 실패 알림도 없습니다. 대응 API는 `POST /api/cron/test`(로그인 세션 전용, API 토큰은 403)입니다.
 - 생성 폼은 표현식 파싱 검증을 제공합니다.
 
 ## 개요와 시스템 로그
@@ -248,4 +344,4 @@ cron 표현식에 따라 정해진 시간에 명령을 실행하거나 HTTP 요�
 
 ## 테마
 
-UI는 15개 팔레트를 Gately 오리지널(에메랄드, 오션, 프레시, 벚꽃, 노을, 미드나이트, 펑크)과 클래식(GitHub, Nord, Dracula, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Solarized) 두 그룹으로 제공하며, 모든 팔레트에 라이트와 다크 버전이 있습니다. 모드는 라이트, 다크, 시스템 따라가기 중에서 고를 수 있고, 시스템 따라가기는 현재 팔레트의 라이트 또는 다크 버전을 사용합니다. 어느 팔레트든 강조색을 10가지 프리셋 중 하나나 시스템 색상 선택기로 바꿀 수 있으며, 로고와 로그인 페이지 그라데이션도 함께 바뀝니다. 팔레트를 다시 선택하면 사용자 강조색은 해제됩니다. 모서리는 직각, 팔레트 기본값, 둥글게 중에서 고를 수 있습니다. 테마 설정은 브라우저에 로컬로 저장됩니다.
+UI는 15개 팔레트를 Gately 오리지널(에메랄드, 오션, 프레시, 벚꽃, 노을, 미드나이트, 펑크)과 클래식(GitHub, Nord, Dracula, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Solarized) 두 그룹으로 제공하며, 모든 팔레트에 라이트와 다크 버전이 있습니다. 모드는 라이트, 다크, 시스템 따라가기 중에서 고를 수 있고, 시스템 따라가기는 현재 팔레트의 라이트 또는 다크 버전을 사용합니다. 어느 팔레트든 강조색을 10가지 프리셋 중 하나나 시스템 색상 선택기로 바꿀 수 있으며, 로고와 로그인 페이지 그라데이션도 함께 바뀝니다. 팔레트를 다시 선택하면 사용자 강조색은 해제됩니다. 모서리는 직각, 팔레트 기본값, 둥글게 중에서 고를 수 있습니다. 테마 설정(팔레트, 라이트/다크, 강조색, 모서리)은 서버에 저장되므로 같은 관리 주소에서는 컴퓨터와 휴대폰에서 동일하게 보입니다. 서버에 저장된 값이 아직 없으면 현재 기기의 선택이 초기값이 되며, 읽기 전용 계정은 저장된 테마를 그대로 사용합니다.

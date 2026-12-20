@@ -7,6 +7,26 @@ description: Annonces et notes de version de chaque version de Gately.
 
 Les annonces des versions majeures sont listées ci-dessous. Consultez [GitHub Releases](https://github.com/wangwanjie/gately/releases) pour la liste complète des changements et les téléchargements de chaque version.
 
+## [v0.7.7](/fr/news/v0.7.7)
+
+14 décembre 2026 · Les instances Tailscale peuvent gérer des règles Serve / Funnel ; DDNS peut récupérer l'adresse IPv6 d'un appareil du réseau local dans les baux DHCPv6 sous OpenWrt ; le service Web ajoute des plages LAN globales ; Wake-on-LAN prend en charge la vérification de présence par ICMP ; les pages Docker et stockage sont plus pratiques ; corrige des problèmes de sécurité comme le nombre illimité de sessions UDP de STUN, ainsi que le plantage de nft sous Docker 29, les rappels de connexion tierce en double et plus encore.
+
+## [v0.7.6](/fr/news/v0.7.6)
+
+9 décembre 2026 · Nouveau point d'accès de contrôle de santé et guide de haute disponibilité actif-passif ; EasyTier et Tailscale ouvrent automatiquement le pare-feu, avec prise en charge de firewalld ; WebDAV, FTP et les liens du panneau de navigation sont détectables sur le réseau local ; frp affiche l'état des proxys et des connexions ; les webhooks et les scripts peuvent être testés avant l'enregistrement ; le score de sécurité permet d'ignorer les rappels de durcissement ; correction des fausses alertes de l'auto-diagnostic DDNS avec domaine générique, de X-Forwarded-Port derrière plusieurs reverse proxys, et plus.
+
+## [v0.7.5](/fr/news/v0.7.5)
+
+7 décembre 2026 · Nouvelles méthodes d'installation avec Homebrew et apt (Debian / Ubuntu) ; l'interface d'administration peut s'installer comme application (PWA) ; frp, File Browser, ntfy et cloudflared acceptent une configuration supplémentaire ; les projets Docker Compose peuvent utiliser un répertoire choisi ; le panneau de navigation gagne des options d'affichage pour les visiteurs et des moteurs de recherche visibles après connexion ; les notifications par e-mail gèrent un nom d'expéditeur ; corrige le WAF drop qui renvoyait 200, l'application affichée comme arrêtée après un redémarrage de fnOS, et plus encore.
+
+## [v0.7.4](/fr/news/v0.7.4)
+
+4 décembre 2026 · Nouveaux montages rclone qui montent un lecteur WebDAV comme disque local ; le service Web gère le SNI chiffré (ECH) et le repli pour application monopage ; le routage par protocole peut router selon un en-tête de requête et confier les connexions directement à un écouteur web local ; la redirection de ports et le routage par protocole peuvent se connecter aux cibles via un proxy ; les certificats peuvent être récupérés périodiquement depuis une URL amont ; chiffrement des notifications Bark ; la connexion OIDC permet de choisir le champ d'identité ; corrige la fenêtre de progression de la mise à niveau en ligne qui restait bloquée.
+
+## [v0.7.2](/fr/news/v0.7.2)
+
+3 décembre 2026 · Hébergement du service push ntfy ; nom de serveur global et noms de fichiers de sauvegarde avec identifiant de serveur, pour que plusieurs serveurs partagent un même répertoire de sauvegarde ; déploiement des certificats vers les points de montage de stockage ; proxy réseau de Docker ; préférences de thème synchronisées entre ordinateur et téléphone ; le panneau de navigation peut être ajouté à l'écran d'accueil du téléphone ; les paquets OpenWrt se mettent à niveau en ligne ; corrige le 403 de l'interface d'administration après l'import d'une sauvegarde Lucky.
+
 ## [v0.7.0](/fr/news/v0.7.0)
 
 1er décembre 2026 · La barre latérale de l'interface d'administration est regroupée par usage et une page Diagnostic est ajoutée ; statistiques de trafic des cartes réseau dans la vue d'ensemble ; proxy sortant pour les sites web, robots.txt et favicon propres à chaque site, variables dans le texte fixe et les en-têtes de requête ; sauvegarde par e-mail ; bannière de progression des mises à jour Docker et occupation disque refaite ; webhooks STUN global et propre actifs ensemble ; interrupteur de notification d'échec par tâche planifiée ; la recherche globale mène directement aux paramètres.

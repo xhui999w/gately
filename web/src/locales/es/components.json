@@ -182,7 +182,10 @@
     "tailscale": "Detiene todas las instancias de Tailscale (un tailscaled gestionado por Gately con el directorio de estado predeterminado cierra sesión primero), elimina todas las instancias y la configuración de programas, y borra el estado de inicio de sesión de los directorios de estado predeterminados; los directorios de estado personalizados se conservan.",
     "netbird": "Se detienen todas las instancias de NetBird (un demonio gestionado por Gately que usa el directorio de estado predeterminado cierra sesión antes y esta máquina se elimina de la red), se eliminan todas las instancias y los ajustes del programa, y se eliminan el estado de sesión y las claves de los directorios de estado predeterminados; los directorios de estado personalizados se conservan.",
     "easytier": "Esto detiene todas las instancias de EasyTier y elimina todas las instancias y los ajustes del programa (incluidos los secretos de red). EasyTier no guarda otro estado en el directorio de configuración.",
-    "filebrowser": "Se detienen y eliminan todas las instancias junto con sus usuarios, enlaces compartidos y cachés (los archivos de los directorios compartidos no se tocan), y se borran la ruta del programa y el proxy de descarga."
+    "wireguard": "Esto elimina todas las interfaces WireGuard y sus reglas de reenvío, y todos los ajustes de interfaz (incluidas las claves privadas). Los pares tendrán que volver a configurarse.",
+    "filebrowser": "Se detienen y eliminan todas las instancias junto con sus usuarios, enlaces compartidos y cachés (los archivos de los directorios compartidos no se tocan), y se borran la ruta del programa y el proxy de descarga.",
+    "rclone": "Detiene y desmonta todos los montajes, borra sus datos y caché y vacía la ruta del programa, la carpeta de caché y el proxy de descarga (los archivos de la unidad remota no se ven afectados).",
+    "ntfy": "Se detendrá ntfy y se borrarán sus datos (base de usuarios, caché de mensajes y adjuntos), y se vaciarán la contraseña de administrador, el token de acceso, la ruta del programa y el proxy de descarga."
   },
   "secretInput": {
     "show": "Mostrar",
@@ -205,5 +208,20 @@
     "conflict": "\"{addr}\" incluye el puerto {port}, distinto del puerto de destino {ports}, así que no se podrá guardar. Indica el puerto en un solo lugar.",
     "mixed": "Varias direcciones de destino incluyen puertos distintos, así que no se podrá guardar. Quita los puertos de las direcciones e indícalo en el puerto de destino.",
     "invalid": "\"{addr}\" no es una dirección de destino válida: introduce solo un nombre de host o IP (IPv6 con puerto como [dirección]:puerto), sin http:// ni ruta."
+  },
+  "extraConfig": {
+    "toggleConfig": "Configuración adicional ({program})",
+    "toggleArgs": "Argumentos adicionales ({program})",
+    "labelArgs": "Argumentos",
+    "helpToml": "Opciones que el formulario no incluye, en el formato TOML de la configuración de {program}: transport.poolCount = 5 o una sección [transport]. Al guardar se combinan con la configuración que genera Gately y se comprueban; los valores de aquí tienen prioridad. Las opciones que ya están en el formulario se ajustan en el formulario.",
+    "helpYaml": "Opciones que el formulario no incluye, en el formato YAML de la configuración de {program}. Al guardar se combinan nivel a nivel con la configuración que genera Gately; los valores de aquí tienen prioridad. Las opciones que ya están en el formulario se ajustan en el formulario.",
+    "helpArgs": "Argumentos que se añaden a la línea de comandos de {program}; admite comillas. El token, el protocolo y demás opciones del formulario se ajustan en el formulario.",
+    "docs": "Referencia de opciones"
+  },
+  "discovery": {
+    "label": "Descubrimiento LAN",
+    "name": "Nombre mostrado",
+    "namePlaceholder": "Vacío para «nombre de host (Gately)»",
+    "nameHelp": "Nombre del servicio que se muestra en la red local"
   }
 }

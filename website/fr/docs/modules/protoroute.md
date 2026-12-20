@@ -48,9 +48,27 @@ Les routes TLS peuvent aussi lister des valeurs ALPN : la route correspond seule
 
 Ces connexions vont vers la cible par défaut : aucune route ne correspond ; les données n'appartiennent à aucun des protocoles ci-dessus (par exemple des protocoles sans signature comme Shadowsocks, VMess ou BitTorrent chiffré, et des protocoles dont le premier paquet se résume à un champ de longueur et se confond facilement avec d'autres, comme MongoDB ou DNS over TCP) ; le ClientHello ne peut pas être analysé ; ou le client n'envoie rien et il n'existe aucune route Délai d'attente. Sans cible par défaut, ces connexions sont fermées et comptées comme « coupées ». Un client qui se déconnecte avant la fin de la détection est abandonné.
 
+## Routage selon un en-tête de requête {#headers}
+
+En plus des domaines, une route HTTP accepte des **conditions d'en-tête**, par exemple pour envoyer curl et les navigateurs vers des backends différents selon `User-Agent`. Dans les conditions d'en-tête de la route, écrivez une ligne `Nom: valeur` par condition ; une route ne correspond que si **toutes** ses lignes correspondent. Dans l'API, c'est le champ `headers` de la route : `[{"name": "User-Agent", "value": "*curl*"}]`.
+
+- Les valeurs ne distinguent pas les majuscules ; `*` correspond à n'importe quels caractères, une valeur sans `*` doit être identique, et un `*` seul signifie que l'en-tête doit être présent. Si un en-tête apparaît plusieurs fois, une seule occurrence suffit.
+- Pour un même domaine, les routes avec conditions d'en-tête sont examinées avant celles sans condition, dans l'ordre de la liste ; la première dont toutes les conditions correspondent l'emporte. Sinon, la route sans condition de ce domaine est utilisée, puis les domaines plus larges.
+- Une route accepte au plus 4 conditions ; une valeur fait au plus 128 caractères et contient au plus 4 `*`. Pour Host, utilisez le champ des domaines. Deux routes actives de même domaine et de mêmes conditions sont refusées, car la seconde ne correspondrait jamais.
+- Seul le HTTP en clair expose les en-têtes ; pour le HTTPS chiffré, cette couche ne voit que le domaine (SNI) et l'ALPN. HTTP/2 en clair (h2c) n'a pas d'en-têtes HTTP/1 et ne peut utiliser que des routes sans condition d'en-tête.
+- Les en-têtes sont définis par le client : utile pour distinguer des types de clients, pas comme authentification.
+- Une règle avec conditions d'en-tête lit tout l'en-tête de requête (jusqu'à 32 Ko) dans la limite du délai d'identification avant de router ; sans condition d'en-tête, le routage se fait dès que Host est lu.
+- Le routage est décidé par connexion : seule la première requête d’une connexion est évaluée, les requêtes suivantes sur la même connexion keep-alive suivent la même cible. Au plus les 4 premières occurrences d’un en-tête sont prises en compte, chaque valeur est tronquée à 256 caractères et un bloc d’en-têtes de plus de 32 Ko est évalué sur la partie lue. Le client peut forger ses en-têtes pour contourner les conditions : le routage par en-tête ne permet pas de bloquer les robots ni de servir de mesure de sécurité ; utilisez pour cela le contrôle d’accès ou le WAF du service Web.
+
 ## Désactiver temporairement une route
 
 Chaque route a un interrupteur à gauche, et les lignes de route de la carte de la règle peuvent aussi être basculées directement. Une route désactivée conserve toute sa configuration mais ne correspond plus ; les connexions qui lui revenaient passent aux routes plus larges ou à la cible par défaut selon les règles ci-dessus. Les routes désactivées sont exclues de la vérification des conflits de domaine, d'ALPN et de protocole : vous pouvez donc garder une route active et plusieurs routes alternatives désactivées pour le même domaine ou protocole, et changer de backend en basculant les interrupteurs. Une route désactivée reste validée. Le basculement est une mise à jour à chaud : l'écoute n'est pas interrompue et les compteurs sont conservés et reprennent après réactivation. Dans l'API, il s'agit du champ `disabled` de la route, activée par défaut.
+
+## Se connecter aux cibles via un proxy {#upstream-proxy}
+
+Lorsqu'une cible n'est joignable que via un proxy, saisissez l'adresse du proxy dans le champ « Se connecter aux cibles via un proxy » de la règle : adresses `http://`, `https://` et `socks5://` (`socks5h://`), avec `utilisateur:mot de passe@` en option ; laissez vide pour une connexion directe ; saisissez `update` pour utiliser le proxy de mise à jour des Paramètres. Le réglage s'applique à toutes les routes de la règle et à sa cible par défaut. Les proxys HTTP et HTTPS utilisent un tunnel CONNECT et le proxy résout les noms de domaine. Le mot de passe de l'adresse du proxy est masqué dans l'interface et l'API ; renvoyer le masque tel quel conserve le mot de passe enregistré.
+
+Si le proxy est injoignable ou refuse la connexion, la connexion du visiteur est fermée et la raison est consignée dans le journal.
 
 ## Remarques
 
@@ -92,6 +110,8 @@ devient une seule règle Gately :
 | Cible par défaut | `127.0.0.1`, port cible `8443`, PROXY v2 |
 
 Réglez l'adresse d'écoute sur l'adresse publique du serveur afin d'éviter tout conflit avec les backends qui écoutent sur `127.0.0.1:443`. Pour servir des sites avec Gately lui-même, ajoutez un écouteur de [Services Web](/fr/docs/modules/web) sur `127.0.0.1:8443`, avec « Accepter le protocole PROXY » activé et `127.0.0.0/8` dans les sources PROXY de confiance. Arrêtez haproxy avant d'activer la règle, car un seul programme peut écouter sur le port.
+
+Aucun port supplémentaire n'est nécessaire : choisissez « Écoute web locale » comme cible d'une route ou de la cible par défaut, et la connexion est remise à cette écoute web au sein du processus. Elle ne passe pas par un socket de bouclage, le service web n'a pas besoin d'un port `8443` distinct, aucun protocole PROXY n'est configuré et le site voit l'IP réelle du visiteur. Avec ce choix, les adresses cibles, ports et protocole PROXY ne sont pas à renseigner, et la connexion est fermée si cette écoute n'est pas en cours d'exécution. Cela vaut pour HTTPS et HTTP sur TCP ; le trafic UDP de HTTP/3 nécessite toujours sa propre règle.
 
 ## Exemple : remplacer sslh
 

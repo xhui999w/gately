@@ -109,7 +109,7 @@ type Location struct {
 // names 是库中按语言索引的名称，例如 {"en": "Guangdong", "zh-CN": "广东"}。
 type names map[string]string
 
-// pick 按语言取名称：先取 lang，再取 en，都没有时取任意一个（按键排序保证结果稳定）。
+// pick 按语言取名称：先取 lang，再取 en，都没有时取任意一个（按键排序保证结果稳定）。nil 时返回空串。
 func (n names) pick(lang string) string {
 	if v := n[lang]; v != "" {
 		return v
@@ -174,9 +174,18 @@ func (d *DB) Lookup(addr netip.Addr, lang string) Location {
 		code = rec.Registered.ISOCode
 	}
 	lang = dbLang(lang)
-	loc := Location{Country: strings.ToUpper(code), City: rec.City.Names.pick(lang)}
+	loc := Location{Country: strings.ToUpper(code)}
+	var region names
 	if len(rec.Subdivisions) > 0 {
-		loc.Region = rec.Subdivisions[0].Names.pick(lang)
+		region = rec.Subdivisions[0].Names
+	}
+	if lang == "zh-CN" {
+		// DB-IP 等库的中国省市只有英文（拼音）名称，按内置对照表换成中文
+		loc.Region = region.pickZh("", loc.Country)
+		loc.City = rec.City.Names.pickZh(region["en"], loc.Country)
+	} else {
+		loc.Region = region.pick(lang)
+		loc.City = rec.City.Names.pick(lang)
 	}
 	if strings.TrimSuffix(loc.City, string(cityShi)) == strings.TrimSuffix(loc.Region, string(cityShi)) {
 		loc.City = ""
@@ -207,10 +216,15 @@ func (d *DB) Country(addr netip.Addr) string {
 }
 
 // IsLocal 判断地址是否为本机或内网地址，这类地址不会出现在国家库中。
+// 运营商级 NAT 段 100.64.0.0/10 也算：Tailscale、NetBird、Cloudflare WARP 等组网的访客使用这段地址，
+// 按公网地址查库查不到国家，国家过滤“仅允许”模式会把他们全部拒绝；与“仅内网访问”的内网判定保持一致。
 func IsLocal(a netip.Addr) bool {
 	a = a.Unmap()
-	return a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsUnspecified()
+	return a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsUnspecified() || cgnat.Contains(a)
 }
+
+// cgnat 为运营商级 NAT 共享地址段（RFC 6598）。
+var cgnat = netip.MustParsePrefix("100.64.0.0/10")
 
 // unpack 识别压缩格式：gzip（DB-IP 提供的 .mmdb.gz）解压，tar（MaxMind 官方的 .tar.gz）取出其中的 .mmdb 文件，
 // 其他内容原样返回。

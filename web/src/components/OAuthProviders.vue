@@ -17,6 +17,17 @@
       <div v-if="p.type === 'oidc'" class="provider-row">
         <el-input v-model="p.issuer" :placeholder="t('oauthProviders.issuerPlaceholder')" />
       </div>
+      <template v-if="p.type === 'oidc' || p.type === 'google'">
+        <div class="provider-row">
+          <span class="claim-label">{{ t('oauthProviders.identityClaim') }}</span>
+          <el-select :model-value="p.identityClaim || 'auto'" class="claim-select" @update:model-value="p.identityClaim = $event">
+            <el-option v-for="c in claimsOf(p)" :key="c.value" :label="c.label" :value="c.value" />
+          </el-select>
+        </div>
+        <div class="form-help">{{ t('oauthProviders.identityClaimHint') }}</div>
+        <!-- 用户名多数提供方可自行修改：选中时提醒管理员确认提供方禁止改名 -->
+        <el-alert v-if="p.identityClaim === 'preferred_username'" class="claim-warn" type="warning" :closable="false" show-icon :title="t('oauthProviders.identityClaimUsernameWarn')" />
+      </template>
       <div class="provider-row">
         <el-input v-model="p.proxy" clearable :placeholder="t('oauthProviders.proxyPlaceholder')" />
       </div>
@@ -78,6 +89,19 @@ function hintOf(p: OAuthProvider) {
   return t(`oauthProviders.hints.${p.type}`)
 }
 
+// 身份标识字段可选项（空值按 auto 处理）
+const claims = computed(() => [
+  { value: 'auto', label: t('oauthProviders.claimAuto') },
+  { value: 'email', label: t('oauthProviders.claimEmail') },
+  { value: 'preferred_username', label: t('oauthProviders.claimUsername') },
+  { value: 'sub', label: t('oauthProviders.claimSub') }
+])
+
+// claimsOf 返回该提供方可选的身份字段：Google 不返回 preferred_username，不提供该项
+function claimsOf(p: { type: string }) {
+  return p.type === 'google' ? claims.value.filter((c) => c.value !== 'preferred_username') : claims.value
+}
+
 // 切换类型时，标识与显示名还是空或仍为上一个类型的默认值，则同步为新类型的默认值
 function onType(p: OAuthProvider) {
   const prevDefaults = Object.keys(names)
@@ -87,16 +111,31 @@ function onType(p: OAuthProvider) {
   if (!p.name || Object.values(names).includes(p.name)) {
     p.name = names[p.type]
   }
+  // 换成 Google 时用户名不可用，退回自动
+  if (p.type === 'google' && p.identityClaim === 'preferred_username') {
+    p.identityClaim = 'auto'
+  }
 }
 
 function add() {
   const used = new Set(model.value.map((p) => p.key))
   const type = ['github', 'google', 'qq'].find((k) => !used.has(k)) ?? 'oidc'
-  model.value.push({ key: type === 'oidc' ? '' : type, name: names[type], type, clientId: '', clientSecret: '', issuer: '', proxy: '' })
+  model.value.push({ key: type === 'oidc' ? '' : type, name: names[type], type, clientId: '', clientSecret: '', issuer: '', proxy: '', identityClaim: 'auto' })
 }
 </script>
 
 <style scoped>
+.claim-warn {
+  margin-top: 6px;
+}
+.claim-label {
+  flex: none;
+  font-size: 13px;
+}
+.claim-select {
+  flex: 1;
+  min-width: 0;
+}
 .w-120 {
   width: 120px;
 }

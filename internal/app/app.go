@@ -39,6 +39,7 @@ import (
 	"github.com/wangwanjie/gately/internal/nettraffic"
 	"github.com/wangwanjie/gately/internal/openports"
 	"github.com/wangwanjie/gately/internal/proxyx"
+	"github.com/wangwanjie/gately/internal/servername"
 	"github.com/wangwanjie/gately/internal/sysstat"
 	"github.com/wangwanjie/gately/internal/thirdauth"
 	"github.com/wangwanjie/gately/internal/version"
@@ -58,6 +59,8 @@ type Options struct {
 	ConfigDir string
 	// Listen 非空时覆盖配置文件中的监听地址
 	Listen string
+	// SafePath 非空时覆盖配置文件中的安全入口（OpenWrt 的 LuCI 中设置了安全入口时由启动脚本传入）
+	SafePath string
 	// Web 是嵌入的前端文件系统，可为 nil
 	Web fs.FS
 	// Modules 是全部功能模块；其中被设置关闭的模块只加载配置，不启动服务，也不提供管理接口
@@ -101,10 +104,14 @@ type App struct {
 	settings   Settings
 	// onboardMu 保护首次启动引导进度（onboarding.json）的读改写
 	onboardMu sync.Mutex
+	// uiThemeMu 保护管理界面主题偏好（uitheme.json）的写入
+	uiThemeMu sync.Mutex
 	// loginIPs 记录登录管理后台成功过的来源，用于新地址登录告警
 	loginIPs *loginips.Tracker
 	// fileListen 为配置文件中的监听地址（命令行 -listen 覆盖时用于回写）
 	fileListen string
+	// fileSafePath 为配置文件中的安全入口（命令行 -safe-path 覆盖时用于回写）
+	fileSafePath string
 	// restartPending 表示有设置需要重启后生效；httpsReady 表示 HTTPS 管理服务已启动
 	restartPending atomic.Bool
 	httpsReady     atomic.Bool
@@ -260,6 +267,18 @@ func New(opts Options) (_ *App, err error) {
 	if opts.Listen != "" {
 		a.settings.Listen = opts.Listen
 	}
+	a.fileSafePath = a.settings.SafePath
+	if opts.SafePath != "" {
+		ov := Settings{SafePath: opts.SafePath}
+		ov.normalize()
+		// 无效的覆盖值（如 LuCI 中填错）忽略并记录，服务仍以配置文件中的安全入口启动，避免因此起不来
+		if err := validateSafePath(ov.SafePath); err != nil {
+			a.opts.SafePath = ""
+			a.sysLogs.Add(logbuf.LevelWarn, "", fmt.Sprintf("忽略命令行 -safe-path：%v", err))
+		} else {
+			a.settings.SafePath = ov.SafePath
+		}
+	}
 
 	var acc auth.Account
 	if _, err := store.Load(accountName, &acc); err != nil {
@@ -332,6 +351,8 @@ func New(opts Options) (_ *App, err error) {
 	for _, msg := range fileusers.Default.HiddenNotes() {
 		a.sysLogs.Add(logbuf.LevelInfo, "", msg)
 	}
+	// 通知中心曾单独设置服务器名称，先迁移为全局名称，模块初始化时不再读取旧字段
+	a.migrateLegacyServerName()
 	// 需要迁移配置的模块先迁移，再统一初始化：迁移可能改写其他模块的配置文件
 	inherits, err := a.migrateModules(opts.Modules)
 	if err != nil {
@@ -391,13 +412,21 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("POST /api/login/fnos", a.handleGatewayLogin)
 	mux.HandleFunc("GET "+thirdauth.StartPath, a.handleThirdStart)
 	mux.HandleFunc("GET "+thirdauth.CallbackPath, a.handleThirdCallback)
+	// 健康检查免登录，供 keepalived、负载均衡器与容器健康检查调用，见 health.go
+	mux.HandleFunc("GET /api/health", a.handleHealth)
+	rec.addOpen("GET /api/health")
+	rec.docs["GET /api/health"] = module.Doc{Resp: &healthResp{}}
 
 	rec.add("GET /api/session", a.handleSession, "")
 	rec.add("GET /api/status", a.handleStatus, "")
 	rec.add("PUT /api/account", a.handleAccount, "")
 	rec.add("POST /api/account/sessions/revoke", a.handleRevokeSessions, "")
 	rec.add("PUT /api/account/ui-language", a.handleUILanguage, "")
+	rec.add("GET /api/account/ui-theme", a.handleUIThemeGet, "")
+	rec.add("PUT /api/account/ui-theme", a.handleUIThemePut, "")
+	rec.add("PUT /api/system/server-name", a.handleServerName, "")
 	rec.add("GET /api/system/security", a.handleSecurityStatus, "")
+	rec.add("PUT /api/system/security/ack", a.handleSecurityAck, "")
 	rec.add("POST /api/account/password-check", a.handlePasswordCheck, "")
 	rec.add("GET /api/account/password-login", a.handlePasswordLoginGet, "")
 	rec.add("PUT /api/account/password-login", a.handlePasswordLoginSet, "")
@@ -829,6 +858,9 @@ func (a *App) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"timeZone":   zoneLabel(),
 		"configDir":  a.opts.ConfigDir,
 		"host":       hostForRequest(r, a.hostStats.Snapshot()),
+		// serverName 为生效的服务器名称，customServerName 为自定义的原值（未设置时为空）
+		"serverName":       servername.Get(),
+		"customServerName": servername.Custom(),
 	})
 }
 
@@ -953,6 +985,7 @@ func (a *App) handleLuckyImport(w http.ResponseWriter, r *http.Request) {
 	// API 令牌只有 import:write 权限，不能借 enable=1 让导入的 DDNS 命令来源、定时任务等直接生效执行；
 	// 需要启用时由管理员会话导入，或导入后在对应模块里手动启用
 	viaToken := auth.IsToken(r.Context())
+	_, viaGateway := gatewayPrefix(r)
 	if viaToken {
 		opts.KeepEnabled = false
 	}
@@ -1051,7 +1084,7 @@ func (a *App) handleLuckyImport(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if err == nil {
-				if rep := a.importLuckyBase(doc, opts, viaToken); rep != nil {
+				if rep := a.importLuckyBase(doc, opts, viaToken, httpx.ClientIP(r), viaGateway); rep != nil {
 					res.Reports = append(res.Reports, rep)
 				}
 			}
@@ -1154,6 +1187,13 @@ func parseSeq(s string) (uint64, bool) {
 	return v, err == nil
 }
 
+// pwaFiles 是 PWA 的 Service Worker 与离线页文件（见 web/pwa/sw.js），不能被浏览器长期缓存。
+var pwaFiles = map[string]bool{
+	"sw.js":        true,
+	"offline.html": true,
+	"offline.js":   true,
+}
+
 // iconCacheControl 是根目录图标文件（favicon、应用图标）的缓存头。
 const iconCacheControl = "private, max-age=86400"
 
@@ -1182,6 +1222,12 @@ func (a *App) staticHandler() http.Handler {
 					// 根目录的图标文件名不带哈希，不能长期缓存，但给一天缓存即可避免每次打开页面都重新取；
 					// 用 private 防止共享缓存把开启安全入口后才返回的图标发给未通过入口的访客
 					w.Header().Set("Cache-Control", iconCacheControl)
+				} else if pwaFiles[name] {
+					// Service Worker 与离线页每次校验：升级 Gately 后浏览器才能及时发现新版本
+					w.Header().Set("Cache-Control", "no-cache")
+					if name == "offline.html" {
+						w.Header().Set("Content-Security-Policy", uiCSP)
+					}
 				}
 				if a.servePrecompressed(w, r, name) {
 					return

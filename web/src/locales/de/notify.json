@@ -37,6 +37,14 @@
   "deviceKey": "Geräteschlüssel",
   "serviceUrl": "Dienst-URL",
   "barkUrlPlaceholder": "Leer lassen, um https://api.day.app zu verwenden",
+  "barkCipher": "Push-Verschlüsselung",
+  "barkCipherOff": "Aus",
+  "barkCipherKey": "Verschlüsselungsschlüssel",
+  "barkCipherKeyPlaceholder": "16, 24 oder 32 Zeichen",
+  "barkCipherKeyHelp": "Modus und Schlüssel müssen exakt den Einstellungen unter „Push-Verschlüsselung“ in der Bark-App entsprechen. Die Schlüssellänge bestimmt den Algorithmus: 16 Byte AES-128, 24 Byte AES-192, 32 Byte AES-256.",
+  "barkCipherAlgo": "Verwendet {algo} ({n} Byte)",
+  "barkCipherBadLen": "Der Schlüssel hat {n} Byte; erforderlich sind 16, 24 oder 32 Byte",
+  "barkCipherEcbWarn": "Im ECB-Modus ergeben identische Benachrichtigungen identischen Geheimtext, sodass Beobachter erkennen können, welche sich wiederholen. Verwenden Sie GCM, sofern Ihr Bark-Client nicht nur ECB unterstützt.",
   "server": "Server",
   "security": "Verschlüsselung",
   "starttls": "STARTTLS (587)",
@@ -47,8 +55,10 @@
   "port": "Port",
   "user": "Benutzername",
   "password": "Passwort",
-  "from": "Absender",
+  "from": "Absenderadresse",
   "fromPlaceholder": "Leer lassen, um den Benutzernamen zu verwenden",
+  "fromName": "Absendername",
+  "fromNamePlaceholder": "Optional, z. B. Gately; wird im Posteingang als Absender angezeigt",
   "to": "Empfänger",
   "toPlaceholder": "Mehrere durch Kommas trennen",
   "botUrl": "Bot-URL",
@@ -75,6 +85,8 @@
   "accessToken": "Zugriffstoken (optional)",
   "appToken": "App-Token",
   "userKey": "Benutzerschlüssel",
+  "wpushChannels": "Empfangskanäle",
+  "wpushChannelsHelp": "Leer sendet an das offizielle WeChat-Konto (wechat). Mehrere Kanäle wie app, dingtalk oder feishu sind möglich, nachdem sie in der WPush-Konsole verknüpft wurden. sms und mail kosten WPush-Guthaben pro Nachricht.",
   "webhookUrl": "Webhook-URL",
   "template": "Vorlage",
   "tpl": {
@@ -112,8 +124,6 @@
     }
   },
   "settings": "Benachrichtigungseinstellungen",
-  "serverName": "Servername",
-  "serverNameHelp": "Wird in Titel und Text jeder Benachrichtigung angezeigt, damit erkennbar ist, welcher Server sie gesendet hat; leer lassen, um den Hostnamen zu verwenden (dieser Rechner: {host}). Webhook-Vorlagen können die Variable {'{'}server{'}'} verwenden.",
   "proxy": "Proxy",
   "proxyGlobalHelp": "Standard-Proxy für alle Kanäle; jeder Kanal kann einen eigenen festlegen oder direkt verbinden. Unterstützt http://-, https://- und socks5://-Proxys; „Globalen Update-Proxy verwenden“ übernimmt den Update-Proxy aus den Systemeinstellungen. Ohne Proxy folgen HTTP-Kanäle HTTPS_PROXY und ähnlichen Umgebungsvariablen, E-Mail verbindet direkt.",
   "proxyChannelHelp": "Für Netzwerke, in denen der Benachrichtigungsdienst nur über einen Proxy erreichbar ist. Folgt standardmäßig dem globalen Proxy der Benachrichtigungseinstellungen.",
@@ -128,5 +138,6 @@
   "pendingCount": "{n} Benachrichtigungen sind fehlgeschlagen und werden erneut gesendet, sobald der Kanal wieder erreichbar ist:",
   "clearPending": "Löschen",
   "clearPendingConfirm": "Alle ausstehenden Benachrichtigungen löschen? Sie werden dann nicht mehr gesendet.",
-  "pendingCleared": "Ausstehende Benachrichtigungen gelöscht"
+  "pendingCleared": "Ausstehende Benachrichtigungen gelöscht",
+  "testWebhookHelp": "Sendet mit den aktuellen Eingaben (ohne vorher zu speichern) eine Testbenachrichtigung und zeigt Variablenwerte und Ergebnis; erscheint nicht im Zustellverlauf."
 }

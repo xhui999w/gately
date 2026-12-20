@@ -59,7 +59,7 @@ docker run -d --name gately --network host --cap-add NET_ADMIN \
 
 Open `http://<device-ip>:16680`, sign in as `admin` / `gately.cn`, and set your own password when prompted. Host networking lets Gately listen on the ports you configure; `NET_ADMIN` lets bans reach the host firewall (without it, bans still apply to Gately's own services). Add `-v /var/run/docker.sock:/var/run/docker.sock` if you want the Docker module. Images exist for amd64, arm64 and arm/v7 on GHCR and on Docker Hub as `vanjayak/gately` (same image; use it if GHCR is hard to reach).
 
-Other ways to install: [binary and system service](#install) · [OpenWrt](#install) · [fnOS](#install) · [Docker Compose](deploy/docker-compose.yml) · [all options](https://gately.cn/en/docs/guide/install)
+Other ways to install: [Debian / Ubuntu (apt)](#install) · [binary and system service](#install) · [Homebrew](#install) · [OpenWrt](#install) · [fnOS](#install) · [Docker Compose](deploy/docker-compose.yml) · [all options](https://gately.cn/en/docs/guide/install)
 
 Forgot the password or lost the authenticator? Run `gately reset-password` or `gately reset-totp` on the server (`docker exec -it gately gately reset-password` in Docker); see [Reset password and two-factor authentication](https://gately.cn/en/docs/guide/install#reset). Short on storage, for example on a router? [build.gately.cn](https://build.gately.cn) builds a binary, OpenWrt or fnOS package, or a multi-arch Docker image with only the modules and UI languages you pick.
 
@@ -163,22 +163,23 @@ Run several frpc and frps instances side by side, next to Tailscale and cloudfla
 <details>
 <summary><b>Full feature list</b></summary>
 
-Several modules share the same building blocks. STUN traversal, port forwarding and protocol routing accept a source IP allowlist / blocklist and an always-deny list (which can reference subscribed IP lists) and open their ports in the local firewall automatically. Tailscale, NetBird, EasyTier, frp, Cloudflare Tunnel and File Browser run external programs that Gately installs, updates, rolls back and uninstalls online, and every one of them has a "restore default settings" action.
+Several modules share the same building blocks. STUN traversal, port forwarding and protocol routing accept a source IP allowlist / blocklist and an always-deny list (which can reference subscribed IP lists) and open their ports in the local firewall automatically. Tailscale, NetBird, EasyTier, frp, Cloudflare Tunnel, File Browser, ntfy and rclone run external programs that Gately installs, updates, rolls back and uninstalls online, and every one of them has a "restore default settings" action.
 
 | Module | Capabilities |
 | --- | --- |
 | Dynamic DNS | Alibaba Cloud, Cloudflare, Tencent Cloud, DNSPod, Huawei Cloud, GoDaddy, Porkbun, dynv6, DuckDNS, Amazon Route 53, OVHcloud, Gandi, NS1, Bunny DNS, Namecheap, Tencent Cloud EdgeOne, Alibaba Cloud ESA, Baidu AI Cloud, Volcano Engine, DNS.LA, Rainyun, Now.cn, Eranet, Tnet.hk, HiPM DNSMgr, Vercel, NameSilo, Dynadot, Spaceship, Name.com, Gcore, ClouDNS, deSEC, DynDNS2 (No-IP, Dynu, …), custom callbacks |
 | Dynamic DNS: tasks | IP discovery via URL, network interface or command; IPv4/IPv6; webhooks; groups, sorting and search; remarks written to the provider; deleting a task can also delete the record at the provider |
 | STUN traversal | TCP/UDP, keep-alive, UPnP/NAT-PMP, built-in forwarding; webhooks and scripts triggered on address change |
-| Port forwarding | TCP/UDP, IPv4/IPv6, port ranges, multi-target failover, connection limits, traffic statistics, PROXY protocol v1/v2; groups, sorting and search; per-source connection limits and a timeout for connections that never send data |
-| Protocol routing | Several services share one port such as 443, passed through without decryption: TLS by SNI and ALPN, HTTP by Host, Minecraft by server address, plus SSH, RDP, SOCKS, OpenVPN, RTSP, SIP, XMPP, MQTT, AMQP, PostgreSQL, Redis, SMB, Git, IRC, ADB, BitTorrent, and a wait-timeout route for server-first protocols such as VNC; a default target and PROXY protocol per route |
-| SSL certificates | Automatic ACME issuance and renewal via DNS-01 (wildcard; DNS zone of delegated subdomains detected via SOA) or HTTP-01 (no DNS provider needed); EAB, upload, read from file, map to a directory and run a script; fnOS system certificates, following their renewals in fnOS |
+| Port forwarding | TCP/UDP, IPv4/IPv6, port ranges, multi-target failover, connection limits, traffic statistics, PROXY protocol v1/v2; groups, sorting and search; per-source connection limits and a timeout for connections that never send data; connect to targets through a proxy (http, https, socks5), TCP only |
+| Protocol routing | Several services share one port such as 443, passed through without decryption: TLS by SNI and ALPN, HTTP by Host, Minecraft by server address, plus SSH, RDP, SOCKS, OpenVPN, RTSP, SIP, XMPP, MQTT, AMQP, PostgreSQL, Redis, SMB, Git, IRC, ADB, BitTorrent, and a wait-timeout route for server-first protocols such as VNC; a default target and PROXY protocol per route; HTTP routing by request header (such as User-Agent); a route can hand off directly to a local web service listener (in-process, no extra port or PROXY protocol needed, sites see the real visitor address); connect to targets through a proxy |
+| SSL certificates | Automatic ACME issuance and renewal via DNS-01 (wildcard; DNS zone of delegated subdomains detected via SOA) or HTTP-01 (no DNS provider needed); EAB, upload, read from file, map to a directory and run a script; fnOS system certificates, following their renewals in fnOS; fetch certificates from a URL on a schedule (another Gately, WebDAV, OpenList or similar upstream issues them centrally, downstream updates automatically) |
 | SSL certificates: IP and short-lived | Short-lived certificates and certificates for public IP addresses (Let's Encrypt shortlived profile) |
 | SSL certificates: deployment | After renewal, push certificates to other hosts over SSH and run a command, or restart the Docker containers that use them |
-| Tailscale | Managed tailscaled (userspace networking, container-friendly) or an existing system daemon; auth keys / login links, Headscale, subnet routes, exit nodes, peer list, SOCKS5 proxy, fixed port, extra arguments and environment variables; online install on Linux |
+| Tailscale | Managed tailscaled (userspace networking, container-friendly) or an existing system daemon; auth keys / login links, Headscale, subnet routes, exit nodes, peer list, SOCKS5 proxy, fixed port, extra arguments and environment variables; online install on Linux; Auto firewall opens the virtual interface and ports for kernel-mode instances (OpenWrt fw4 and firewalld) |
 | NetBird | NetBird Cloud or a self-hosted management server; managed netbird daemon (userspace networking, lets other peers reach local services) or an existing system service; setup keys / login links, routes, routing peer, DNS, block inbound, peer list (direct / relayed, latency), SOCKS5 proxy; online install on Linux, macOS and Windows |
-| EasyTier | Managed easytier-core: P2P hole punching first, self-hosted or chosen relay nodes, userspace networking with port forwarding, subnet proxy, exit nodes, KCP / QUIC proxy |
-| frp | Multiple frpc and frps instances: frpc (tcp/udp/http/https/stcp/xtcp proxies, changes apply instantly, access addresses to click or copy) and frps (port allowlist, subdomains, dashboard, source IP limits for frpc logins); one-click import of legacy ini and new toml configs; frps KCP and QUIC ports, QUIC tuning on both ends, and frps ports opened in the local firewall automatically |
+| EasyTier | Managed easytier-core: P2P hole punching first, self-hosted or chosen relay nodes, userspace networking with port forwarding, subnet proxy, exit nodes, KCP / QUIC proxy; Auto firewall opens the virtual interface and listener ports (OpenWrt fw4 and firewalld) |
+| WireGuard | Built-in WireGuard interfaces (kernel on Linux when available, embedded userspace otherwise) acting as server and client at once; multiple peers, generated keys and addresses, peer config export with QR code; routes from AllowedIPs, optional forwarding and source NAT, hostname endpoints re-resolved |
+| frp | Multiple frpc and frps instances: frpc (tcp/udp/http/https/stcp/xtcp proxies, changes apply instantly, access addresses to click or copy) and frps (port allowlist, subdomains, dashboard, source IP limits for frpc logins); one-click import of legacy ini and new toml configs; frps KCP and QUIC ports, QUIC tuning on both ends, and frps ports opened in the local firewall automatically; proxy status shown on each frpc card, and for frps the online clients, connections, traffic and visitor sources |
 | Cloudflare Tunnel | cloudflared token tunnels and trycloudflare quick tunnels, multiple tunnels, automatic restart, public address display; edit the routes of token tunnels through the Cloudflare API and create their DNS records |
 | WAF | Coraza + OWASP CRS v4, per-file rule toggles, custom SecLang, block or detection-only mode; can also send requests to a self-hosted SafeLine detection engine; admin sessions of this instance bypass the WAF; can trust signed-in users |
 | WAF: large requests | Adjustable request body inspection limit that can inspect only the first part or skip by path, so cloud drives, WebDAV and other upload sites can sit behind the WAF |
@@ -191,14 +192,16 @@ Several modules share the same building blocks. STUN traversal, port forwarding 
 | Docker: self upgrade | Upgrade the container Gately itself runs in through a temporary helper container, restoring the old container on failure |
 | Web terminal | SSH (trust host key on first use), Telnet, local shell (off by default); proxies, persistent sessions, SFTP file manager, 2FA and protocol confirmation, quick commands, split panes; long-press select and copy on phones, paste panel and clipboard history |
 | Network diagnostics | Ping, traceroute, port probe, DNS lookup, speed test, LAN scan |
-| Notification center | Webhook, Telegram, Bark, ntfy, Gotify, Pushover, Discord, Slack, ServerChan, PushPlus, WeCom, DingTalk, Feishu, email; severity levels, wildcard, and silencing / dedup rules; global or per-channel proxy (HTTP and SOCKS5); built-in rule templates (critical failures, certificate expiry, address changes, sign-ins, configuration changes, version updates); alerts for admin sign-ins from new addresses; failed pushes are retried, then queued and resent once the channel recovers (kept across restarts) |
+| Notification center | Webhook, Telegram, Bark, ntfy, Gotify, Pushover, Discord, Slack, ServerChan, PushPlus, WPush, WeCom, DingTalk, Feishu, email; severity levels, wildcard, and silencing / dedup rules; global or per-channel proxy (HTTP and SOCKS5); built-in rule templates (critical failures, certificate expiry, address changes, sign-ins, configuration changes, version updates); alerts for admin sign-ins from new addresses; failed pushes are retried, then queued and resent once the channel recovers (kept across restarts); the local ntfy server can be added as a channel with one click; Bark push encryption (AES GCM/CBC/ECB) |
 | Config backup | Encrypted backups (scrypt + AES-GCM), retention policy, scheduled backups to a local directory or storage mount |
 | CLI and MCP | `gately ctl` talks to a running instance; `gately mcp` serves MCP over stdio (read-only by default); `gately rollback` undoes a config change on the server, also when the admin UI cannot be reached |
 | Wake-on-LAN | Magic packet broadcast, online detection; Bemfa voice control (Xiao AI, Xiaodu, Google Assistant) |
 | Wake-on-LAN: shutdown | Remote shutdown, reboot and sleep through an agent on the device (Windows/Linux/macOS/OpenWrt, connects out, no open port needed), a Web terminal SSH command or an HTTP request |
-| WebDAV, FTP, SMB | Multiple users, per-user directories, read-only mode; shared users common to the three services; FTP adds FTPS and passive port ranges; SMB adds per-user shares backed by one or more directories, SMB 2/3, encryption and Bonjour discovery |
+| WebDAV, FTP, SMB | Multiple users, per-user directories, read-only mode; shared users common to the three services; FTP adds FTPS and passive port ranges; SMB adds per-user shares backed by one or more directories, SMB 2/3 and encryption; all three services can be discovered on the LAN (mDNS / Bonjour) under a custom discovery name |
 | File Browser | Hosts the FileBrowser Quantum web file manager: multiple instances, several shared directories with read-only mode, password or reverse proxy auth |
+| ntfy | Hosts a self-run ntfy push server: online install, listen address and external URL, admin account and access token, logs; one click adds it as a Notification Center channel |
 | Storage mounts | Local directories, remote WebDAV mounts and SMB shares, online file manager |
+| rclone Mounts | Hosts rclone to mount remote WebDAV drives as local disks or directories (FUSE on Linux, OpenWrt and Docker, NFS on macOS, WinFsp on Windows): online install, common parameter presets, mounted on start and unmounted on stop |
 | Scheduled tasks | Cron expressions, commands or HTTP requests, run history |
 | List management | Rules, instances, certificates, DNS records, terminal connections, API tokens and other lists share grouping, manual sorting (drag or arrows, with multi-select) and search, with bulk enable, disable and delete; Web service sites also support bulk adding, removing or replacing domains, bulk option changes and moving to another listener (by editing, in bulk or by dragging); most lists switch between card and compact views; reordering or regrouping never restarts a service, and it all works on phones; most entries can be duplicated as a starting point, reusing their saved secrets |
 | Admin sign-in | Passkey (WebAuthn) sign-in, two-factor authentication (TOTP), read-only accounts, login rate limiting (escalating lockout), unfamiliar-address failure budget (against brute force spread across many addresses), weak password detection with forced password change, password login can be turned off (Passkey only), security score |
@@ -210,7 +213,7 @@ Several modules share the same building blocks. STUN traversal, port forwarding 
 | Audit and history | Audit log of sign-ins, configuration changes and access to sensitive content (never records request bodies or secrets); every overwritten config file keeps its previous versions with diff and one-click rollback; declarative config directory (`-apply`) for GitOps |
 | Safe config changes | Before saving port forwarding, protocol routing, web service or global settings, changes that affect the current access path to the admin UI are pointed out; after saving the admin UI confirms the change over a new connection and Gately rolls it back automatically when it cannot; batch changes apply several edits together, confirmed and rolled back as one |
 | Monitoring | Performance dashboard with 60 second / 1 hour / 24 hour trends for the host, the Gately process and sites, including time to first byte P50 / P95; CPU and memory of managed processes (frp, Tailscale, NetBird, cloudflared, File Browser); threshold alerts (metric + threshold + duration) with firing and recovery notices through the notification center |
-| Metrics and self-check | Global Prometheus endpoint `/api/metrics` (certificates, DDNS, STUN, port forwarding, web services) with a ready-made Grafana dashboard; one-click network self-check (public IP, CGNAT, clock, ports 80/443, DDNS resolution, certificate expiry, HTTPS sites missing a certificate, frp proxy conflicts) |
+| Metrics and self-check | Global Prometheus endpoint `/api/metrics` (certificates, DDNS, STUN, port forwarding, web services) with a ready-made Grafana dashboard; one-click network self-check (public IP, CGNAT, clock, ports 80/443, DDNS resolution, certificate expiry, HTTPS sites missing a certificate, frp proxy conflicts, frpc proxies that failed to start); `/api/health` health check for keepalived, load balancers and container health checks, with a [high availability guide](https://gately.cn/en/docs/guide/high-availability) for primary and standby setups |
 | Migration | Import nginx config (including `nginx -T` output): reverse proxies and upstreams, static directories, redirects, per-path backends, access control, with `auth_request` converted to forward auth; Nginx Proxy Manager configs import directly (`set` variables substituted into `proxy_pass`); Sun-Panel 1.x / 2.x exports convert into navigation panels |
 
 #### Web services
@@ -219,15 +222,15 @@ Per-feature details are in the [Web services documentation](https://gately.cn/en
 
 | Area | Capabilities |
 | --- | --- |
-| Site types | Reverse proxy, redirect, static files (clean URLs, custom 404 page), fixed text, close connection (like nginx `return 444`), navigation panel |
-| Listeners and protocols | HTTPS, HTTP/3 (QUIC), HTTP and HTTPS on one port (redirect or serve), an extra HTTP port per listener (such as 80 next to 443), WebSocket, cleartext HTTP/2 (h2c) backends for gRPC, PROXY protocol in and out, ports opened in the local firewall automatically |
+| Site types | Reverse proxy, redirect, static files (clean URLs, custom 404 page, single-page app fallback), fixed text, close connection (like nginx `return 444`), navigation panel |
+| Listeners and protocols | HTTPS, HTTP/3 (QUIC), HTTP and HTTPS on one port (redirect or serve), an extra HTTP port per listener (such as 80 next to 443), WebSocket, cleartext HTTP/2 (h2c) backends for gRPC, PROXY protocol in and out, ports opened in the local firewall automatically; Encrypted Client Hello (ECH, key rotation without restarting the listener) |
 | Backends | Per-path backends, per-user backends for signed-in users (like nginx `map $remote_user`, also for redirect, static file, navigation panel and fixed text sites), weights / standby / load-balancing policies, active and passive health checks, retry on the next backend when connecting fails, connect / TLS handshake / response header timeouts, visitor read/write idle timeouts, HTTPS backends that receive the visited domain as SNI, path rewriting and prefix stripping |
-| Sign-in | Basic auth, web auth, GitHub / Google / QQ / OIDC sign-in, shared users with TOTP two-step verification, Passkeys and self-service password change, single sign-on across subdomains, a built-in OIDC identity provider for Gitea, Grafana and other OpenID Connect apps, forward auth to an external service such as Authelia, a public Gately forwarding its sign-in cookies to a LAN Gately, request headers with the signed-in user's username, email, display name and groups, admin sign-in bypass (administrators signed in to the admin UI reach sites without authenticating again, also across parent domains), trust signed-in users (skip the WAF and path probing) |
+| Sign-in | Basic auth, web auth, GitHub / Google / QQ / OIDC sign-in (OIDC can use the email, username or sub as the identity field), shared users with TOTP two-step verification, Passkeys and self-service password change, single sign-on across subdomains, a built-in OIDC identity provider for Gitea, Grafana and other OpenID Connect apps, forward auth to an external service such as Authelia, a public Gately forwarding its sign-in cookies to a LAN Gately, request headers with the signed-in user's username, email, display name and groups, admin sign-in bypass (administrators signed in to the admin UI reach sites without authenticating again, also across parent domains), trust signed-in users (skip the WAF and path probing) |
 | Access control | IP allow / deny lists, subscribed IP lists refreshed on a schedule (such as province or city IP ranges), an always-deny list checked before the allowlist (suited to malicious-IP feeds), GeoIP country filtering, path rules, temporary share links, automatic ban on failed auth, knock admission (sources without a knock release cannot reach the site) and release after login, close the connection instead of answering 403 when access is denied |
 | Performance | Compression, rate limiting, response caching with per-path rules (off / own duration / force) and cache purge |
 | Error pages | 404 and 5xx pages in 10 built-in styles or your own HTML (uploaded or a server file, checked and sandboxed), optionally replacing backend errors (like nginx `proxy_intercept_errors`) |
 | Visibility | Per-minute access statistics and Prometheus metrics, live connections per site with close or ban, topology view of live QPS, traffic and active IPs from listeners through sites to backends (per-IP path highlighting, address masking, "Active only" focus, replay of recorded snapshots kept in memory by size, off by default), visitor audit per address (sites, paths, identities, blocked share, retention), daily compressed access log archives and export |
-| Navigation panels | A links page served as a site: LAN visitors get LAN addresses, built-in icons, other access methods, themes matching the admin UI, search engines, background image, sign-in-only links, card sizes, visitor language menu, custom footer; link styles (cards or app icons) and layout (icon size, links per row, spacing, width); an address chooser for links with several addresses; optional group counts and address badges |
+| Navigation panels | A links page served as a site: LAN visitors get LAN addresses, built-in icons, other access methods, themes matching the admin UI, search engines, background image, sign-in-only links, card sizes, visitor language menu, custom footer; link styles (cards or app icons) and layout (icon size, links per row, spacing, width); an address chooser for links with several addresses; optional group counts and address badges; links can be announced on the LAN over mDNS |
 | Operations | Changes apply without dropping open connections, site groups, sorting and search, real visitor IP from the headers of trusted proxies (CDN, WAF), domains open on click and copy as full addresses, HTTPS site rows show the matched certificate and its remaining days |
 
 </details>
@@ -235,6 +238,17 @@ Per-feature details are in the [Web services documentation](https://gately.cn/en
 ## Install
 
 Docker is the quickest way (see [Try it](#try-it)). The other ways:
+
+<details>
+<summary><b>Debian / Ubuntu (apt)</b></summary>
+
+```bash
+curl -fsSL https://gately.cn/apt/setup.sh | sudo sh
+```
+
+The script adds Gately's apt repository (signing key in `/etc/apt/keyrings/gately.gpg`) and installs it, for amd64, arm64, armhf and riscv64. Afterwards Gately runs as the systemd service `gately` and starts at boot; the binary is `/usr/bin/gately` and the config directory is `/etc/gately`. Upgrade with `sudo apt update && sudo apt upgrade`, or online from the About page. For adding the repository by hand, see the [install guide](https://gately.cn/en/docs/guide/install#apt).
+
+</details>
 
 <details>
 <summary><b>Binary</b></summary>
@@ -250,6 +264,18 @@ Flags: `-c` sets the config directory (the `GATELY_CONFIG_DIR` environment varia
 Start at boot: after extracting, run `sudo ./gately service install` (Windows: `.\gately.exe service install` in an administrator terminal). It registers a systemd unit on Linux, a launchd daemon on macOS (add `-user` for a login item without sudo) and a Windows service, starts Gately and brings it back after a crash; the config directory defaults to `/etc/gately`, `/usr/local/etc/gately` or `%ProgramData%\Gately` and `-c` and `-listen` override it. Keep the binary at its final location first, because the service points at that path. Use `gately service uninstall|start|stop|restart|status` to manage it afterwards; the config directory is kept when uninstalling.
 
 Service templates: [systemd](deploy/systemd/gately.service) and [OpenWrt procd](deploy/openwrt/gately.init). To verify downloaded archives and images (cosign signatures, build provenance, SBOM), see [Verifying release artifacts](docs/en/VERIFY.md).
+
+</details>
+
+<details>
+<summary><b>Homebrew (macOS / Linux)</b></summary>
+
+```bash
+brew install vanjayak/tap/gately
+brew services start gately
+```
+
+`brew services` runs Gately as your user and starts it at login; the admin UI is at `http://localhost:16680` (`admin` / `gately.cn`). Config lives in `$(brew --prefix)/var/gately` and the log in `$(brew --prefix)/var/log/gately.log`. Upgrade with `brew upgrade gately` and `brew services restart gately`; the About page's online upgrade points you there. The formula installs the same signed and notarized binary as the release page. See the [install guide](https://gately.cn/en/docs/guide/install#homebrew) for low ports on Linux and running as root.
 
 </details>
 

@@ -10,6 +10,8 @@
 | `listenIp` | 空 | 监听地址，留空监听所有地址 |
 | `port` | 18800 | 监听端口 |
 | `tls` | 关闭 | 启用 HTTPS，证书由 [SSL 证书](/docs/modules/ssl) 模块按 SNI 提供 |
+| `mdns` | 关闭 | 在局域网中广播本服务（`_webdav._tcp`，开启 HTTPS 时为 `_webdavs._tcp`），见[局域网发现](#discovery) |
+| `mdnsName` | 空 | 广播时显示的名称，留空为「主机名 (Gately)」；不超过 63 字节，不能包含点号 |
 | `users` | 无 | 多用户，每个用户包含 `name`、`password`、`root`（绝对路径目录）与 `readOnly`，或使用 `mounts` 挂载多个目录 |
 | `sharedUsers` | 关闭 | 允许[共享用户](#shared-users)登录本服务 |
 
@@ -40,6 +42,8 @@
 | `passiveStart` / `passiveEnd` | 0 | 被动模式数据端口范围，均为 0 时由系统随机分配；填写时需满足 1 ≤ 起始 ≤ 结束 ≤ 65535，并在防火墙与端口映射中放行该范围 |
 | `publicHost` | 空 | 被动模式对外通告的 IP，位于 NAT 之后时填写公网或转发后的 IP，仅支持 IP 地址，留空自动取连接地址 |
 | `tlsMode` | 0 | 0 为明文与 FTPS 均可，1 为必须使用显式 FTPS（`AUTH TLS`），2 为隐式 FTPS（连接即加密）；非 0 时证书由 [SSL 证书](/docs/modules/ssl) 模块按 SNI 提供 |
+| `mdns` | 关闭 | 在局域网中广播本服务（`_ftp._tcp`），见[局域网发现](#discovery)；隐式 FTPS 没有对应的发现类型，不广播 |
+| `mdnsName` | 空 | 广播时显示的名称，留空为「主机名 (Gately)」；不超过 63 字节，不能包含点号 |
 | `idleTimeout` | 900 | 连接空闲多少秒后断开 |
 | `connectionTimeout` | 30 | 建立数据连接的超时秒数 |
 | `disableActiveMode` | 关闭 | 仅使用被动模式，更适合 NAT 环境 |
@@ -58,7 +62,8 @@
 | `listenIp` | 空 | 监听地址，留空监听所有地址 |
 | `port` | 445 | 监听端口。Windows 只能连接 445；飞牛、群晖等 NAS 自带的 Samba 已占用 445 时需改用其他端口，macOS、Linux 与多数播放器可以在地址中指定端口 |
 | `requireEncryption` | 关闭 | 要求所有连接使用 SMB 3 加密，只支持 SMB 2 的旧设备与部分电视将无法连接 |
-| `mdns` | 关闭 | 通过 Bonjour 广播服务，macOS 访达的「网络」中可以直接看到；Docker 部署需使用 host 网络才能广播 |
+| `mdns` | 关闭 | 在局域网中广播本服务（`_smb._tcp`），macOS 访达的「网络」中可以直接看到，见[局域网发现](#discovery) |
+| `mdnsName` | 空 | 广播时显示的名称，留空为「主机名 (Gately)」；不超过 63 字节，不能包含点号 |
 | `users` | 无 | 多用户，字段同 WebDAV：`name`、`password`、`root`、`readOnly` 或 `mounts`，用户名不区分大小写且不可重复 |
 | `sharedUsers` | 关闭 | 允许[共享用户](#shared-users)登录本服务 |
 
@@ -78,6 +83,17 @@
 - Linux：`mount -t cifs //主机/共享名 /mnt -o username=用户名,port=端口`
 
 排查客户端连不上或认证失败时，可以设置环境变量 `GATELY_SMB_DEBUG=1` 后重启 Gately，协议调试日志会写入运行日志；排查完成后去掉该变量。
+
+## 局域网发现 {#discovery}
+
+WebDAV、FTP 与 SMB 都可以打开「局域网广播」，通过 mDNS（Bonjour / DNS-SD）在局域网中广播服务，支持的客户端不用输入地址就能看到并打开：
+
+- **SMB**：macOS 访达侧边栏的「网络」、Linux 文件管理器（如 Nautilus 的「其他位置」）、安卓与电视上的多数 SMB 客户端。Windows 资源管理器的「网络」用的是另一套发现协议，看不到 mDNS 广播。
+- **WebDAV / FTP**：Linux 文件管理器（Nautilus 的「其他位置」等基于 GVfs 的文件管理器）与支持 Bonjour 的 App（如部分安卓文件管理器与播放器）。macOS 访达与 Windows 不显示这两类服务。
+
+广播名称默认为「主机名 (Gately)」，与 NAS 自带的同类服务区分开，可在「广播名称」中改成任意名称；同类服务重名时自动加「 (2)」等后缀。监听地址留空时广播收到查询的网卡上本机的 IPv4 地址（不会广播 Docker 网桥等其他网卡的地址），填写具体地址时广播该地址，填写回环地址时不广播。[导航面板](/docs/modules/web#nav-panel)的链接也可以勾选「在局域网中广播」。
+
+所有广播共用一个响应器，与系统自带的 avahi、mDNSResponder 共用 5353 端口，只回答本机网段内的查询。Docker 部署需使用 host 网络，桥接网络中的广播到不了局域网。
 
 ## 共享用户 {#shared-users}
 
@@ -125,6 +141,18 @@ WebDAV、FTP 与 SMB 共用一份「共享用户」，字段与各服务的本�
 - 共享目录不存在时实例不会启动，卡片上显示原因。
 - 对外访问推荐在 [Web 服务](/docs/modules/web) 中添加反向代理站点指向 `http://127.0.0.1:端口`，用 HTTPS 与访问控制保护，并开启「信任代理头」。`proxy` 方式要配合 Web 服务的转发认证把用户名放进请求头，File Browser 的端口不能对外开放，否则可以伪造请求头登录。
 - 文件以 Gately 进程的身份读写。
+- **附加配置**：编辑窗口中的「附加配置」按 FileBrowser Quantum `config.yaml` 的 YAML 格式填写表单没有的参数，保存时逐层合并进生成的配置，同名参数以附加配置为准，例如修改站点名称、开放注册或开启 OIDC 登录：
+
+  ```yaml
+  frontend:
+    name: 家里的文件
+  auth:
+    methods:
+      password:
+        signup: true
+  ```
+
+  上表字段对应的参数、数据库、缓存目录、日志，以及共享目录 `server.sources`（Gately 会检查共享目录不与配置目录重叠）不能写在这里，保存时会列出冲突的参数名。可用参数见 [FileBrowser Quantum 配置文档](https://filebrowserquantum.com/en/docs/configuration/)。附加配置可能含有密钥（如 OIDC 的 `clientSecret`），只读账号与只读令牌看不到其内容。
 
 ## 存储挂载
 
@@ -141,6 +169,73 @@ WebDAV、FTP 与 SMB 共用一份「共享用户」，字段与各服务的本�
 | `readOnly` | 只读挂载，文件管理拒绝一切写操作 |
 
 在线文件管理支持浏览目录、下载文件、流式上传（不把整个文件载入内存）、新建目录、重命名和删除。挂载点可作为备份任务的目标位置，备份文件写入挂载点中指定的目录，并按保留策略清理旧文件。
+
+## rclone 挂载 {#rclone}
+
+在「文件服务」分组的「rclone 挂载」中配置。Gately 托管 [rclone](https://rclone.org)，把远程 WebDAV 网盘挂载成本机的磁盘（Windows 为盘符）或目录。挂载之后，本机程序、Gately 的 WebDAV、FTP、SMB、File Browser 以及[存储挂载](#存储挂载)都可以像使用本地目录一样使用网盘，例如把 OpenList、Nextcloud 或其他 WebDAV 服务挂到 `/mnt/cloud`，再用 SMB 共享给局域网。
+
+程序不内置在 Gately 中。页面下方的「在线安装」卡片从 GitHub 下载 rclone 官方发布包到配置目录的 `bin/rclone`，校验 SHA-256，支持更新、安装指定版本、单独设置下载代理、回滚与卸载，更新或回滚后已启用的挂载点自动重新挂载，详见 [在线安装、更新与回滚](/docs/modules/tunnels#install)。页头的「恢复默认配置」会卸载并删除全部挂载点及其缓存，见 [恢复默认配置](/docs/modules/tunnels#reset)。也可以自行放置程序并填写路径。程序按以下顺序查找：填写的路径、配置目录下的 `bin/`、`PATH`。官方提供 Linux（amd64、arm64、armv5～v7、mips、mipsle）、Windows（amd64）、macOS（Intel、Apple 芯片）与 FreeBSD（amd64）的发布包；riscv64 没有官方包，需要自行安装 rclone 后填写路径。
+
+**系统依赖**：页面顶部会检查当前系统缺少什么并给出安装提示。
+
+| 系统 | 挂载方式 | 需要安装 |
+| --- | --- | --- |
+| Linux（含飞牛、群晖等 NAS） | FUSE | `/dev/fuse` 设备与 `fusermount3`（或 `fusermount`）。Debian、Ubuntu：`apt install fuse3`；通常已内置 |
+| OpenWrt | FUSE | `kmod-fuse` 与 `fuse3-utils`：`opkg install kmod-fuse fuse3-utils`（OpenWrt 25.12 起用 `apk add kmod-fuse fuse3-utils`） |
+| Docker | FUSE | Gately 官方镜像已含 `fusermount3`；容器需要 `--device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor:unconfined`，挂载点目录用 `:rshared` 挂入容器，宿主机与其他容器才能看到挂载内容（见下方示例）；该目录在容器里本身就是挂载点，需在高级参数中开启「允许非空目录」 |
+| macOS | NFS（默认）或 FUSE | 默认使用 rclone 的 NFS 方式（`nfsmount`），不需要安装任何驱动；安装了 macFUSE 或 FUSE-T 时自动改用 FUSE。「挂载方式」也可以手动指定 |
+| Windows | WinFsp | 安装 [WinFsp](https://winfsp.dev)；挂载点可以填盘符（如 `X:`，填 `*` 自动分配）或一个不存在的目录；盘符只在启动 Gately 的登录会话里可见，以 Windows 服务运行时资源管理器看不到，此时请使用不存在的目录作为挂载点 |
+| FreeBSD | FUSE | 加载 `fuse` 内核模块（`kldload fuse`）并安装 `fusermount` |
+
+Docker Compose 示例（把网盘挂载到宿主机的 `/mnt/cloud`）：
+
+```yaml
+services:
+  gately:
+    image: ghcr.io/wangwanjie/gately:latest
+    network_mode: host
+    stop_grace_period: 40s
+    devices:
+      - /dev/fuse:/dev/fuse
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - ./gately-data:/etc/gately
+      - /mnt/cloud:/mnt/cloud:rshared
+```
+
+每个挂载点是一个独立的 rclone 进程：
+
+| 字段 | 默认值 | 说明 |
+| --- | --- | --- |
+| `name`、`remark`、`group`、`enable` | 无 | 名称、备注、分组与启用开关；启用时挂载，停用或删除时卸载；只改名称、备注、分组不会重新挂载 |
+| `url` | 无 | WebDAV 地址，以 `http://` 或 `https://` 开头，不能带账号、查询参数或锚点 |
+| `username`、`password` | 空 | 账号与密码，留空为匿名访问；密码在界面中脱敏，用「显示」查看明文 |
+| `vendor` | 空 | WebDAV 服务类型：`nextcloud`、`owncloud`、`sharepoint`、`sharepoint-ntlm`、`fastmail`、`rclone`，留空为通用 WebDAV |
+| `skipVerify` | 关闭 | 跳过 HTTPS 证书校验，自签证书时使用 |
+| `rootPath` | 空 | 只挂载远端的某个子目录，留空挂载根目录 |
+| `mountPoint` | 无 | 挂载点。Linux、macOS 为绝对路径，不存在时自动创建，已存在的目录必须为空（开启「允许非空目录」后例外）；Windows 为盘符或不存在的目录；不能是根目录，也不能与 Gately 的配置目录重叠；已启用的挂载点之间不能相同或互相嵌套；不能位于 `/etc`、`/usr`、`/boot`、`/proc`、`/var/spool` 等系统目录或任何 `.ssh` 目录中，也不能与缓存根目录重叠；文件系统名（`df`、`mount` 显示的名称）随挂载点名称生成，不含 FUSE 选项不允许的字符 |
+| `mountMode` | `auto` | `auto` 按系统自动选择，`fuse` 使用 FUSE / WinFsp，`nfs` 使用 NFS（Windows 不支持） |
+| `readOnly` | 关闭 | 只读挂载 |
+| `preset` | `standard` | 参数预设，见下表 |
+| `options` | 空 | 高级参数，留空的项沿用预设：`vfsCacheMode`（`off`、`minimal`、`writes`、`full`）、`vfsCacheMaxSize`、`vfsCacheMaxAge`、`dirCacheTime`、`readAhead`、`bufferSize`、`readChunkSize`、`attrTimeout`、`uid`、`gid`、`umask`、`allowOther`、`allowNonEmpty`、`noModTime`、`volName`（Windows、macOS）、`networkMode`（Windows） |
+| `extraArgs` | 空 | 原样追加到 rclone 命令行，支持引号与反斜杠转义；`--rc`、`--config`、`--daemon`、`--password-command`、`--cache-dir` 等由 Gately 管理或存在安全风险的选项会被拒绝；`--addr`、`--metrics-addr`、`--cpuprofile`、`--temp-dir`、`--ca-cert`、`--dump` 等会开放网络服务、读写任意文件或把认证信息写进日志的选项同样会被拒绝 |
+
+| 预设 | 适用场景 | 参数 |
+| --- | --- | --- |
+| `standard` | 日常文档与大多数 WebDAV 服务 | `vfsCacheMode=writes`、`dirCacheTime=5m` |
+| `media` | 播放视频与音乐 | `vfsCacheMode=full`、`vfsCacheMaxSize=10G`、`vfsCacheMaxAge=12h`、`dirCacheTime=30m`、`readAhead=128M`、`bufferSize=32M` |
+| `lowmem` | 路由器等内存与闪存都很小的设备 | `vfsCacheMode=minimal`、`dirCacheTime=5m`、`bufferSize=4M`、`readChunkSize=8M` |
+| `custom` | 完全自己填写 | 不使用预设值，没填的项用 rclone 默认值 |
+
+- 账号、密码与证书开关通过环境变量传给 rclone，命令行里看不到；密码以 rclone 的隐藏格式传递，rclone 使用的配置文件是空文件，不会读取机器上已有的 `rclone.conf`。
+- rclone 异常退出时 Gately 自动重启它，重启前先清理遗留的失联挂载（Linux 上 `Transport endpoint is not connected`）；Gately 退出、挂载点停用与删除时会卸载。Gately 只会卸载 rclone 自己的挂载，其他文件系统不会被动。卡片状态显示「已挂载」「失联」或错误原因。
+- 缓存默认保存在配置目录的 `rclone/<挂载点 key>/cache` 下。`media` 预设与 `full` 缓存模式会占用较多空间，路由器等闪存很小的设备请在页面的「缓存根目录」填写外接磁盘上的绝对路径；设置页面「存储占用」中的 rclone 分类统计这部分空间。删除挂载点会一并删除它的缓存。缓存根目录不能位于系统目录、Gately 的配置目录或任一挂载点之中。
+- 写入网盘的文件在 `writes` 与 `full` 缓存模式下先写入本地缓存，默认约 5 秒后上传。停用、重启或退出时 rclone 先卸载，再把缓存中待上传的内容传完，Gately 最多等待 30 秒，超时强制结束，所以不要在大文件上传中途停用挂载点。需要写入立即落盘时使用 `off` 缓存模式。Windows 上停用或退出时 rclone 会被直接结束，不会等待上传；Docker 默认在停止容器 10 秒后强制结束进程，使用写缓存时请在 Compose 中设置 `stop_grace_period: 40s`（`docker stop -t 40`），否则缓存中未上传的内容要等下次挂载时才继续上传。
+- 在 Lucky 中开启了「挂载到系统」的 WebDAV 存储，导入 `lucky_storagemanagement.lkcf` 时会同时创建对应的 rclone 挂载点（默认停用，确认依赖后再启用；导入时选择保留启用状态则按 Lucky 中的状态启用），见 [从 Lucky 迁移](/docs/guide/migration)。
+- 写权限的 API 令牌可以把网盘挂载到服务器上的任意目录并运行 rclone 命令行参数，等同于文件与命令的写权限，只应授予完全信任的脚本。
 
 ## 网络唤醒
 
@@ -238,6 +333,7 @@ API 令牌新增、修改、复制设备或触发关机时，除 `wol:write` 外
 - 每个任务保留最近 20 次执行记录，包含开始时间、耗时、成功与否、是否手动触发，以及输出（最多保留 4000 字符摘要）；
 - 任务可设置失败重试：`retries`（0 到 5 次）与 `retryInterval`（秒，1 到 3600，开启重试未填时为 10）。重试期间任务保持执行中，期间到点的触发同样被跳过，历史记录里每次执行只占一条并标注尝试次数；
 - 定时执行在用尽重试后仍失败时发布 `cron.failed` 事件，在通知中心添加规则订阅它（或 `cron.*`）即可由选定渠道收到；手动执行的失败不通知；任务编辑框里的「失败通知」开关默认开启，关闭后只有该任务的失败不再通知（对应任务字段 `muteFail`），其他任务不受影响。
+- 编辑框中的「测试执行」/「发送测试」用当前填写的内容（不必先保存）执行一次，命令显示退出码与输出，HTTP 请求显示变量取值、实际请求与响应；测试不计入执行历史、不重试、不发失败通知。对应接口 `POST /api/cron/test`（仅登录会话可用，API 令牌返回 403）；
 - 创建表单提供表达式解析校验。
 
 ## 概览与系统日志
@@ -248,4 +344,4 @@ API 令牌新增、修改、复制设备或触发关机时，除 `wol:write` 外
 
 ## 主题
 
-界面提供 15 个色系，分为 Gately 原创（翠绿、海洋、清新、樱花、暮光、午夜、朋克）和经典配色（GitHub, Nord, Dracula, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Solarized），每个色系都有亮色与暗色两种版本。模式可选亮色、暗色或跟随系统，跟随系统时使用当前色系对应的亮色或暗色版本。主色可在任一色系上改为 10 种预设颜色之一，或用系统取色器自选，Logo 与登录页渐变随之变化，重新选择色系会清除自定义主色；圆角可选直角、跟随色系或圆润。主题设置保存在浏览器本地。
+界面提供 15 个色系，分为 Gately 原创（翠绿、海洋、清新、樱花、暮光、午夜、朋克）和经典配色（GitHub, Nord, Dracula, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Solarized），每个色系都有亮色与暗色两种版本。模式可选亮色、暗色或跟随系统，跟随系统时使用当前色系对应的亮色或暗色版本。主色可在任一色系上改为 10 种预设颜色之一，或用系统取色器自选，Logo 与登录页渐变随之变化，重新选择色系会清除自定义主色；圆角可选直角、跟随色系或圆润。主题偏好（色系、亮暗、主色、圆角）保存在服务端，同一管理地址在电脑和手机上保持一致；服务端尚未保存时，以当前设备的选择作为初始值；只读账号沿用已保存的主题。

@@ -90,6 +90,8 @@ type sniffResult struct {
 	Host string
 	// ALPN 为 TLS 客户端声明的应用层协议列表，按客户端的偏好排序
 	ALPN []string
+	// Headers 为 HTTP 请求头中路由用到的那几个（键为小写名称，值为各次出现的内容，已限长），其余请求头不保留
+	Headers map[string][]string
 }
 
 // probeResult 是单个协议特征检查的结果。
@@ -197,13 +199,17 @@ func hasPrefixPartial(b []byte, prefix string) probeResult {
 type sniffer struct {
 	conn net.Conn
 	buf  []byte
+	// tmp 是每次读取用的临时缓冲区，整个识别过程只分配一次（慢速客户端逐字节发送时不会每次读取都分配）
+	tmp []byte
 }
 
 // fill 从连接再读一次数据追加到缓冲区。
 func (s *sniffer) fill() error {
-	tmp := make([]byte, sniffReadChunk)
-	n, err := s.conn.Read(tmp)
-	s.buf = append(s.buf, tmp[:n]...)
+	if s.tmp == nil {
+		s.tmp = make([]byte, sniffReadChunk)
+	}
+	n, err := s.conn.Read(s.tmp)
+	s.buf = append(s.buf, s.tmp[:n]...)
 	if n > 0 {
 		return nil
 	}
@@ -232,6 +238,12 @@ func sniffConn(conn net.Conn, timeout time.Duration) (raw []byte, res sniffResul
 
 // sniffConnWith 同 sniffConn，spa 为 true 时还识别端口敲门报文（见 detect）。
 func sniffConnWith(conn net.Conn, timeout time.Duration, spa bool) (raw []byte, res sniffResult, err error) {
+	return sniffConnHeaders(conn, timeout, spa, nil)
+}
+
+// sniffConnHeaders 同 sniffConnWith，want 非空时 HTTP 请求要读完整个请求头，并保留这些请求头（小写名称）供路由匹配；
+// want 为空时只读到 Host 为止。
+func sniffConnHeaders(conn net.Conn, timeout time.Duration, spa bool, want map[string]struct{}) (raw []byte, res sniffResult, err error) {
 	s := &sniffer{conn: conn}
 	_ = conn.SetReadDeadline(time.Now().Add(timeout))
 	defer func() {
@@ -265,7 +277,11 @@ func sniffConnWith(conn net.Conn, timeout time.Duration, spa bool) (raw []byte, 
 	case ProtoTLS:
 		err = s.readClientHello(&res)
 	case ProtoHTTP:
-		s.readHTTPHost(&res)
+		if len(want) > 0 {
+			s.readHTTPHead(&res, want)
+		} else {
+			s.readHTTPHost(&res)
+		}
 	case ProtoMinecraft:
 		// 识别时已要求整个握手包到齐，地址直接从缓冲区取
 		res.Host, _ = parseMinecraftHandshake(s.buf)
@@ -294,10 +310,11 @@ func (s *sniffer) readClientHello(res *sniffResult) error {
 
 // readHTTPHost 继续读取请求头直到取得 Host。超时、请求头过长或客户端半关闭时按没有 Host 处理。
 func (s *sniffer) readHTTPHost(res *sniffResult) {
+	var p headParser
 	for {
-		host, done := httpHost(s.buf)
-		if done {
-			res.Host = host
+		p.feed(s.buf, nil, true)
+		if p.done {
+			res.Host = p.host
 			return
 		}
 		if len(s.buf) >= maxHTTPHeaderSize {
@@ -309,34 +326,135 @@ func (s *sniffer) readHTTPHost(res *sniffResult) {
 	}
 }
 
+const (
+	// maxHeaderValueKept 是每个请求头值保留的最大长度，超出部分截断：匹配条件的值最长 128，足以判断前缀与包含关系
+	maxHeaderValueKept = 256
+	// maxHeaderValuesPerName 是同名请求头最多保留的出现次数
+	maxHeaderValuesPerName = 4
+	// maxWantHeaderName 是路由条件中请求头名称的最大长度（与配置校验一致），更长的名称不可能被使用
+	maxWantHeaderName = 64
+)
+
+// readHTTPHead 继续读取请求头直到结尾，取出 Host 与 want 中的请求头。
+// 超时、请求头过长或客户端半关闭时使用已读到的部分，缺失的请求头视为不存在。
+// 解析是增量的：每次读到新数据只解析新增的完整行，慢速客户端逐行或逐字节发送时总开销与请求头长度成线性关系。
+func (s *sniffer) readHTTPHead(res *sniffResult, want map[string]struct{}) {
+	var p headParser
+	for {
+		p.feed(s.buf, want, false)
+		res.Host, res.Headers = p.host, p.hdrs
+		if p.done || len(s.buf) >= maxHTTPHeaderSize {
+			return
+		}
+		if err := s.fill(); err != nil {
+			return
+		}
+	}
+}
+
+// headParser 增量解析 HTTP/1 请求头：记住已解析到的位置，每次只处理新到达的完整行。
+type headParser struct {
+	off      int  // 下一次从缓冲区的这个位置开始解析
+	lineSeen bool // 已跳过请求行
+	hostSeen bool
+	done     bool
+	host     string
+	hdrs     map[string][]string
+}
+
+// feed 解析 b 中 off 之后新增的完整行。b 必须是上一次传入内容的追加（前缀不变）。
+// hostOnly 为 true 时读到 Host 即结束（只按 Host 分流的规则）。
+func (p *headParser) feed(b []byte, want map[string]struct{}, hostOnly bool) {
+	if p.done {
+		return
+	}
+	if p.off == 0 && bytes.HasPrefix(b, []byte("PRI ")) {
+		// HTTP/2 明文直连（PRI 前言）没有 HTTP/1 请求头
+		p.done = true
+		return
+	}
+	var lower [maxWantHeaderName]byte
+	for {
+		i := bytes.IndexByte(b[p.off:], '\n')
+		if i < 0 {
+			return
+		}
+		line := b[p.off : p.off+i]
+		p.off += i + 1
+		if !p.lineSeen {
+			p.lineSeen = true
+			continue
+		}
+		if len(line) > 0 && line[len(line)-1] == '\r' {
+			line = line[:len(line)-1]
+		}
+		if len(line) == 0 {
+			// 空行是请求头结尾
+			p.done = true
+			return
+		}
+		if line[0] == ' ' || line[0] == '\t' {
+			// 折叠续行忽略
+			continue
+		}
+		c := bytes.IndexByte(line, ':')
+		if c < 0 {
+			continue
+		}
+		name := bytes.TrimSpace(line[:c])
+		if bytes.EqualFold(name, []byte("host")) {
+			if !p.hostSeen {
+				p.host = normalizeHost(string(line[c+1:]))
+				p.hostSeen = true
+			}
+			if hostOnly {
+				p.done = true
+				return
+			}
+			continue
+		}
+		if hostOnly || len(want) == 0 || len(name) > maxWantHeaderName {
+			continue
+		}
+		// 在栈上转小写后查表，m[string(bytes)] 不分配内存
+		n := copy(lower[:], name)
+		for j := 0; j < n; j++ {
+			if ch := lower[j]; ch >= 'A' && ch <= 'Z' {
+				lower[j] = ch + ('a' - 'A')
+			}
+		}
+		if _, ok := want[string(lower[:n])]; !ok {
+			continue
+		}
+		key := string(lower[:n])
+		if p.hdrs == nil {
+			p.hdrs = map[string][]string{}
+		}
+		if len(p.hdrs[key]) >= maxHeaderValuesPerName {
+			continue
+		}
+		value := bytes.TrimSpace(line[c+1:])
+		if len(value) > maxHeaderValueKept {
+			value = value[:maxHeaderValueKept]
+		}
+		p.hdrs[key] = append(p.hdrs[key], string(value))
+	}
+}
+
+// httpHead 从已收到的请求头中取出 Host 与 want 中的请求头，请求头不完整时 done 为 false，返回已解析到的部分。
+// 只处理以换行结束的完整行；以空白开头的折叠续行忽略。HTTP/2 明文直连（PRI 前言）没有 HTTP/1 请求头，直接返回空。
+func httpHead(b []byte, want map[string]struct{}) (host string, hdrs map[string][]string, done bool) {
+	var p headParser
+	p.feed(b, want, false)
+	return p.host, p.hdrs, p.done
+}
+
 // httpHost 从已收到的请求头中查找 Host。done 为 false 表示还没有读到 Host 行或请求头结尾。
 // HTTP/2 明文直连（PRI 前言）没有 Host 头，直接返回空。
 func httpHost(b []byte) (host string, done bool) {
-	if bytes.HasPrefix(b, []byte("PRI ")) {
-		return "", true
-	}
-	// 跳过请求行
-	i := bytes.IndexByte(b, '\n')
-	if i < 0 {
-		return "", false
-	}
-	b = b[i+1:]
-	for {
-		i = bytes.IndexByte(b, '\n')
-		if i < 0 {
-			return "", false
-		}
-		line := strings.TrimRight(string(b[:i]), "\r")
-		b = b[i+1:]
-		// 空行是请求头结尾，没有 Host 头（HTTP/1.0 客户端可以不发）
-		if line == "" {
-			return "", true
-		}
-		name, value, ok := strings.Cut(line, ":")
-		if ok && strings.EqualFold(strings.TrimSpace(name), "host") {
-			return normalizeHost(value), true
-		}
-	}
+	var p headParser
+	p.feed(b, nil, true)
+	return p.host, p.done
 }
 
 // normalizeHost 去掉 Host 中的端口，统一为小写并去掉末尾的点。

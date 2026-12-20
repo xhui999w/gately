@@ -86,6 +86,7 @@
             <el-radio-button value="upload">{{ t('ssl.sourceUpload') }}</el-radio-button>
             <el-radio-button value="file">{{ t('ssl.sourceFile') }}</el-radio-button>
             <el-radio-button v-if="fnos.available || editing.source === 'fnos'" value="fnos">{{ t('ssl.sourceFnos') }}</el-radio-button>
+            <el-radio-button value="url">{{ t('ssl.sourceUrl') }}</el-radio-button>
           </el-radio-group>
         </el-form-item>
 
@@ -125,7 +126,17 @@
               <SecretInput v-model="editing.acme.credentials.secret" :placeholder="t('ssl.secretPlaceholder')" :reveal="secretOf(secretKey && `/api/ssl/certs/${secretKey}/secrets`, 'secret')" />
             </el-form-item>
             <el-form-item v-for="f in currentProvider?.extra ?? []" :key="f.key" :label="f.label">
-              <el-input v-model="extra[f.key]" :placeholder="f.placeholder" />
+              <!-- 有选项的附加字段（如 Cloudflare 的代理状态）用下拉选择 -->
+              <!-- 空字符串是有效选项（如「不修改」），不能当作未选择；未设置时按空字符串显示 -->
+              <el-select
+                v-if="f.options?.length"
+                :model-value="extra[f.key] ?? ''"
+                :empty-values="[null, undefined]"
+                @update:model-value="(v: string) => (extra[f.key] = v)"
+              >
+                <el-option v-for="o in f.options" :key="o.value" :label="o.label" :value="o.value" />
+              </el-select>
+              <el-input v-else v-model="extra[f.key]" :placeholder="f.placeholder" />
             </el-form-item>
           </template>
           <!-- 邮箱、CA、密钥类型与 DNS 检查参数多数情况用默认值，收在「高级设置」里；有改动时打开编辑框会自动展开 -->
@@ -206,6 +217,14 @@
           <el-form-item label=" "><div class="form-help">{{ t('ssl.fileHelp') }}</div></el-form-item>
         </template>
 
+        <template v-if="editing.source === 'url'">
+          <el-form-item :label="t('ssl.certUrl')" prop="certUrl" required><el-input v-model="editing.certUrl" class="mono" placeholder="https://upstream.example.com/api/ssl/certs/example/download?type=pem" /></el-form-item>
+          <el-form-item :label="t('ssl.keyUrl')" prop="keyUrl" required><el-input v-model="editing.keyUrl" class="mono" placeholder="https://upstream.example.com/api/ssl/certs/example/download?type=key" /></el-form-item>
+          <el-form-item :label="t('ssl.urlHeaders')"><el-input v-model="editing.urlHeaders" type="textarea" :rows="2" class="mono" placeholder="Authorization: Bearer gtk_xxx" /></el-form-item>
+          <el-form-item :label="t('ssl.urlProxy')"><ProxyInput v-model="editing.urlProxy" :owner="editing" /></el-form-item>
+          <el-form-item label=" "><div class="form-help">{{ t('ssl.urlHelp') }}</div></el-form-item>
+        </template>
+
         <template v-if="editing.source === 'fnos'">
           <el-form-item :label="t('ssl.fnosCert')" prop="fnosDomain" required>
             <el-select v-model="editing.fnosDomain" filterable :placeholder="t('ssl.fnosCertPlaceholder')" :no-data-text="t('ssl.fnosNoCerts')" style="width: 100%">
@@ -233,6 +252,14 @@
             <el-input v-model="editing.mapping.script" type="textarea" :rows="3" class="mono" :placeholder="t('ssl.postScriptPlaceholder')" />
             <div class="form-help">{{ t('ssl.envHelp') }}</div>
           </el-form-item>
+          <el-form-item :label="t('hookTest.label')">
+            <HookTestButton
+              kind="script"
+              :disabled="!editing.mapping.script.trim()"
+              :run="testScript"
+            />
+            <div class="form-help">{{ t('ssl.testScriptHelp') }}</div>
+          </el-form-item>
         </template>
         <el-divider content-position="left">{{ t('ssl.deploy') }}</el-divider>
         <div class="form-help deploy-help">{{ t('ssl.deployHelp') }}</div>
@@ -244,11 +271,12 @@
               <!-- 经 SSH 部署依赖 Web 终端的连接，重启容器依赖 Docker 管理；定制构建没有对应模块时不提供，已保存的部署仍然显示 -->
               <el-radio-button v-if="moduleBuilt('webterminal') || d.type === 'ssh'" value="ssh">{{ t('ssl.deploySSH') }}</el-radio-button>
               <el-radio-button v-if="moduleBuilt('docker') || d.type === 'docker'" value="docker">{{ t('ssl.deployDocker') }}</el-radio-button>
+              <el-radio-button v-if="moduleBuilt('storage') || d.type === 'storage'" value="storage">{{ t('ssl.deployStorage') }}</el-radio-button>
             </el-radio-group>
             <el-input v-model="d.remark" size="small" :placeholder="t('common.remark')" class="deploy-remark" />
             <el-button text type="danger" size="small" :icon="Trash2" :aria-label="t('ssl.deleteDeploy')" @click="editing.deploys.splice(i, 1)" />
           </div>
-          <template v-if="d.type === 'ssh' || d.type === 'local'">
+          <template v-if="d.type === 'ssh' || d.type === 'local' || d.type === 'storage'">
             <el-form-item v-if="d.type === 'ssh'" :label="t('ssl.deployConnection')">
               <el-select v-model="d.connection" filterable :placeholder="t('ssl.deployConnectionPlaceholder')" :no-data-text="t('ssl.deployNoConnections')" class="full">
                 <el-option v-for="o in targets.ssh" :key="o.key" :label="o.name" :value="o.key">
@@ -259,8 +287,18 @@
               </el-select>
               <div v-if="d.connection && targets.ssh.find((o) => o.key === d.connection && !o.trusted)" class="form-help warn">{{ t('ssl.deployUntrustedHelp') }}</div>
             </el-form-item>
-            <el-form-item :label="d.type === 'ssh' ? t('ssl.deployDir') : t('ssl.deployLocalDir')">
-              <el-input v-model="d.dir" class="mono" placeholder="/etc/nginx/certs" />
+            <el-form-item v-if="d.type === 'storage'" :label="t('ssl.deployStorageMount')">
+              <el-select v-model="d.connection" filterable :placeholder="t('ssl.deployStorageMountPlaceholder')" :no-data-text="t('ssl.deployNoStorages')" class="full">
+                <el-option v-for="o in targets.storages" :key="o.key" :label="o.name" :value="o.key" :disabled="!o.enable || o.readOnly">
+                  <span>{{ o.name }}</span>
+                  <span class="opt-meta mono">{{ o.type }}</span>
+                  <span v-if="!o.enable || o.readOnly" class="opt-warn">{{ o.readOnly ? t('ssl.deployStorageReadOnly') : t('ssl.deployStorageDisabled') }}</span>
+                </el-option>
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="d.type === 'ssh' ? t('ssl.deployDir') : d.type === 'storage' ? t('ssl.deployStorageDir') : t('ssl.deployLocalDir')">
+              <el-input v-model="d.dir" class="mono" :placeholder="d.type === 'storage' ? 'certs' : '/etc/nginx/certs'" />
+              <div v-if="d.type === 'storage'" class="form-help warn">{{ t('ssl.deployStorageHelp') }}</div>
             </el-form-item>
             <el-form-item :label="t('ssl.deployFileNames')">
               <div class="deploy-names">
@@ -269,7 +307,7 @@
               </div>
               <div class="form-help">{{ t('ssl.deployFileNamesHelp') }}</div>
             </el-form-item>
-            <el-form-item :label="d.type === 'ssh' ? t('ssl.deployCommand') : t('ssl.deployLocalCommand')">
+            <el-form-item v-if="d.type !== 'storage'" :label="d.type === 'ssh' ? t('ssl.deployCommand') : t('ssl.deployLocalCommand')">
               <el-input v-model="d.command" type="textarea" :rows="2" class="mono" :placeholder="d.type === 'ssh' ? 'systemctl reload nginx' : 'docker exec nginx nginx -s reload'" />
               <div class="form-help">{{ d.type === 'ssh' ? t('ssl.deployCommandHelp') : t('ssl.deployLocalCommandHelp') }}</div>
             </el-form-item>
@@ -314,7 +352,10 @@ import { CopyPlus, Download, Pencil, Plus, RotateCw, Send, ShieldCheck, SlidersH
 import { api, errorText } from '../api'
 import { moduleBuilt } from '../nav'
 import SecretInput from '../components/SecretInput.vue'
+import ProxyInput from '../components/ProxyInput.vue'
+import HookTestButton from '../components/HookTestButton.vue'
 import { secretOf } from '../secrets'
+import type { HookTestResult } from '../hookTest'
 import CopyHint from '../components/CopyHint.vue'
 import AdvancedToggle from '../components/AdvancedToggle.vue'
 import { asciiCopyName, createItem, uniqueName, type CopySource } from '../copyDraft'
@@ -342,7 +383,7 @@ interface ProviderMeta {
   title: string
   idLabel?: string
   secretLabel?: string
-  extra?: { key: string; label: string; placeholder?: string }[]
+  extra?: { key: string; label: string; placeholder?: string; options?: { value: string; label: string }[] }[]
   // docUrl 为服务商获取 API 凭据的页面
   docUrl?: string
 }
@@ -381,6 +422,11 @@ interface Cert {
   keyFile: string
   // fnosDomain 为飞牛系统证书来源选中的证书域名
   fnosDomain?: string
+  // URL 来源：证书与私钥下载地址、请求头（每行「名称: 值」）、下载使用的出站代理
+  certUrl?: string
+  keyUrl?: string
+  urlHeaders?: string
+  urlProxy?: string
   certPem: string
   keyPem: string
   issuerPem: string
@@ -394,7 +440,7 @@ interface Cert {
 // Deploy 是证书变化后自动执行的部署目标：复制到本机目录、经 SSH 上传到远程主机，或重启本机容器
 interface Deploy {
   enable: boolean
-  type: 'local' | 'ssh' | 'docker'
+  type: 'local' | 'ssh' | 'docker' | 'storage'
   remark: string
   connection: string
   dir: string
@@ -424,6 +470,7 @@ interface DeployTargets {
   ssh: { key: string; name: string; host: string; trusted: boolean }[]
   containers: string[]
   containersError?: string
+  storages: { key: string; name: string; type: string; enable: boolean; readOnly: boolean }[]
 }
 
 const certs = ref<CertView[]>([])
@@ -457,7 +504,7 @@ const settings = ref<RenewSettings>()
 // renewSettings 为当前生效的续签设置，用于显示横幅
 const renewSettings = ref<RenewSettings>()
 const enabling = ref(false)
-const targets = ref<DeployTargets>({ ssh: [], containers: [] })
+const targets = ref<DeployTargets>({ ssh: [], containers: [], storages: [] })
 const deploying = ref('')
 const { t } = useI18n()
 const route = useRoute()
@@ -539,6 +586,10 @@ function emptyCert(): Cert {
     certFile: '',
     keyFile: '',
     fnosDomain: '',
+    certUrl: '',
+    keyUrl: '',
+    urlHeaders: '',
+    urlProxy: '',
     certPem: '',
     keyPem: '',
     issuerPem: '',
@@ -556,6 +607,8 @@ const rules = computed<FormRules>(() => ({
   certFile: [{ required: true, whitespace: true, message: t('ssl.pathRequired'), trigger: 'blur' }],
   keyFile: [{ required: true, whitespace: true, message: t('ssl.pathRequired'), trigger: 'blur' }],
   fnosDomain: [{ required: true, message: t('ssl.fnosCertRequired'), trigger: 'change' }],
+  certUrl: [{ required: true, whitespace: true, message: t('ssl.urlRequired'), trigger: 'blur' }],
+  keyUrl: [{ required: true, whitespace: true, message: t('ssl.urlRequired'), trigger: 'blur' }],
 }))
 
 // advOpen 为编辑框是否展开 ACME 的「高级设置」；advCount 为与默认值不同的高级字段数
@@ -602,6 +655,10 @@ function deployTitle(d: Deploy) {
   }
   if (d.type === 'local') {
     return t('ssl.deployLocalTitle', { dir: d.dir })
+  }
+  if (d.type === 'storage') {
+    const mount = targets.value.storages.find((o) => o.key === d.connection)?.name ?? d.connection
+    return t('ssl.deployStorageTitle', { mount, dir: d.dir })
   }
   const name = targets.value.ssh.find((o) => o.key === d.connection)?.name ?? d.connection
   return `${name}:${d.dir}`
@@ -654,7 +711,7 @@ async function loadTargets() {
   try {
     targets.value = await api.get<DeployTargets>('/api/ssl/deploy-targets')
   } catch {
-    targets.value = { ssh: [], containers: [] }
+    targets.value = { ssh: [], containers: [], storages: [] }
   }
 }
 
@@ -678,7 +735,7 @@ async function deployNow(c: CertView) {
 }
 
 function sourceText(s: string) {
-  return ({ acme: 'ACME', upload: t('ssl.sourceUploadShort'), file: t('ssl.sourceFileShort'), fnos: t('ssl.sourceFnosShort') } as Record<string, string>)[s] ?? s
+  return ({ acme: 'ACME', upload: t('ssl.sourceUploadShort'), file: t('ssl.sourceFileShort'), fnos: t('ssl.sourceFnosShort'), url: t('ssl.sourceUrlShort') } as Record<string, string>)[s] ?? s
 }
 
 // isShortLived 判断是否为短期证书：配置为短期证书，或已签发证书总有效期不足 10 天（与后端一致）
@@ -791,6 +848,11 @@ function readFile(e: Event, field: 'certPem' | 'keyPem') {
   if (f) {
     f.text().then((text) => (editing.value[field] = text))
   }
+}
+
+// testScript 按证书文件更新后相同的变量执行一次对话框中（可以尚未保存的）证书变化脚本
+function testScript() {
+  return api.post<HookTestResult>('/api/ssl/test-script', { remark: editing.value.remark, mapping: editing.value.mapping })
 }
 
 async function save() {

@@ -8,6 +8,7 @@ import {
   Bird,
   BookOpen,
   Bell,
+  BellRing,
   Cable,
   CalendarClock,
   ClipboardList,
@@ -18,6 +19,7 @@ import {
   FolderTree,
   Gauge,
   HardDrive,
+  HardDriveDownload,
   Globe,
   History,
   Info,
@@ -43,6 +45,7 @@ import {
   ListChecks,
   PackageOpen,
   Stethoscope,
+  Lock,
 } from 'lucide-vue-next'
 
 export interface NavItem {
@@ -105,8 +108,9 @@ export const navGroups: NavGroup[] = [
       { path: '/web/topology', titleKey: 'nav.items.webtopology.title', icon: Workflow, anyModule: ['webservice'], hub: '/web' },
       { path: '/web/visitors', titleKey: 'nav.items.webvisitors.title', icon: Footprints, anyModule: ['webservice'], hub: '/web' },
       { path: '/web/panels', titleKey: 'nav.items.webpanels.title', icon: LayoutGrid, anyModule: ['webservice'], hub: '/web' },
+      // 认证用户（共享用户、OIDC 身份提供方）属于 Web 服务，作为它的标签，不单独占侧边栏（#202）
+      { path: '/web/users', titleKey: 'nav.items.webusers.title', icon: UserCog, anyModule: ['webservice'], hub: '/web' },
       { path: '/ssl', titleKey: 'nav.items.ssl.title', icon: ShieldCheck, moduleId: 'ssl', descKey: 'nav.items.ssl.desc' },
-      { path: '/webusers', titleKey: 'nav.items.webusers.title', icon: UserCog, anyModule: ['webservice'] },
     ],
   },
   {
@@ -116,6 +120,7 @@ export const navGroups: NavGroup[] = [
       { path: '/mesh/tailscale', titleKey: 'nav.items.tailscale.title', icon: Network, moduleId: 'tailscale', descKey: 'nav.items.tailscale.desc', hub: '/mesh' },
       { path: '/mesh/netbird', titleKey: 'nav.items.netbird.title', icon: Bird, moduleId: 'netbird', descKey: 'nav.items.netbird.desc', hub: '/mesh' },
       { path: '/mesh/easytier', titleKey: 'nav.items.easytier.title', icon: Cable, moduleId: 'easytier', descKey: 'nav.items.easytier.desc', hub: '/mesh' },
+      { path: '/mesh/wireguard', titleKey: 'nav.items.wireguard.title', icon: Lock, moduleId: 'wireguard', descKey: 'nav.items.wireguard.desc', hub: '/mesh' },
       { path: '/frp', titleKey: 'nav.items.frp.title', icon: Waypoints, moduleId: 'frp', descKey: 'nav.items.frp.desc' },
       { path: '/cloudflared', titleKey: 'nav.items.cloudflared.title', icon: Cloud, moduleId: 'cloudflared', descKey: 'nav.items.cloudflared.desc' },
       { path: '/stun', titleKey: 'nav.items.stun.title', icon: Radar, moduleId: 'stun', descKey: 'nav.items.stun.desc' },
@@ -131,6 +136,7 @@ export const navGroups: NavGroup[] = [
       { path: '/files/users', titleKey: 'nav.items.fileusers.title', icon: UsersRound, anyModule: ['webdav', 'ftp', 'smb'], hub: '/files', tabKey: 'nav.tabs.fileusers' },
       { path: '/storage', titleKey: 'nav.items.storage.title', icon: HardDrive, moduleId: 'storage', descKey: 'nav.items.storage.desc' },
       { path: '/filebrowser', titleKey: 'nav.items.filebrowser.title', icon: FolderOpen, moduleId: 'filebrowser', descKey: 'nav.items.filebrowser.desc' },
+      { path: '/rclone', titleKey: 'nav.items.rclone.title', icon: HardDriveDownload, moduleId: 'rclone', descKey: 'nav.items.rclone.desc' },
     ],
   },
   {
@@ -148,6 +154,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { path: '/cron', titleKey: 'nav.items.cron.title', icon: CalendarClock, moduleId: 'cron', descKey: 'nav.items.cron.desc' },
       { path: '/notify', titleKey: 'nav.items.notify.title', icon: Bell, moduleId: 'notify', descKey: 'nav.items.notify.desc' },
+      { path: '/ntfy', titleKey: 'nav.items.ntfy.title', icon: BellRing, moduleId: 'ntfy', descKey: 'nav.items.ntfy.desc' },
     ],
   },
   {

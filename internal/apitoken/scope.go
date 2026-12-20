@@ -40,6 +40,8 @@ var forbiddenPrefixes = []string{
 	"/api/system/diagnostics",
 	"/api/system/restore",
 	"/api/system/restart",
+	// 忽略安全加固提醒只在管理界面中进行
+	"/api/system/security/ack",
 	// 确认或回滚配置变更只在管理界面中进行
 	"/api/system/confirm",
 	// 批量修改只在管理界面中进行
@@ -62,7 +64,8 @@ var forbiddenPrefixes = []string{
 
 // sessionOnly 是模块前缀下个别禁止令牌访问的接口（"方法 路径"），其余接口仍按模块权限判定：
 //   - 托管程序的路径：进程按这个路径启动，能改它就能让 Gately 运行服务器上的任意程序；
-//   - 备份加密口令的明文：有了口令就能解开含全部密钥的配置备份。
+//   - 备份加密口令的明文：有了口令就能解开含全部密钥的配置备份；
+//   - Webhook 测试接口：会请求任意地址并回显响应正文。
 var sessionOnly = map[string]bool{
 	"PUT /api/easytier/settings":  true,
 	"PUT /api/tailscale/settings": true,
@@ -72,6 +75,14 @@ var sessionOnly = map[string]bool{
 	"POST /api/system/public-ip": true,
 	// 清空网卡流量统计只在管理界面中进行；读取按状态读权限
 	"DELETE /api/system/nettraffic": true,
+	// 服务器名称属于全局设置，决定备份文件的标识（共用目录里按标识清理旧备份），与其他全局设置一样只允许会话修改
+	"PUT /api/system/server-name": true,
+	// Webhook 测试接口按（可以尚未保存的）配置请求任意地址，并把响应正文（最多 64KB）原样返回，
+	// 令牌能借此读取内网服务的内容；与 /api/system/probe 一样只在管理界面中使用
+	"POST /api/ddns/test-webhook":            true,
+	"POST /api/notify/channels/test-webhook": true,
+	"POST /api/stun/test-hook":               true,
+	"POST /api/cron/test":                    true,
 }
 
 // sensitiveGetSuffix 列出会返回敏感内容或建立交互通道的 GET 路径片段，这些接口按写权限处理。

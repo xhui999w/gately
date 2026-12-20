@@ -45,7 +45,7 @@ var parser = robfig.NewParser(robfig.Minute | robfig.Hour | robfig.Dom | robfig.
 // Storage 由存储挂载模块实现，备份通过它写入挂载点。
 type Storage interface {
 	MountList() []storage.MountInfo
-	PutFile(mount, dir, name string, data []byte) error
+	PutFile(mount, dir, name string, data []byte, mode os.FileMode) error
 	ListNames(mount, dir string) ([]string, error)
 	RemoveFile(mount, p string) error
 }
@@ -258,6 +258,11 @@ func (m *Module) localDir() string {
 	return filepath.Join(m.store.Dir(), localDirName)
 }
 
+// label 返回写入备份文件名与邮件的服务器标识，见 backup.ServerLabel。
+func (m *Module) label() string {
+	return backup.ServerLabel()
+}
+
 // Run 执行一次备份。已有备份在运行时直接返回。manual 表示由用户触发。
 func (m *Module) Run(manual bool) Status {
 	m.mu.Lock()
@@ -268,6 +273,8 @@ func (m *Module) Run(manual bool) Status {
 	}
 	m.running = true
 	st := m.cfg.Settings
+	label := m.label()
+	labels := m.ownLabels(label)
 	targets := make([]Target, 0, len(m.cfg.Targets))
 	for _, t := range m.cfg.Targets {
 		if t.Enable {
@@ -279,7 +286,7 @@ func (m *Module) Run(manual bool) Status {
 	now := m.now()
 	var results []Result
 	data, err := backup.Build(m.store.Dir(), st.Password, now)
-	name := backup.Name(now, st.Password != "")
+	name := backup.Name(label, now, st.Password != "")
 	if err != nil {
 		results = append(results, Result{Target: "打包", Error: err.Error()})
 	} else {
@@ -288,10 +295,10 @@ func (m *Module) Run(manual bool) Status {
 		}
 		for _, t := range targets {
 			if t.Kind == KindMail {
-				results = append(results, m.writeMail(t, name, data, st.Password != ""))
+				results = append(results, m.writeMail(t, label, name, data, st.Password != ""))
 				continue
 			}
-			results = append(results, m.writeTarget(t, name, data, st.Keep))
+			results = append(results, m.writeTarget(t, labels, name, data, st.Keep))
 		}
 		if len(results) == 0 {
 			results = append(results, Result{Target: "无目的地", Error: "未启用本地备份，也没有启用的远程目的地"})
@@ -364,13 +371,19 @@ func (m *Module) writeLocal(name string, data []byte, keep int) Result {
 	return res
 }
 
-func (m *Module) writeTarget(t Target, name string, data []byte, keep int) Result {
+func (m *Module) writeTarget(t Target, labels []string, name string, data []byte, keep int) Result {
 	res := Result{Target: t.Name, File: name}
 	if m.storage == nil {
 		res.Error = "存储挂载不可用"
 		return res
 	}
-	if err := m.storage.PutFile(t.Mount, t.Dir, name, data); err != nil {
+	// 未加密的备份含全部密钥，本地目录挂载点上只允许属主读写；加密备份保持其他用户可读，
+	// 便于 NAS 上以普通用户经文件管理或共享取用
+	mode := os.FileMode(0o600)
+	if strings.HasSuffix(name, backup.ExtEncrypted) {
+		mode = 0o644
+	}
+	if err := m.storage.PutFile(t.Mount, t.Dir, name, data, mode); err != nil {
 		res.Error = err.Error()
 		return res
 	}
@@ -381,7 +394,8 @@ func (m *Module) writeTarget(t Target, name string, data []byte, keep int) Resul
 		m.log.Warnf("%s：列出旧备份失败: %v", t.Name, err)
 		return res
 	}
-	for _, old := range backup.Pick(names, keep) {
+	// 远程目录可能被多台服务器共用，只清理本服务器标识的备份
+	for _, old := range backup.PickOwn(names, keep, labels...) {
 		if m.storage.RemoveFile(t.Mount, t.Dir+"/"+old) == nil {
 			res.Pruned++
 		}
@@ -391,7 +405,7 @@ func (m *Module) writeTarget(t Target, name string, data []byte, keep int) Resul
 
 // writeMail 把备份作为附件发送到邮件渠道。备份里有会话签名密钥等全部密钥，邮件会经过第三方服务器
 // 并长期留存，所以只发送已加密的备份，未设置备份口令时直接失败。
-func (m *Module) writeMail(t Target, name string, data []byte, encrypted bool) Result {
+func (m *Module) writeMail(t Target, label, name string, data []byte, encrypted bool) Result {
 	res := Result{Target: t.Name, File: name}
 	if m.mail == nil {
 		res.Error = "通知中心未编译，无法发送邮件"
@@ -408,8 +422,14 @@ func (m *Module) writeMail(t Target, name string, data []byte, encrypted bool) R
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	// 邮件主题与正文用英文：收件人的邮件客户端语言与管理界面语言无关，也避免进入后端译文目录
-	text := "Gately configuration backup (encrypted)\nFile: " + name + "\nTo restore, import it in Settings > Backup and enter the backup password."
-	if err := m.mail.SendMail(ctx, t.Channel, "Gately configuration backup "+name, text, &mailer.Attachment{Name: name, Data: data}); err != nil {
+	subject := "Gately configuration backup " + name
+	text := "Gately configuration backup (encrypted)\n"
+	if label != "" {
+		subject = "Gately configuration backup [" + label + "] " + name
+		text += "Server: " + label + "\n"
+	}
+	text += "File: " + name + "\nTo restore, import it in Settings > Backup and enter the backup password."
+	if err := m.mail.SendMail(ctx, t.Channel, subject, text, &mailer.Attachment{Name: name, Data: data}); err != nil {
 		res.Error = err.Error()
 		return res
 	}
@@ -422,6 +442,8 @@ type settingsView struct {
 	Settings
 	Password    string `json:"password"`
 	HasPassword bool   `json:"hasPassword"`
+	// EffectiveName 为实际写入备份文件名的服务器标识（来自全局服务器名称），界面只读展示
+	EffectiveName string `json:"effectiveName"`
 }
 
 // Routes 实现 module.Module。
@@ -460,7 +482,7 @@ func (m *Module) Routes(r module.Router) {
 
 func (m *Module) view() settingsView {
 	s := m.cfg.Settings
-	return settingsView{Settings: s, Password: crud.Mask(s.Password), HasPassword: s.Password != ""}
+	return settingsView{Settings: s, Password: crud.Mask(s.Password), HasPassword: s.Password != "", EffectiveName: m.label()}
 }
 
 func (m *Module) handleGetSettings(w http.ResponseWriter, _ *http.Request) {
@@ -541,7 +563,14 @@ func (m *Module) handleLocalList(w http.ResponseWriter, _ *http.Request) {
 			out = append(out, LocalFile{Name: e.Name(), Size: info.Size(), ModTime: info.ModTime()})
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name > out[j].Name })
+	// 按文件名里的时间戳倒序：带服务器标识与无标识的旧文件混在一起时，按整个文件名排序不是时间顺序
+	sort.Slice(out, func(i, j int) bool {
+		a, b := backup.StampOf(out[i].Name), backup.StampOf(out[j].Name)
+		if a != b {
+			return a > b
+		}
+		return out[i].Name > out[j].Name
+	})
 	httpx.OK(w, out)
 }
 

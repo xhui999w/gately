@@ -33,6 +33,7 @@
       "guide/configuration": "配置与运行参数",
       "guide/lists": "列表分组、排序、批量操作与复制",
       "guide/cli-mcp": "命令行与 MCP",
+      "guide/high-availability": "主备部署",
       "guide/migration": "迁移指南",
       "guide/benchmarks": "性能对比",
       "guide/faq": "常见问题",
@@ -53,7 +54,7 @@
       "modules/waf": "WAF 防火墙",
       "modules/guard": "入侵防护",
       "modules/knock": "端口敲门",
-      "modules/tunnels": "Tailscale / NetBird / EasyTier / frp / cloudflared",
+      "modules/tunnels": "Tailscale / NetBird / EasyTier / WireGuard / frp / cloudflared",
       "modules/docker": "Docker 管理",
       "modules/terminal": "Web 终端",
       "modules/nettools": "网络诊断",
@@ -117,8 +118,8 @@
   "home": {
     "pill": "开源免费 · Apache-2.0",
     "announce": {
-      "text": "v0.7.0 发布：侧边栏重新分组与诊断页、网卡流量统计、站点出站代理、邮件备份 →",
-      "link": "/news/v0.7.0"
+      "text": "v0.7.7 发布：Tailscale Serve / Funnel、DHCPv6 租约 DDNS、全局内网网段 →",
+      "link": "/news/v0.7.7"
     },
     "titleLine1": "自托管服务的统一入口",
     "titleLine2": "反向代理、证书、动态域名、穿透、WAF 与封禁，一个程序",
@@ -173,7 +174,7 @@
         {
           "from": "手动维护的 frpc、cloudflared、tailscaled",
           "module": "组网与穿透",
-          "text": "托管 frp、Cloudflare Tunnel、Tailscale、NetBird、EasyTier，带安装、更新、回滚"
+          "text": "内置 WireGuard，托管 frp、Cloudflare Tunnel、Tailscale、NetBird、EasyTier，带安装、更新、回滚"
         },
         {
           "from": "没有公网 IPv4 时的各种打洞方案",
@@ -211,7 +212,7 @@
       },
       {
         "title": "组网与穿透",
-        "text": "以进程托管方式集成 Tailscale、NetBird、EasyTier、frp（frpc / frps）与 cloudflared 隧道，支持在线安装、更新、回滚与卸载。"
+        "text": "内置 WireGuard 组网；以进程托管方式集成 Tailscale、NetBird、EasyTier、frp（frpc / frps）与 cloudflared 隧道，支持在线安装、更新、回滚与卸载。"
       },
       {
         "title": "Docker 管理",
@@ -243,7 +244,7 @@
       },
       {
         "title": "通知中心",
-        "text": "Webhook、Telegram、Bark、ntfy、Gotify、Pushover、Discord、Slack、Server酱、PushPlus、企业微信、钉钉、飞书与邮件；内置规则模板，支持静默去重。"
+        "text": "Webhook、Telegram、Bark、ntfy、Gotify、Pushover、Discord、Slack、Server酱、PushPlus、WPush、企业微信、钉钉、飞书与邮件；内置规则模板，支持静默去重。"
       },
       {
         "title": "配置备份",

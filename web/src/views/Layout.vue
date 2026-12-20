@@ -58,6 +58,8 @@
                 <el-dropdown-item command="docs" :icon="BookOpen">{{ t('common.docs') }}</el-dropdown-item>
                 <!-- API 文档不在侧边栏显示，只读账号进不了设置页，从这里打开 -->
                 <el-dropdown-item command="apidocs" :icon="Braces">{{ t('nav.items.apiDocs.title') }}</el-dropdown-item>
+                <!-- 以已安装应用的方式打开时不再显示安装入口 -->
+                <el-dropdown-item v-if="!pwaState.standalone" command="install" :icon="MonitorDown" data-test="install-app">{{ t('pwa.install') }}</el-dropdown-item>
                 <el-dropdown-item command="logout" :icon="LogOut" divided>{{ t('layout.logout') }}</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -67,8 +69,8 @@
       <main id="main-content" ref="mainEl" class="content" tabindex="-1">
         <!-- 顶部提醒区：高度写入 --g-banners-h，供一屏布局的页面（如系统日志）扣除 -->
         <div ref="bannersEl" class="top-banners">
-          <!-- 管理端安全评分不理想时提醒加固：高风险一直显示，建议加固级别可暂缓 7 天。默认密码与弱密码由强制修改对话框处理，不再重复提示 -->
-          <SecurityBanner v-if="role === 'admin' && !passwordIssue" :status="secStatus" :level="bannerKind" @fix="goFix" @snooze="snoozeBanner" />
+          <!-- 管理端安全评分不理想时提醒加固：高风险一直显示，建议加固级别可暂缓 7 天或在服务端永久忽略。默认密码与弱密码由强制修改对话框处理，不再重复提示 -->
+          <SecurityBanner v-if="role === 'admin' && !passwordIssue" :status="secStatus" :level="bannerKind" @fix="goFix" @snooze="snoozeBanner" @ack="confirmSecurityAck(t)" />
           <!-- 批量修改中：修改已保存但暂缓生效，改好后一起生效 -->
           <HoldBanner v-if="role === 'admin'" />
           <!-- 自动检查发现新版本或当前版本受安全问题影响时提示 -->
@@ -87,6 +89,7 @@
     <!-- 首次使用引导的接口只对管理员开放，读取到角色后才挂载 -->
     <Onboarding v-if="sessionRole === 'admin' && !passwordIssue" />
     <!-- 默认密码或强度不足的密码：必须先修改，对话框无法关闭 -->
+    <InstallAppDialog v-model="installOpen" :guide="installGuideMode" />
     <ForcePasswordDialog v-if="role === 'admin' && passwordIssue" :issue="passwordIssue" :username="username" @done="afterPasswordFixed" />
     <!-- 保存可能切断访问路径的配置后，确认不了时倒计时提示，超时服务端自动回滚 -->
     <ConfigConfirmDialog v-if="role === 'admin'" />
@@ -109,21 +112,24 @@ import { loadConfirmStatus } from '../configConfirm'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ElMessageBox } from 'element-plus'
-import { BookOpen, Braces, ChevronDown, ChevronRight, Eye, KeyRound, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings } from 'lucide-vue-next'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { BookOpen, Braces, ChevronDown, ChevronRight, Eye, KeyRound, LogOut, Menu, MonitorDown, PanelLeftClose, PanelLeftOpen, Search, Settings } from 'lucide-vue-next'
 import { docsUrl } from '../docsUrl'
 import { api } from '../api'
 import { bannerLevel, fixTarget, SEC_SNOOZE_KEY, SEC_SNOOZE_MS, snoozeKey } from '../security'
-import { loadSecurity, securityStatus as secStatus } from '../composables/useSecurity'
+import { confirmSecurityAck, loadSecurity, securityStatus as secStatus } from '../composables/useSecurity'
 import SideNav from '../components/SideNav.vue'
 import CommandPalette from '../components/CommandPalette.vue'
 import { isPaletteShortcut, pageKey, paletteOpen } from '../composables/usePalette'
 import AppLogo from '../components/AppLogo.vue'
 import ThemePicker from '../components/ThemePicker.vue'
 import LocaleSwitcher from '../components/LocaleSwitcher.vue'
+import InstallAppDialog from '../components/InstallAppDialog.vue'
+import { currentGuide, promptInstall, pwaState, type InstallGuide } from '../pwa'
 import { absentModules, disabledModules, fallbackPath, groupByPath, pathEnabled, sessionRole } from '../nav'
 import { useIsMobile } from '../composables/useIsMobile'
 import { useScrollLock } from '../composables/useScrollLock'
+import { syncThemeFromServer } from '../composables/useTheme'
 
 const route = useRoute()
 const { t, locale } = useI18n()
@@ -175,6 +181,21 @@ watch(
   },
 )
 
+// 安装为应用：浏览器能直接弹出安装确认时直接弹出，否则打开按平台说明的引导
+const installOpen = ref(false)
+const installGuideMode = ref<InstallGuide>('menu')
+async function installApp() {
+  const guide = currentGuide()
+  if (guide === 'prompt') {
+    if (await promptInstall()) {
+      ElMessage.success(t('pwa.installed'))
+    }
+    return
+  }
+  installGuideMode.value = guide
+  installOpen.value = true
+}
+
 async function onCommand(cmd: string) {
   if (cmd === 'logout') {
     // 退出前二次确认，避免误触
@@ -195,6 +216,8 @@ async function onCommand(cmd: string) {
     router.push('/settings')
   } else if (cmd === 'apidocs') {
     router.push('/api-docs')
+  } else if (cmd === 'install') {
+    await installApp()
   } else if (cmd === 'docs') {
     // 官网文档：当前页面有对应的模块文档时打开它，否则打开文档首页
     window.open(docsUrl(locale.value, '/docs/' + (pageDoc() || 'guide/quick-start')), '_blank', 'noopener')
@@ -270,6 +293,8 @@ async function afterPasswordFixed() {
 
 onMounted(async () => {
   await loadSession()
+  // 主题偏好保存在服务端，其它设备改过的主题在这里同步过来
+  syncThemeFromServer()
   if (role.value === 'admin') {
     loadSecurity()
     // 待确认的配置变更：重启后自动确认、提示别处留下的变更或刚发生的回滚

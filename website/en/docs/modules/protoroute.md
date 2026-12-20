@@ -48,9 +48,27 @@ TLS routes can also list ALPN values: the route matches only when the client off
 
 These connections go to the default target: no route matches; the data belongs to none of the protocols above (for example protocols without a signature such as Shadowsocks, VMess or encrypted BitTorrent, and protocols whose first packet is only a length field and easily mistaken for others, such as MongoDB or DNS over TCP); the ClientHello cannot be parsed; or the client sends nothing and there is no Wait timeout route. Without a default target these connections are closed and counted as "dropped" on the rule card. A client that disconnects before detection finishes is dropped.
 
+## Routing by request header {#headers}
+
+Besides domains, an HTTP route can have **header conditions**, for example sending curl and browsers to different backends by `User-Agent`. In the route's header conditions, write one `Name: value` per line; a route matches only when **all** its lines match. In the API this is the route's `headers` field: `[{"name": "User-Agent", "value": "*curl*"}]`.
+
+- Values are case-insensitive. `*` matches any characters, a value without `*` must match exactly, and a lone `*` means the header just has to be present. If a header appears several times, any occurrence may match.
+- Under the same domain, routes with header conditions are checked before routes without, in route-list order; the first route whose conditions all match wins. If none match, the unconditioned route of that domain is used, then broader domains.
+- A route takes at most 4 conditions; a value is at most 128 characters with at most 4 `*`. Use the domains field for Host. Two enabled routes with the same domain and the same conditions are rejected, because the second could never match.
+- Only plain HTTP exposes headers; for encrypted HTTPS this layer sees only the domain (SNI) and ALPN. HTTP/2 prior-knowledge (h2c) has no HTTP/1 headers and can only use routes without header conditions.
+- Clients set headers themselves, so use this to tell client types apart, not as authentication.
+- A rule with header conditions reads the whole request header (up to 32 KB) before routing, within the sniff timeout; rules without header conditions still route as soon as Host is read.
+- Routing is decided per connection: only the first request on a connection is checked, and later requests on the same keep-alive connection follow it to the same target. At most the first 4 occurrences of a header are used, each value is cut to 256 characters, and a header block over 32 KB is judged on what was read. Clients can craft headers to get around conditions, so header routing cannot block crawlers or serve as a security control; use access control or the WAF of the Web service for that.
+
 ## Temporarily disabling a route
 
 Each route has a switch on its left, and the route lines on the rule card can be toggled directly. A disabled route keeps all its settings but no longer matches; connections that would have hit it fall through to broader routes or the default target as described above. Disabled routes are excluded from domain, ALPN and protocol conflict checks, so you can keep one enabled and several disabled alternative routes for the same domain or protocol and switch backends by flipping the switches. A disabled route is still validated. Toggling is a hot update: listeners are not interrupted and hit counts are kept and continue after the route is re-enabled. In the API this is the route's `disabled` field, which defaults to enabled.
+
+## Connecting to targets through a proxy {#upstream-proxy}
+
+When a target is only reachable through a proxy, enter the proxy address in the rule's "Connect to targets through a proxy" field: it accepts `http://`, `https://` and `socks5://` (`socks5h://`) addresses, optionally with `user:password@`; leave it empty to connect directly; enter `update` to use the update proxy from Settings. The setting applies to every route of the rule and to its default target. HTTP and HTTPS proxies use a CONNECT tunnel and the proxy resolves domain names. The password in the proxy address is masked in the UI and the API, and submitting the mask unchanged keeps the saved password.
+
+When the proxy is unreachable or refuses the connection, the visitor's connection is closed and the reason is written to the log.
 
 ## Notes
 
@@ -92,6 +110,8 @@ becomes one Gately rule:
 | Default target | `127.0.0.1`, target port `8443`, PROXY v2 |
 
 Set the listen address to the server's public address so that it does not clash with backends that listen on `127.0.0.1:443`. To serve websites with Gately itself, add a [Web Services](/en/docs/modules/web) listener on `127.0.0.1:8443` with "Accept PROXY protocol" on and `127.0.0.0/8` in the trusted PROXY sources. Stop haproxy before enabling the rule, because only one program can listen on the port.
+
+No extra port is needed: select "Local web listener" as the target of a route or of the default target, and the connection is handed to that web listener inside the process. It does not pass through a loopback socket, the web service needs no separate `8443` port, no PROXY protocol is configured, and the site sees the visitor's real IP. Target addresses, ports and PROXY protocol are not entered when it is selected, and the connection is closed if that listener is not running. This works for HTTPS and HTTP over TCP; HTTP/3 over UDP still needs its own rule.
 
 ## Example: replacing sslh
 

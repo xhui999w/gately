@@ -1,4 +1,4 @@
-// 换肤：色系与亮暗模式分别保存在 localStorage；模式为“跟随系统”时按 prefers-color-scheme 取色系的亮色或暗色调色板。
+// 换肤：色系与亮暗模式分别保存在 localStorage，并同步到服务端，让同一管理地址在电脑、手机等设备上外观一致；模式为“跟随系统”时按 prefers-color-scheme 取色系的亮色或暗色调色板。
 import { computed, ref, watch } from 'vue'
 import {
   DEFAULT_FAMILY,
@@ -97,6 +97,85 @@ function load() {
   }
 }
 
+// ServerTheme 对应 /api/account/ui-theme；family 为空表示服务端还没有保存过
+interface ServerTheme {
+  family: string
+  mode: string
+  accent?: string
+  radius?: string
+}
+
+// 登录会话才允许写；只读账号与演示站点的写请求会被拒绝，此时各设备继续使用本地偏好
+let pushTimer: ReturnType<typeof setTimeout> | undefined
+// localEdits 为本页面内用户改主题的次数；pushedEdits 为已成功保存到服务端时的次数。
+// 两者不等表示有尚未保存的本地选择（例如在登录页选的主题，当时保存会因未登录失败），登录后同步时以本地为准
+let localEdits = 0
+let pushedEdits = 0
+function schedulePush() {
+  localEdits++
+  clearTimeout(pushTimer)
+  // 拖动取色器等连续操作合并成一次请求
+  pushTimer = setTimeout(async () => {
+    const { api } = await import('../api')
+    const edits = localEdits
+    const body: ServerTheme = { family: family.value, mode: mode.value, accent: accent.value ?? '', radius: radius.value }
+    try {
+      await api.put('/api/account/ui-theme', body)
+      pushedEdits = Math.max(pushedEdits, edits)
+    } catch {
+      // 保存失败（未登录、只读账号）时保留本地选择
+    }
+  }, 400)
+}
+
+// schedulePushCurrent 上传当前选择而不计为一次新的本地修改。
+function schedulePushCurrent() {
+  localEdits--
+  schedulePush()
+}
+
+// syncThemeFromServer 在登录后调用：服务端已有偏好时以它为准并写入本地；服务端没有而本地有选择时，把本地选择上传作为初始值。
+export async function syncThemeFromServer() {
+  install()
+  try {
+    const { api } = await import('../api')
+    const remote = await api.get<ServerTheme>('/api/account/ui-theme')
+    // 本地有尚未保存的选择（登录前选的，或请求期间刚改的）时以本地为准并上传，不用服务端的旧值覆盖
+    if (localEdits !== pushedEdits) {
+      schedulePushCurrent()
+      return
+    }
+    if (!remote.family) {
+      if (localStorage.getItem(familyKey) || localStorage.getItem(modeKey)) {
+        schedulePushCurrent()
+      }
+      return
+    }
+    if (themeFamilies.some((f) => f.id === remote.family)) {
+      family.value = remote.family
+      localStorage.setItem(familyKey, remote.family)
+    }
+    if (remote.mode === 'light' || remote.mode === 'dark' || remote.mode === 'auto') {
+      mode.value = remote.mode
+      localStorage.setItem(modeKey, remote.mode)
+    }
+    accent.value = isHexColor(remote.accent) ? remote.accent.toLowerCase() : null
+    if (accent.value) {
+      localStorage.setItem(accentKey, accent.value)
+    } else {
+      localStorage.removeItem(accentKey)
+    }
+    radius.value = remote.radius === 'sharp' || remote.radius === 'round' ? remote.radius : ''
+    if (radius.value) {
+      localStorage.setItem(radiusKey, radius.value)
+    } else {
+      localStorage.removeItem(radiusKey)
+    }
+  } catch {
+    // 读取失败（未登录、网络问题）时保持本地偏好
+  }
+}
+
 function install() {
   if (installed || typeof window === 'undefined') {
     return
@@ -148,6 +227,7 @@ export function useTheme() {
     }
     localStorage.setItem(familyKey, id)
     localStorage.removeItem(accentKey)
+    schedulePush()
     if (shown || (id === family.value && !accent.value)) {
       update()
       return
@@ -159,6 +239,7 @@ export function useTheme() {
       return
     }
     localStorage.setItem(modeKey, m)
+    schedulePush()
     withReveal(() => {
       mode.value = m
     }, x, y)
@@ -171,6 +252,7 @@ export function useTheme() {
     } else {
       localStorage.removeItem(accentKey)
     }
+    schedulePush()
   }
   function setRadius(r: RadiusPref) {
     radius.value = r
@@ -179,6 +261,7 @@ export function useTheme() {
     } else {
       localStorage.removeItem(radiusKey)
     }
+    schedulePush()
   }
   // setPreview 临时展示某个色系，传 null 恢复用户的选择
   function setPreview(id: string | null) {

@@ -37,6 +37,14 @@
   "deviceKey": "デバイスキー",
   "serviceUrl": "サービス URL",
   "barkUrlPlaceholder": "空欄で https://api.day.app を使用",
+  "barkCipher": "プッシュ暗号化",
+  "barkCipherOff": "暗号化しない",
+  "barkCipherKey": "暗号化キー",
+  "barkCipherKeyPlaceholder": "16、24、32 文字",
+  "barkCipherKeyHelp": "Bark アプリの「プッシュ暗号化」のモードとキーに完全に一致させてください。キーの長さでアルゴリズムが決まります（16 バイトは AES-128、24 バイトは AES-192、32 バイトは AES-256）。",
+  "barkCipherAlgo": "現在は {algo}（{n} バイト）",
+  "barkCipherBadLen": "キーは現在 {n} バイトです。16、24、32 バイトのいずれかにしてください",
+  "barkCipherEcbWarn": "ECB モードでは同じ通知内容が同じ暗号文になるため、どの通知が繰り返されているかを第三者が判別できます。Bark クライアントが ECB にしか対応していない場合を除き、GCM を推奨します。",
   "server": "サーバー",
   "security": "暗号化方式",
   "starttls": "STARTTLS（587）",
@@ -47,8 +55,10 @@
   "port": "ポート",
   "user": "ユーザー名",
   "password": "パスワード",
-  "from": "送信元",
+  "from": "送信元アドレス",
   "fromPlaceholder": "空欄でユーザー名を使用",
+  "fromName": "送信者名",
+  "fromNamePlaceholder": "任意。例：Gately。受信箱に送信者名として表示されます",
   "to": "宛先",
   "toPlaceholder": "複数はカンマ区切り",
   "botUrl": "ボットの URL",
@@ -75,6 +85,8 @@
   "accessToken": "アクセストークン（任意）",
   "appToken": "アプリトークン",
   "userKey": "ユーザーキー",
+  "wpushChannels": "受信チャネル",
+  "wpushChannelsHelp": "空欄の場合は WeChat 公式アカウント（wechat）に送信します。app、dingtalk、feishu などを複数選択でき、事前に WPush コンソールで各チャネルを連携してください。sms と mail は 1 件ごとに WPush のポイントを消費します。",
   "webhookUrl": "Webhook URL",
   "template": "テンプレート",
   "tpl": {
@@ -112,8 +124,6 @@
     }
   },
   "settings": "通知設定",
-  "serverName": "サーバー名",
-  "serverNameHelp": "すべての通知のタイトルと本文に表示され、複数のサーバーからの通知を見分けられます。空欄の場合はホスト名を使用します（このマシン：{host}）。Webhook テンプレートでは {'{'}server{'}'} 変数を使用できます。",
   "proxy": "プロキシ",
   "proxyGlobalHelp": "各チャンネルが既定で使うプロキシです。チャンネルごとに個別設定や直接接続も選べます。http://、https://、socks5:// のプロキシに対応し、「グローバル更新プロキシを使用」はシステム設定の更新プロキシを流用します。プロキシなしの場合、HTTP チャンネルは HTTPS_PROXY などの環境変数に従い、メールは直接接続します。",
   "proxyChannelHelp": "通知サービスへ直接つながらず、プロキシ経由でしか届かないネットワーク向けです。既定では通知設定のグローバルプロキシに従います。",
@@ -128,5 +138,6 @@
   "pendingCount": "{n} 件の通知の送信に失敗しました。チャネル復旧後に再送します：",
   "clearPending": "クリア",
   "clearPendingConfirm": "再送待ちの通知をすべてクリアしますか？クリアすると再送されません。",
-  "pendingCleared": "再送待ちの通知をクリアしました"
+  "pendingCleared": "再送待ちの通知をクリアしました",
+  "testWebhookHelp": "現在の入力内容で（保存しなくても）テスト通知を 1 件送信し、変数の値と結果を確認します。送信履歴には記録しません。"
 }

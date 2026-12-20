@@ -10,6 +10,8 @@ Configure na aba "WebDAV" da página "Serviços de arquivos → Compartilhamento
 | `listenIp` | Vazio | Endereço de escuta; deixe em branco para escutar em todos os endereços |
 | `port` | 18800 | Porta de escuta |
 | `tls` | Desativado | Ativa o HTTPS; o certificado é fornecido por SNI pelo módulo de [Certificados SSL](/pt-BR/docs/modules/ssl) |
+| `mdns` | Desativado | Anuncia este serviço na rede local (`_webdav._tcp`, ou `_webdavs._tcp` com HTTPS); veja [Descoberta na LAN](#discovery) |
+| `mdnsName` | Vazio | Nome exibido no anúncio; vazio para "nome do host (Gately)". No máximo 63 bytes, sem pontos |
 | `users` | Nenhum | Vários usuários. Cada um tem `name`, `password`, `root` (um caminho absoluto de diretório) e `readOnly`, ou usa `mounts` para montar vários diretórios |
 | `sharedUsers` | Desativado | Permite que os [usuários compartilhados](#shared-users) entrem neste serviço |
 
@@ -40,6 +42,8 @@ Configure na aba "FTP" da página "Serviços de arquivos → Compartilhamento de
 | `passiveStart` / `passiveEnd` | 0 | Intervalo de portas de dados no modo passivo. Quando ambos são 0, o sistema atribui portas aleatoriamente; quando definidos, deve valer 1 ≤ start ≤ end ≤ 65535, e o intervalo precisa ser liberado no firewall e nos mapeamentos de porta |
 | `publicHost` | Vazio | IP anunciado externamente no modo passivo. Atrás de um NAT, informe o IP público ou encaminhado. Somente endereços IP são aceitos; deixe em branco para usar automaticamente o endereço da conexão |
 | `tlsMode` | 0 | 0 permite texto simples e FTPS, 1 exige FTPS explícito (`AUTH TLS`), 2 é FTPS implícito (criptografado desde a conexão). Quando diferente de zero, o certificado é fornecido por SNI pelo módulo de [Certificados SSL](/pt-BR/docs/modules/ssl) |
+| `mdns` | Desativado | Anuncia este serviço na rede local (`_ftp._tcp`); veja [Descoberta na LAN](#discovery). FTPS implícito não tem tipo de descoberta e não é anunciado |
+| `mdnsName` | Vazio | Nome exibido no anúncio; vazio para "nome do host (Gately)". No máximo 63 bytes, sem pontos |
 | `idleTimeout` | 900 | Segundos de inatividade antes de a conexão ser fechada |
 | `connectionTimeout` | 30 | Timeout em segundos para estabelecer uma conexão de dados |
 | `disableActiveMode` | Desativado | Usa apenas o modo passivo, mais adequado a ambientes com NAT |
@@ -58,7 +62,8 @@ Configure na aba "SMB" da página "Serviços de arquivos → Compartilhamento de
 | `listenIp` | Vazio | Endereço de escuta; deixe em branco para escutar em todos os endereços |
 | `port` | 445 | Porta de escuta. O Windows só se conecta à 445; se o Samba que acompanha um NAS como fnOS ou Synology já usa a 445, escolha outra porta, que macOS, Linux e a maioria dos players permitem informar no endereço |
 | `requireEncryption` | Desativado | Exige criptografia SMB 3 em todas as conexões; dispositivos antigos e algumas TVs que só suportam SMB 2 não conseguirão se conectar |
-| `mdns` | Desativado | Anuncia o serviço via Bonjour para que apareça em Rede no Finder do macOS; no Docker só funciona com rede host |
+| `mdns` | Desativado | Anuncia este serviço na rede local (`_smb._tcp`) para que apareça em Rede no Finder do macOS; veja [Descoberta na LAN](#discovery) |
+| `mdnsName` | Vazio | Nome exibido no anúncio; vazio para "nome do host (Gately)". No máximo 63 bytes, sem pontos |
 | `users` | Nenhum | Vários usuários com os mesmos campos do WebDAV: `name`, `password`, `root`, `readOnly` ou `mounts`; nomes de usuário não diferenciam maiúsculas e não podem se repetir |
 | `sharedUsers` | Desativado | Permite que os [usuários compartilhados](#shared-users) entrem neste serviço |
 
@@ -78,6 +83,17 @@ Nomes de usuário e de compartilhamento não podem conter `" / \ [ ] : ; | = , +
 - Linux: `mount -t cifs //host/compartilhamento /mnt -o username=usuário,port=porta`
 
 Para diagnosticar clientes que não conectam ou falham na autenticação, defina a variável de ambiente `GATELY_SMB_DEBUG=1` e reinicie o Gately; os logs de depuração do protocolo vão para o log de execução. Remova a variável ao terminar.
+
+## Descoberta na LAN {#discovery}
+
+WebDAV, FTP e SMB podem ativar "Descoberta na LAN", que anuncia o serviço na rede local via mDNS (Bonjour / DNS-SD) para que clientes compatíveis o vejam e abram sem digitar um endereço:
+
+- **SMB**: Rede na barra lateral do Finder do macOS, gerenciadores de arquivos do Linux (como Outros locais no Nautilus) e a maioria dos clientes SMB em Android e TVs. Rede no Explorador do Windows usa outro protocolo de descoberta e não vê anúncios mDNS.
+- **WebDAV / FTP**: gerenciadores de arquivos do Linux (Outros locais no Nautilus e outros baseados em GVfs) e apps compatíveis com Bonjour (alguns gerenciadores de arquivos e players Android). O Finder do macOS e o Windows não mostram esses dois tipos de serviço.
+
+O nome exibido é "nome do host (Gately)" por padrão, para diferenciá-lo dos serviços do mesmo tipo do próprio NAS, e pode ser trocado por qualquer nome em "Nome exibido"; serviços do mesmo tipo com o mesmo nome recebem um sufixo como " (2)". Com o endereço de escuta vazio, o anúncio traz os endereços IPv4 desta máquina na interface por onde a consulta chegou (nunca os de pontes Docker ou outras interfaces); com um endereço específico, esse endereço; com um endereço de loopback, nada é anunciado. Links de um [painel de navegação](/pt-BR/docs/modules/web#nav-panel) também podem ser anunciados com "Anunciar na rede local".
+
+Todos os anúncios compartilham um único respondedor, que divide a porta 5353 com o avahi ou o mDNSResponder do sistema e só responde a consultas das sub-redes da própria máquina. No Docker é preciso usar a rede host; anúncios a partir de uma rede bridge não chegam à LAN.
 
 ## Usuários compartilhados {#shared-users}
 
@@ -125,6 +141,18 @@ Cada instância é um processo do File Browser separado:
 - Uma instância cujo diretório compartilhado não existe não inicia, e o cartão mostra o motivo.
 - Para acesso externo, adicione no [Serviço Web](/pt-BR/docs/modules/web) um site de proxy reverso para `http://127.0.0.1:porta`, proteja com HTTPS e controle de acesso e ative "Confiar nos cabeçalhos do proxy". O método `proxy` precisa da autenticação encaminhada do Serviço Web para colocar o nome de usuário no cabeçalho, e a porta do File Browser deve ficar fechada para fora, senão o cabeçalho pode ser forjado para entrar.
 - Os arquivos são lidos e gravados com a identidade do processo do Gately.
+- **Configuração adicional**: a **Configuração adicional** na janela de edição aceita parâmetros que o formulário não tem, no formato YAML do `config.yaml` do FileBrowser Quantum. Ao salvar, ela é mesclada camada por camada na configuração gerada, e um parâmetro com o mesmo nome assume o valor da configuração adicional, por exemplo para mudar o nome do site, abrir o cadastro ou ligar o login OIDC:
+
+  ```yaml
+  frontend:
+    name: Arquivos de casa
+  auth:
+    methods:
+      password:
+        signup: true
+  ```
+
+  Os parâmetros que correspondem aos campos acima, o banco de dados, o diretório de cache, os logs e o diretório compartilhado `server.sources` (o Gately verifica se o diretório compartilhado não se sobrepõe ao diretório de configuração) não podem ser escritos aqui; ao salvar, os nomes de parâmetros em conflito são listados. Os parâmetros disponíveis estão na [documentação de configuração do FileBrowser Quantum](https://filebrowserquantum.com/en/docs/configuration/). A configuração adicional pode conter segredos (como o `clientSecret` do OIDC); contas e tokens somente leitura não veem o conteúdo.
 
 ## Montagens de armazenamento
 
@@ -141,6 +169,73 @@ Adicione montagens em "Montagens de armazenamento", no grupo "Serviços de arqui
 | `readOnly` | Monta como somente leitura; o gerenciador de arquivos rejeita qualquer operação de escrita |
 
 O gerenciador de arquivos online permite navegar por diretórios, baixar arquivos, enviar em streaming (o arquivo inteiro não é carregado na memória), criar diretórios, renomear e excluir. Uma montagem pode servir como local de destino de uma tarefa de backup: os arquivos de backup são gravados no diretório indicado na montagem, e os arquivos antigos são removidos de acordo com a política de retenção.
+
+## Montagens rclone {#rclone}
+
+Configurado em "Montagens rclone", no grupo "Serviços de arquivos". O Gately hospeda o [rclone](https://rclone.org) e monta discos de nuvem WebDAV remotos como um disco (uma letra de unidade no Windows) ou um diretório desta máquina. Depois de montado, os programas locais, o WebDAV, o FTP, o SMB e o File Browser do Gately e as [montagens de armazenamento](#montagens-de-armazenamento) usam o disco de nuvem como um diretório local; por exemplo, monte OpenList, Nextcloud ou outro serviço WebDAV em `/mnt/cloud` e compartilhe na rede local por SMB.
+
+O programa não vem junto com o Gately. O cartão "Instalação online" no fim da página baixa o pacote oficial do rclone do GitHub em `bin/rclone` no diretório de configuração, verifica o SHA-256 e permite atualizar, instalar uma versão específica, definir um proxy de download próprio, reverter e desinstalar; depois de atualizar ou reverter, os pontos de montagem ativos são remontados automaticamente. Veja [Instalação, atualização e reversão online](/pt-BR/docs/modules/tunnels#install). O botão "Restaurar padrões" no cabeçalho da página desmonta e apaga todos os pontos de montagem e seus caches; veja [Restaurar padrões](/pt-BR/docs/modules/tunnels#reset). Você também pode colocar o programa por conta própria e informar o caminho. O programa é procurado nesta ordem: o caminho informado, `bin/` no diretório de configuração e `PATH`. Há pacotes oficiais para Linux (amd64, arm64, armv5 a v7, mips, mipsle), Windows (amd64), macOS (Intel e Apple Silicon) e FreeBSD (amd64); riscv64 não tem pacote oficial, então instale o rclone por conta própria e informe o caminho.
+
+**Dependências do sistema**: o topo da página verifica o que falta no sistema atual e mostra como instalar.
+
+| Sistema | Método de montagem | O que instalar |
+| --- | --- | --- |
+| Linux (incluindo NAS como fnOS e Synology) | FUSE | Dispositivo `/dev/fuse` e `fusermount3` (ou `fusermount`). Debian, Ubuntu: `apt install fuse3`; normalmente já vem incluído |
+| OpenWrt | FUSE | `kmod-fuse` e `fuse3-utils`: `opkg install kmod-fuse fuse3-utils` (a partir do OpenWrt 25.12, `apk add kmod-fuse fuse3-utils`) |
+| Docker | FUSE | A imagem oficial do Gately já inclui `fusermount3`; o contêiner precisa de `--device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor:unconfined`, e o diretório do ponto de montagem deve ser montado no contêiner com `:rshared` para que o host e outros contêineres vejam o conteúdo montado (veja o exemplo abaixo); esse diretório já é um ponto de montagem dentro do contêiner, então ative “Permitir diretório não vazio” nos parâmetros avançados |
+| macOS | NFS (padrão) ou FUSE | Por padrão usa o método NFS do rclone (`nfsmount`), sem instalar nenhum driver; se macFUSE ou FUSE-T estiver instalado, passa a usar FUSE automaticamente. O "Método de montagem" também pode ser definido manualmente |
+| Windows | WinFsp | Instale o [WinFsp](https://winfsp.dev); o ponto de montagem pode ser uma letra de unidade (como `X:`; `*` atribui automaticamente) ou um diretório que não exista; uma letra de unidade só fica visível na sessão de logon que iniciou o Gately, então ela não aparece no Explorador quando o Gately roda como serviço do Windows; nesse caso use como ponto de montagem um diretório que ainda não exista |
+| FreeBSD | FUSE | Carregue o módulo de kernel `fuse` (`kldload fuse`) e instale `fusermount` |
+
+Exemplo de Docker Compose (monta o disco de nuvem em `/mnt/cloud` no host):
+
+```yaml
+services:
+  gately:
+    image: ghcr.io/wangwanjie/gately:latest
+    network_mode: host
+    stop_grace_period: 40s
+    devices:
+      - /dev/fuse:/dev/fuse
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - ./gately-data:/etc/gately
+      - /mnt/cloud:/mnt/cloud:rshared
+```
+
+Cada ponto de montagem é um processo rclone separado:
+
+| Campo | Padrão | Descrição |
+| --- | --- | --- |
+| `name`, `remark`, `group`, `enable` | nenhum | Nome, observação, grupo e chave de ativação; monta ao ativar e desmonta ao desativar ou excluir; alterar só o nome, a observação ou o grupo não remonta |
+| `url` | nenhum | Endereço WebDAV, começando com `http://` ou `https://`, sem conta, parâmetros de consulta nem âncora |
+| `username`, `password` | vazio | Conta e senha; vazio significa acesso anônimo. A senha é mascarada na interface e "Mostrar" exibe o texto |
+| `vendor` | vazio | Tipo de serviço WebDAV: `nextcloud`, `owncloud`, `sharepoint`, `sharepoint-ntlm`, `fastmail`, `rclone`; vazio é WebDAV genérico |
+| `skipVerify` | desativado | Ignora a verificação do certificado HTTPS, para certificados autoassinados |
+| `rootPath` | vazio | Monta apenas um subdiretório do remoto; vazio monta a raiz |
+| `mountPoint` | nenhum | Ponto de montagem. No Linux e no macOS é um caminho absoluto, criado automaticamente se não existir; um diretório existente deve estar vazio (exceto com "Permitir diretório não vazio" ativado). No Windows é uma letra de unidade ou um diretório que não exista. Não pode ser o diretório raiz nem se sobrepor ao diretório de configuração do Gately; entre pontos de montagem ativos não pode haver iguais nem aninhados; não pode ficar dentro de diretórios do sistema como `/etc`, `/usr`, `/boot`, `/proc` ou `/var/spool`, nem dentro de um diretório `.ssh`, nem se sobrepor à raiz do cache; o nome do sistema de arquivos exibido por `df` e `mount` segue o nome do ponto de montagem, e os caracteres que as opções do FUSE não aceitam são substituídos |
+| `mountMode` | `auto` | `auto` escolhe conforme o sistema, `fuse` usa FUSE / WinFsp, `nfs` usa NFS (não compatível com Windows) |
+| `readOnly` | desativado | Montagem somente leitura |
+| `preset` | `standard` | Predefinição de parâmetros, veja a tabela abaixo |
+| `options` | vazio | Parâmetros avançados; os campos vazios seguem a predefinição: `vfsCacheMode` (`off`, `minimal`, `writes`, `full`), `vfsCacheMaxSize`, `vfsCacheMaxAge`, `dirCacheTime`, `readAhead`, `bufferSize`, `readChunkSize`, `attrTimeout`, `uid`, `gid`, `umask`, `allowOther`, `allowNonEmpty`, `noModTime`, `volName` (Windows, macOS), `networkMode` (Windows) |
+| `extraArgs` | vazio | Acrescentado como está à linha de comando do rclone, com suporte a aspas e escape com barra invertida; opções gerenciadas pelo Gately ou com risco de segurança, como `--rc`, `--config`, `--daemon`, `--password-command` e `--cache-dir`, são recusadas; opções que abrem serviços de rede, leem ou gravam arquivos arbitrários ou gravam credenciais no log, como `--addr`, `--metrics-addr`, `--cpuprofile`, `--temp-dir`, `--ca-cert` e `--dump`, também são rejeitadas |
+
+| Predefinição | Quando usar | Parâmetros |
+| --- | --- | --- |
+| `standard` | Documentos do dia a dia e a maioria dos serviços WebDAV | `vfsCacheMode=writes`, `dirCacheTime=5m` |
+| `media` | Reprodução de vídeo e música | `vfsCacheMode=full`, `vfsCacheMaxSize=10G`, `vfsCacheMaxAge=12h`, `dirCacheTime=30m`, `readAhead=128M`, `bufferSize=32M` |
+| `lowmem` | Dispositivos com pouca memória e pouco armazenamento flash, como roteadores | `vfsCacheMode=minimal`, `dirCacheTime=5m`, `bufferSize=4M`, `readChunkSize=8M` |
+| `custom` | Preencher tudo manualmente | Não usa valores de predefinição; o que não for preenchido usa o padrão do rclone |
+
+- Conta, senha e a opção de certificado são passadas ao rclone por variáveis de ambiente e não aparecem na linha de comando; a senha é enviada no formato ofuscado do rclone, e o arquivo de configuração usado pelo rclone é um arquivo vazio, de modo que um `rclone.conf` já existente na máquina não é lido.
+- Se o rclone encerrar de forma anormal, o Gately o reinicia automaticamente, limpando antes as montagens órfãs (no Linux, `Transport endpoint is not connected`); ao sair do Gately e ao desativar ou excluir o ponto de montagem, ele é desmontado. O Gately só desmonta montagens do próprio rclone e não mexe em outros sistemas de arquivos. O cartão mostra "Montado", "Desconectado" ou o motivo do erro.
+- O cache fica por padrão em `rclone/<chave do ponto de montagem>/cache` no diretório de configuração. A predefinição `media` e o modo de cache `full` ocupam bastante espaço; em dispositivos com pouco flash, como roteadores, informe no campo "Diretório raiz do cache" da página um caminho absoluto em um disco externo. A categoria rclone em "Uso de armazenamento" nas configurações conta esse espaço. Excluir um ponto de montagem apaga também o seu cache. A raiz do cache não pode ficar dentro de um diretório do sistema, do diretório de configuração do Gately nem de qualquer ponto de montagem.
+- Nos modos de cache `writes` e `full`, os arquivos gravados no disco de nuvem são escritos primeiro no cache local e enviados cerca de 5 segundos depois, por padrão. Ao desativar, reiniciar ou sair, o rclone desmonta primeiro e então termina de enviar o que está pendente no cache; o Gately espera no máximo 30 segundos e depois encerra à força, por isso não desative o ponto de montagem no meio do envio de um arquivo grande. Para que as gravações sejam persistidas imediatamente, use o modo de cache `off`. No Windows o rclone é encerrado imediatamente ao desativar a montagem ou ao sair do Gately, sem esperar os envios; o Docker mata o processo 10 segundos após parar um contêiner por padrão, então com cache de gravação defina `stop_grace_period: 40s` no Compose (`docker stop -t 40`); caso contrário, o que restar no cache só é enviado na próxima montagem.
+- Armazenamentos WebDAV do Lucky com "Montar no sistema" ativado também criam o ponto de montagem rclone correspondente ao importar `lucky_storagemanagement.lkcf` (desativado por padrão; confirme as dependências antes de ativar; se você escolher manter o estado ativado na importação, ele é ativado conforme o estado no Lucky). Veja [Migrar do Lucky](/pt-BR/docs/guide/migration).
+- Um token de API com permissão de escrita pode montar o disco de nuvem em qualquer diretório do servidor e passar parâmetros de linha de comando ao rclone, o que equivale a permissão de escrita em arquivos e comandos; conceda-o apenas a scripts em que você confia totalmente.
 
 ## Wake-on-LAN
 
@@ -238,6 +333,7 @@ Execute comandos ou envie requisições HTTP em um agendamento cron.
 - Cada tarefa guarda os seus últimos 20 registros de execução, incluindo hora de início, duração, sucesso ou falha, se foi disparada manualmente e a saída (um resumo de até 4000 caracteres);
 - Uma tarefa pode repetir em caso de falha: `retries` (0 a 5) e `retryInterval` (segundos, 1 a 3600; 10 se as repetições forem ativadas sem intervalo). A tarefa permanece em execução durante as repetições, então disparos que chegarem nesse período também são ignorados; cada execução ocupa uma única entrada do histórico, com o número de tentativas;
 - Quando uma execução agendada continua falhando após esgotar as repetições, o evento `cron.failed` é publicado. Adicione na central de notificações uma regra que o assine (ou `cron.*`) para recebê-lo pelo canal escolhido; falhas de execuções manuais não notificam. O interruptor "Aviso de falha" no editor da tarefa vem ativado por padrão; desativá-lo silencia só essa tarefa (campo `muteFail`) e as demais não mudam.
+- **Executar teste** / **Enviar teste** no diálogo de edição executa a tarefa uma vez com o que está preenchido agora (sem precisar salvar): comandos mostram o código de saída e a saída, requisições HTTP mostram os valores das variáveis, a requisição real e a resposta; testes não entram no histórico, não são repetidos nem geram notificação de falha. O endpoint é `POST /api/cron/test` (apenas sessões logadas; tokens de API recebem 403);
 - O formulário de criação valida e interpreta a expressão.
 
 ## Visão geral e logs do sistema
@@ -248,4 +344,4 @@ Execute comandos ou envie requisições HTTP em um agendamento cron.
 
 ## Temas
 
-A interface oferece 15 paletas em dois grupos, originais do Gately (Esmeralda, Oceano, Fresco, Sakura, Pôr do sol, Meia-noite, Punk) e clássicas (GitHub, Nord, Dracula, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Solarized), e cada paleta tem variante clara e escura. O modo pode ser claro, escuro ou seguir o sistema, que usa a variante clara ou escura da paleta atual. Qualquer paleta aceita uma de 10 cores de destaque predefinidas ou uma cor escolhida no seletor do sistema, e o logotipo e o degradê da página de login acompanham; escolher uma paleta de novo remove o destaque personalizado. Os cantos podem ser retos, os da paleta ou arredondados. As configurações de tema ficam armazenadas localmente no navegador.
+A interface oferece 15 paletas em dois grupos, originais do Gately (Esmeralda, Oceano, Fresco, Sakura, Pôr do sol, Meia-noite, Punk) e clássicas (GitHub, Nord, Dracula, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Solarized), e cada paleta tem variante clara e escura. O modo pode ser claro, escuro ou seguir o sistema, que usa a variante clara ou escura da paleta atual. Qualquer paleta aceita uma de 10 cores de destaque predefinidas ou uma cor escolhida no seletor do sistema, e o logotipo e o degradê da página de login acompanham; escolher uma paleta de novo remove o destaque personalizado. Os cantos podem ser retos, os da paleta ou arredondados. As preferências de tema (paleta, claro/escuro, cor de destaque e cantos) ficam armazenadas no servidor, então o mesmo endereço de administração tem a mesma aparência no computador e no celular. Enquanto o servidor não tiver nada salvo, a escolha do dispositivo atual é usada como valor inicial; contas somente leitura usam o tema salvo.

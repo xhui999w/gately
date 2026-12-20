@@ -3,9 +3,11 @@ package webservice
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"net/netip"
 	"net/textproto"
+	"strconv"
 	"strings"
 	"sync/atomic"
 
@@ -248,4 +250,53 @@ func peerOf(r *http.Request) peerInfo {
 		return info
 	}
 	return peerInfo{addr: clientAddr(r).Addr()}
+}
+
+// trustedForwardedHost 返回可信代理告知的访客最初访问的域名（X-Forwarded-Host）。
+// 多层反向代理时上层常以「Host 使用后端地址」转发，本层看到的 Host 是后端域名，应用需要的却是访客输入的域名。
+// 只有原始对端在可信代理列表中才采信，对端不可信、头缺失或值不是合法的主机（可带端口）时返回空，调用方沿用本层的 Host。
+// 多项（逗号分隔或多行）时取最右一项，即最近的可信代理写入的值，左侧的值可能是客户端自带的。
+func trustedForwardedHost(r *http.Request) string {
+	if !peerOf(r).trusted {
+		return ""
+	}
+	var last string
+	for _, v := range r.Header.Values("X-Forwarded-Host") {
+		for _, item := range strings.Split(v, ",") {
+			if item = strings.TrimSpace(item); item != "" {
+				last = item
+			}
+		}
+	}
+	if last == "" || !httpguts.ValidHostHeader(last) || strings.ContainsAny(last, "/\\@?#") {
+		return ""
+	}
+	return last
+}
+
+// trustedForwardedPort 返回采信了可信代理的 X-Forwarded-Host（fh，来自 trustedForwardedHost）时，
+// 向后端写入的 X-Forwarded-Port：访客最初访问的端口，与 X-Forwarded-Host 对应同一个地址。
+// 否则后端看到的域名来自最外层、端口却是本层的监听端口，按两者拼出的地址是错的。
+// 取值顺序：fh 中带的端口；可信代理传来的 X-Forwarded-Port（多项取最右一项，即最近的代理写入的值）；
+// 都没有时按 https（443）或 http（80）的默认端口，协议与本层写给后端的 X-Forwarded-Proto 一致。
+// fh 为空时返回空，调用方沿用本层的监听端口。
+func trustedForwardedPort(r *http.Request, fh string) string {
+	if fh == "" {
+		return ""
+	}
+	if _, p, err := net.SplitHostPort(fh); err == nil {
+		if n := parsePort(p); n != 0 {
+			return strconv.Itoa(int(n))
+		}
+	}
+	if vals := r.Header.Values("X-Forwarded-Port"); len(vals) > 0 {
+		items := strings.Split(vals[len(vals)-1], ",")
+		if n := parsePort(items[len(items)-1]); n != 0 {
+			return strconv.Itoa(int(n))
+		}
+	}
+	if requestIsHTTPS(r) {
+		return "443"
+	}
+	return "80"
 }

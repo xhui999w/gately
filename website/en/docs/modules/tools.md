@@ -10,6 +10,8 @@ Configure it on the "WebDAV" tab of the sidebar page "File Services → File Sha
 | `listenIp` | Empty | Listen address; leave empty to listen on all addresses |
 | `port` | 18800 | Listen port |
 | `tls` | Off | Enable HTTPS; the certificate is provided per SNI by the [SSL Certificates](/en/docs/modules/ssl) module |
+| `mdns` | Off | Announce this service on the local network (`_webdav._tcp`, or `_webdavs._tcp` with HTTPS); see [LAN discovery](#discovery) |
+| `mdnsName` | Empty | Name shown in the announcement; empty for "hostname (Gately)". At most 63 bytes, no dots |
 | `users` | None | Multiple users. Each has `name`, `password`, `root` (an absolute directory path) and `readOnly`, or uses `mounts` to mount several directories |
 | `sharedUsers` | Off | Allow [shared users](#shared-users) to sign in to this service |
 
@@ -40,6 +42,8 @@ Configure it on the "FTP" tab of "File Services → File Sharing". FTP and FTPS 
 | `passiveStart` / `passiveEnd` | 0 | Passive-mode data port range. When both are 0 the system assigns ports randomly; when set, 1 ≤ start ≤ end ≤ 65535 must hold, and the range must be allowed in the firewall and port mappings |
 | `publicHost` | Empty | IP advertised externally in passive mode. Behind NAT, enter the public or forwarded IP. Only IP addresses are supported; leave empty to use the connection address automatically |
 | `tlsMode` | 0 | 0 allows both plain text and FTPS, 1 requires explicit FTPS (`AUTH TLS`), 2 is implicit FTPS (encrypted from connect). When non-zero, the certificate is provided per SNI by the [SSL Certificates](/en/docs/modules/ssl) module |
+| `mdns` | Off | Announce this service on the local network (`_ftp._tcp`); see [LAN discovery](#discovery). Implicit FTPS has no discovery type and is not announced |
+| `mdnsName` | Empty | Name shown in the announcement; empty for "hostname (Gately)". At most 63 bytes, no dots |
 | `idleTimeout` | 900 | Seconds of idle time before a connection is closed |
 | `connectionTimeout` | 30 | Timeout in seconds for establishing a data connection |
 | `disableActiveMode` | Off | Use passive mode only, which suits NAT environments better |
@@ -58,7 +62,8 @@ Configure it on the "SMB" tab of "File Services → File Sharing" to share local
 | `listenIp` | Empty | Listen address; leave empty to listen on all addresses |
 | `port` | 445 | Listen port. Windows only connects to 445; when the Samba that ships with a NAS such as fnOS or Synology already uses 445, choose another port, which macOS, Linux and most media players can put in the address |
 | `requireEncryption` | Off | Require SMB 3 encryption on every connection; older devices and some TVs that only speak SMB 2 will not be able to connect |
-| `mdns` | Off | Advertise the service over Bonjour so it shows up under Network in the macOS Finder; in Docker it only works with host networking |
+| `mdns` | Off | Announce this service on the local network (`_smb._tcp`) so it shows up under Network in the macOS Finder; see [LAN discovery](#discovery) |
+| `mdnsName` | Empty | Name shown in the announcement; empty for "hostname (Gately)". At most 63 bytes, no dots |
 | `users` | None | Multiple users with the same fields as WebDAV: `name`, `password`, `root`, `readOnly` or `mounts`; user names are case-insensitive and must be unique |
 | `sharedUsers` | Off | Allow [shared users](#shared-users) to sign in to this service |
 
@@ -78,6 +83,17 @@ User and share names cannot contain `" / \ [ ] : ; | = , + * ? < >` and cannot s
 - Linux: `mount -t cifs //host/share /mnt -o username=username,port=port`
 
 To troubleshoot clients that cannot connect or fail to authenticate, set the environment variable `GATELY_SMB_DEBUG=1` and restart Gately; protocol debug logs are written to the runtime log. Remove the variable when done.
+
+## LAN discovery {#discovery}
+
+WebDAV, FTP and SMB can each turn on "LAN discovery", which announces the service on the local network over mDNS (Bonjour / DNS-SD) so supporting clients can see and open it without typing an address:
+
+- **SMB**: Network in the macOS Finder sidebar, Linux file managers (such as Other Locations in Nautilus), and most SMB clients on Android and TVs. Network in Windows Explorer uses a different discovery protocol and does not see mDNS announcements.
+- **WebDAV / FTP**: Linux file managers (Other Locations in Nautilus and other GVfs-based file managers) and apps that support Bonjour (such as some Android file managers and players). The macOS Finder and Windows do not show these two service types.
+
+The discovery name defaults to "hostname (Gately)" to tell it apart from the NAS's own services of the same kind, and can be changed to any name under "Discovery name"; services of the same type with the same name get a " (2)" style suffix. With an empty listen address, the announcement carries this machine's IPv4 addresses on the interface the query arrived on (never addresses of Docker bridges or other interfaces); with a specific address it carries that address, and with a loopback address nothing is announced. Links in a [navigation panel](/en/docs/modules/web#nav-panel) can also be announced with "Announce on the local network".
+
+All announcements share one responder, which shares port 5353 with the system's avahi or mDNSResponder and only answers queries from the machine's own subnets. Docker deployments need host networking; announcements from a bridge network do not reach the LAN.
 
 ## Shared users {#shared-users}
 
@@ -125,6 +141,18 @@ Each instance is a separate File Browser process:
 - An instance whose shared directory does not exist does not start, and its card shows why.
 - For access from outside, add a reverse proxy site in the [Web Service](/en/docs/modules/web) pointing to `http://127.0.0.1:port`, protect it with HTTPS and access control, and turn on "Trust proxy headers". The `proxy` method needs the Web Service forward auth to put the username into the header, and the File Browser port must stay closed to the outside, otherwise the header can be forged to sign in.
 - Files are read and written as the Gately process.
+- **Extra config**: **Extra config** in the edit dialog accepts parameters the form lacks, in the YAML format of the FileBrowser Quantum `config.yaml`. On save it is merged layer by layer into the generated config, and a parameter with the same name takes the value from the extra config, for example to change the site name, open registration or turn on OIDC login:
+
+  ```yaml
+  frontend:
+    name: Home files
+  auth:
+    methods:
+      password:
+        signup: true
+  ```
+
+  The parameters behind the fields above, the database, cache directory, logs, and the shared directory `server.sources` (Gately checks that the shared directory does not overlap the config directory) cannot be written here; save lists the conflicting parameter names. The available parameters are in the [FileBrowser Quantum configuration docs](https://filebrowserquantum.com/en/docs/configuration/). Extra config may contain secrets (such as the OIDC `clientSecret`); read-only accounts and read-only tokens cannot see its content.
 
 ## Storage Mounts
 
@@ -141,6 +169,73 @@ Add mounts under "Storage Mounts" in the "File Services" group, and manage files
 | `readOnly` | Mount read-only; the file manager rejects every write operation |
 
 The online file manager supports browsing directories, downloading files, streaming uploads (the whole file is not loaded into memory), creating directories, renaming and deleting. A mount can serve as the target location of a backup task: backup files are written to the specified directory in the mount, and old files are pruned according to the retention policy.
+
+## rclone Mounts {#rclone}
+
+Configured under "rclone Mounts" in the "File Services" group. Gately hosts [rclone](https://rclone.org) and mounts a remote WebDAV drive as a local disk (a drive letter on Windows) or directory. Once mounted, local programs, Gately's WebDAV, FTP, SMB and File Browser, and [Storage Mounts](#storage-mounts) can use the drive like a local directory. For example, mount OpenList, Nextcloud or another WebDAV service at `/mnt/cloud` and share it over SMB to the LAN.
+
+The program is not bundled with Gately. The "online install" card at the bottom of the page downloads the official rclone release from GitHub into `bin/rclone` under the config directory and verifies its SHA-256. It supports updating, installing a specific version, a separate download proxy, rollback and uninstall; enabled mount points remount automatically after an update or rollback. See [Online install, update and rollback](/en/docs/modules/tunnels#install). "Restore defaults" in the page header unmounts and deletes all mount points and their caches; see [Restore defaults](/en/docs/modules/tunnels#reset). You can also place the program yourself and enter its path. The program is looked up in this order: the path you entered, `bin/` under the config directory, then `PATH`. Official packages exist for Linux (amd64, arm64, armv5 to v7, mips, mipsle), Windows (amd64), macOS (Intel, Apple silicon) and FreeBSD (amd64); there is no official riscv64 package, so install rclone yourself and enter its path.
+
+**System dependencies**: the top of the page checks what the current system is missing and shows installation hints.
+
+| System | Mount method | What to install |
+| --- | --- | --- |
+| Linux (including fnOS, Synology and other NAS) | FUSE | The `/dev/fuse` device and `fusermount3` (or `fusermount`). Debian, Ubuntu: `apt install fuse3`; usually already present |
+| OpenWrt | FUSE | `kmod-fuse` and `fuse3-utils`: `opkg install kmod-fuse fuse3-utils` (from OpenWrt 25.12 use `apk add kmod-fuse fuse3-utils`) |
+| Docker | FUSE | The official Gately image already contains `fusermount3`; the container needs `--device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor:unconfined`, and the mount point directory must be mounted into the container with `:rshared` so the host and other containers can see the mounted content (see the example below); this directory is itself a mount point inside the container, so turn on “Allow non-empty directory” in the advanced options |
+| macOS | NFS (default) or FUSE | Uses rclone's NFS method (`nfsmount`) by default and needs no driver; when macFUSE or FUSE-T is installed it switches to FUSE automatically. "Mount mode" can also be set manually |
+| Windows | WinFsp | Install [WinFsp](https://winfsp.dev); the mount point can be a drive letter (such as `X:`, or `*` to assign one automatically) or a directory that does not exist; a drive letter is only visible in the logon session that started Gately, so when Gately runs as a Windows service Explorer does not show it; use a directory that does not exist yet as the mount point instead |
+| FreeBSD | FUSE | Load the `fuse` kernel module (`kldload fuse`) and install `fusermount` |
+
+Docker Compose example (mounts the drive at `/mnt/cloud` on the host):
+
+```yaml
+services:
+  gately:
+    image: ghcr.io/wangwanjie/gately:latest
+    network_mode: host
+    stop_grace_period: 40s
+    devices:
+      - /dev/fuse:/dev/fuse
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - ./gately-data:/etc/gately
+      - /mnt/cloud:/mnt/cloud:rshared
+```
+
+Each mount point is an independent rclone process:
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `name`, `remark`, `group`, `enable` | none | Name, remark, group and enable switch; the drive is mounted when enabled and unmounted when disabled or deleted; changing only the name, remark or group does not remount |
+| `url` | none | WebDAV address starting with `http://` or `https://`; it cannot contain credentials, a query string or an anchor |
+| `username`, `password` | empty | Account and password; leave empty for anonymous access. The password is masked in the UI; use "Show" to see the plain text |
+| `vendor` | empty | WebDAV server type: `nextcloud`, `owncloud`, `sharepoint`, `sharepoint-ntlm`, `fastmail`, `rclone`; leave empty for generic WebDAV |
+| `skipVerify` | off | Skip HTTPS certificate verification, for self-signed certificates |
+| `rootPath` | empty | Mount only a subdirectory of the remote; leave empty to mount the root |
+| `mountPoint` | none | Mount point. An absolute path on Linux and macOS, created automatically when missing; an existing directory must be empty (unless "Allow non-empty directory" is on). A drive letter or a directory that does not exist on Windows. It cannot be the root directory or overlap Gately's config directory, and enabled mount points cannot be identical or nested in each other; it cannot be inside system directories such as `/etc`, `/usr`, `/boot`, `/proc` or `/var/spool`, or inside any `.ssh` directory, and cannot overlap the cache root; the file system name shown by `df` and `mount` follows the mount point name, with characters that FUSE options do not allow replaced |
+| `mountMode` | `auto` | `auto` picks by system, `fuse` uses FUSE / WinFsp, `nfs` uses NFS (not supported on Windows) |
+| `readOnly` | off | Mount read-only |
+| `preset` | `standard` | Parameter preset, see the table below |
+| `options` | empty | Advanced parameters; empty items follow the preset: `vfsCacheMode` (`off`, `minimal`, `writes`, `full`), `vfsCacheMaxSize`, `vfsCacheMaxAge`, `dirCacheTime`, `readAhead`, `bufferSize`, `readChunkSize`, `attrTimeout`, `uid`, `gid`, `umask`, `allowOther`, `allowNonEmpty`, `noModTime`, `volName` (Windows, macOS), `networkMode` (Windows) |
+| `extraArgs` | empty | Appended to the rclone command line as is, with quotes and backslash escapes supported; options managed by Gately or unsafe, such as `--rc`, `--config`, `--daemon`, `--password-command` and `--cache-dir`, are rejected; options that open network services, read or write arbitrary files or write credentials to the log, such as `--addr`, `--metrics-addr`, `--cpuprofile`, `--temp-dir`, `--ca-cert` and `--dump`, are rejected as well |
+
+| Preset | Use case | Parameters |
+| --- | --- | --- |
+| `standard` | Everyday documents and most WebDAV services | `vfsCacheMode=writes`, `dirCacheTime=5m` |
+| `media` | Playing video and music | `vfsCacheMode=full`, `vfsCacheMaxSize=10G`, `vfsCacheMaxAge=12h`, `dirCacheTime=30m`, `readAhead=128M`, `bufferSize=32M` |
+| `lowmem` | Routers and other devices with little memory and flash | `vfsCacheMode=minimal`, `dirCacheTime=5m`, `bufferSize=4M`, `readChunkSize=8M` |
+| `custom` | Fill in everything yourself | No preset values are used; items left empty use rclone defaults |
+
+- The account, password and certificate switch reach rclone through environment variables and do not appear on the command line. The password is passed in rclone's obscured format, and the config file rclone uses is an empty file, so an existing `rclone.conf` on the machine is never read.
+- When rclone exits unexpectedly Gately restarts it, first cleaning up any leftover dead mount (`Transport endpoint is not connected` on Linux). Mounts are unmounted when Gately exits and when a mount point is disabled or deleted. Gately only unmounts rclone's own mounts and leaves other file systems alone. The card shows "Mounted", "Disconnected" or the error reason.
+- The cache is stored under `rclone/<mount point key>/cache` in the config directory by default. The `media` preset and the `full` cache mode use a lot of space; on devices with very little flash, such as routers, enter an absolute path on an external disk in "Cache root directory" on the page. The rclone category under "Storage usage" in settings counts this space. Deleting a mount point deletes its cache too. The cache root cannot be inside a system directory, the Gately configuration directory or any mount point.
+- In the `writes` and `full` cache modes, files written to the drive go to the local cache first and upload after about 5 seconds by default. On disable, restart or exit, rclone unmounts first and then finishes uploading what is pending in the cache; Gately waits at most 30 seconds before forcing it to stop, so do not disable a mount point in the middle of a large upload. Use the `off` cache mode when writes must reach the drive immediately. On Windows rclone is terminated right away when a mount is disabled or Gately exits, without waiting for uploads; Docker kills the process 10 seconds after stopping a container by default, so set `stop_grace_period: 40s` in Compose (`docker stop -t 40`) when using write caching, otherwise content still in the cache is uploaded only after the next mount.
+- WebDAV storage with "Mount to system" enabled in Lucky creates a matching rclone mount point when `lucky_storagemanagement.lkcf` is imported (disabled by default, so you can enable it after confirming dependencies; if you choose to keep the enabled state during import, it follows the state in Lucky). See [Migrating from Lucky](/en/docs/guide/migration).
+- An API token with write permission can mount a drive at any directory on the server and run rclone command-line arguments, which equals write access to files and commands. Grant it only to fully trusted scripts.
 
 ## Wake-on-LAN
 
@@ -238,6 +333,7 @@ Run commands or send HTTP requests on a cron schedule.
 - Each task keeps its latest 20 run records, including start time, duration, success or failure, whether it was triggered manually, and the output (a summary of up to 4000 characters);
 - A task can retry on failure: `retries` (0 to 5) and `retryInterval` (seconds, 1 to 3600; 10 when retries are enabled and no interval is given). The task stays in the running state while retrying, so triggers that fall due in the meantime are skipped as well; each run takes a single history entry that records the number of attempts;
 - When a scheduled run still fails after its retries are used up, a `cron.failed` event is published. Add a rule in the notification center that subscribes to it (or `cron.*`) to receive it through the channel you choose; failures of manual runs do not notify. The "Failure notice" switch in the task editor is on by default; turning it off silences only that task (task field `muteFail`) and leaves other tasks unchanged.
+- **Run test** / **Send test** in the edit dialog runs the task once with what is filled in now (no need to save first): commands show the exit code and output, HTTP requests show the variable values, the actual request and the response; tests are not recorded in history, not retried and don't send failure notifications. The endpoint is `POST /api/cron/test` (login sessions only; API tokens get 403);
 - The creation form validates and parses the expression.
 
 ## Overview and System Logs
@@ -248,4 +344,4 @@ Run commands or send HTTP requests on a cron schedule.
 
 ## Themes
 
-The UI offers 15 palettes in two groups, Gately originals (Emerald, Ocean, Fresh, Sakura, Sunset, Midnight, Punk) and classics (GitHub, Nord, Dracula, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Solarized), and every palette has a light and a dark variant. The mode can be light, dark or follow system, which picks the light or dark variant of the current palette. Any palette can take one of 10 preset accent colors or a color from the system picker, and the logo and login page gradient follow it; choosing a palette again clears the custom accent. Corners can be sharp, the palette's own or round. Theme settings are stored locally in the browser.
+The UI offers 15 palettes in two groups, Gately originals (Emerald, Ocean, Fresh, Sakura, Sunset, Midnight, Punk) and classics (GitHub, Nord, Dracula, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Solarized), and every palette has a light and a dark variant. The mode can be light, dark or follow system, which picks the light or dark variant of the current palette. Any palette can take one of 10 preset accent colors or a color from the system picker, and the logo and login page gradient follow it; choosing a palette again clears the custom accent. Corners can be sharp, the palette's own or round. Theme preferences (palette, light/dark mode, accent color and corners) are stored on the server, so the same admin address looks the same on a computer and a phone. When the server has nothing saved yet, the current device's choice is used as the initial value; read-only accounts use the saved theme.

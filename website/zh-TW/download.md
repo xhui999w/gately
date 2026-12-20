@@ -1,6 +1,6 @@
 ---
 title: "下載"
-description: "下載 Gately 最新版本的執行檔、飛牛 fnOS 與 OpenWrt 安裝包，或使用 Docker 映像檔部署。"
+description: "下載 Gately 最新版本的執行檔、Debian / Ubuntu、飛牛 fnOS 與 OpenWrt 安裝包，或使用 Docker 映像檔部署。"
 ---
 
 # 下載 Gately
@@ -21,6 +21,16 @@ docker pull vanjayak/gately:latest
 
 完整的部署參數請見 [安裝部署](/zh-TW/docs/guide/install)。
 
+## Debian / Ubuntu（apt） {#apt}
+
+Debian、Ubuntu 及其衍生發行版（amd64、arm64、armhf、riscv64）一行指令即可新增 apt 套件庫並安裝，裝好後以 systemd 服務執行：
+
+```bash
+curl -fsSL https://gately.cn/apt/setup.sh | sudo sh
+```
+
+之後用 `sudo apt update && sudo apt upgrade` 升級。手動新增套件庫的步驟請見 [安裝部署 · Debian / Ubuntu](/zh-TW/docs/guide/install#apt)；下方清單的 Debian / Ubuntu 分組也提供 `.deb` 安裝包。
+
 ## 執行檔
 
 下載對應平台的壓縮檔，解壓縮後執行 `./gately -c /etc/gately`。支援 Linux（amd64 / arm64 / arm / mips / mipsle / riscv64）、macOS、Windows 與 FreeBSD。
@@ -30,6 +40,17 @@ docker pull vanjayak/gately:latest
 ::: tip 下載速度慢？
 GitHub 在部分網路環境下存取較慢，NAS 與軟路由使用者可以先透過代理拉取，或改用 Docker 映像檔。
 :::
+
+## Homebrew {#homebrew}
+
+在 macOS 和 Linux 上用 Homebrew 安裝，並由 `brew services` 在登入時啟動 Gately：
+
+```bash
+brew install vanjayak/tap/gately
+brew services start gately
+```
+
+之後用 `brew upgrade gately` 升級。詳見[安裝 · Homebrew](/zh-TW/docs/guide/install#homebrew)。
 
 ## 飛牛 fnOS 原生應用 {#fnos}
 

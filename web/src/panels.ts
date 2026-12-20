@@ -27,6 +27,8 @@ export interface PanelLink {
   hideDesc: boolean
   // authOnly 为 true 时只对已登录的访客显示（未登录时页面中没有该链接）
   authOnly: boolean
+  // mdns 为在局域网中广播该链接（mDNS / Bonjour），旧配置没有该字段
+  mdns?: boolean
 }
 
 export type LinkSize = '' | 'small' | 'wide' | 'big'
@@ -76,6 +78,8 @@ export function faviconUrls(l: Pick<PanelLink, 'url' | 'lanUrl' | 'alts'>): stri
 export interface PanelEngine {
   name: string
   url: string
+  // authOnly 为 true 时只对已登录的访客显示
+  authOnly?: boolean
 }
 
 export interface Panel {
@@ -90,6 +94,8 @@ export interface Panel {
   // tabTitle 为浏览器标签页标题，favicon 为标签页图标（写法同 icon），description 为页面描述（meta description）；为空时分别用页面标题、页面图标
   tabTitle: string
   favicon: string
+  // homeIcon 为添加到手机桌面（iOS 主屏幕、安卓桌面）时的图标：方形 PNG 的 data:image，为空时用页面图标（内联位图）或内置默认图标
+  homeIcon: string
   description: string
   // footer 为页脚文字（空为 Gately 标志与名称），footerUrl 为文字的链接，hideFooter 为不显示页脚
   footer: string
@@ -124,6 +130,10 @@ export interface Panel {
   // showLang 为显示语言切换（默认不显示）；hideSkin 为不显示换肤按钮（默认显示）
   showLang: boolean
   hideSkin: boolean
+  // hideBrand、hideGo、foldNet 为页头的默认外观：隐藏标题与图标、隐藏搜索按钮、收起内外网切换，访客可在页面设置中各自修改
+  hideBrand: boolean
+  hideGo: boolean
+  foldNet: boolean
   lanCidrs: string[]
   // authGroups 为只对已登录访客显示的链接分组（空字符串为未分组）：分组中的链接、包括之后加入的，都按登录后可见处理
   authGroups: string[]
@@ -144,6 +154,8 @@ export const MAX_ALTS = 8
 export const BUILTIN_PREFIX = 'builtin:'
 export const MAX_ENGINES = 12
 export const MAX_BG_BYTES = 1 << 20
+// 主屏幕图标 data:image/png 的字符数上限、边长范围（与后端一致）
+export const MAX_HOME_ICON_LEN = 384 * 1024
 export const MAX_BG_DIM = 90
 export const MAX_BG_BLUR = 20
 // 上传背景图时选图后的默认遮罩浓度：文字在大多数图片上仍清晰
@@ -226,11 +238,11 @@ export function moveEngine(engines: PanelEngine[], def: number, i: number, delta
 }
 
 export function emptyPanel(): Panel {
-  return { name: '', enable: true, group: '', title: '', subtitle: '', icon: '', tabTitle: '', favicon: '', description: '', footer: '', footerUrl: '', hideFooter: false, theme: '', skin: '', engines: [], defaultEngine: 0, background: '', bgDim: 0, bgBlur: 0, cardStyle: '', iconSize: 0, columns: 0, mobileColumns: 0, gap: 0, maxWidth: 0, groupCount: false, altBadge: false, altClick: '', hideAppName: false, hideLock: false, showLang: false, hideSkin: false, lanCidrs: [], authGroups: [], links: [], remark: '' }
+  return { name: '', enable: true, group: '', title: '', subtitle: '', icon: '', tabTitle: '', favicon: '', homeIcon: '', description: '', footer: '', footerUrl: '', hideFooter: false, theme: '', skin: '', engines: [], defaultEngine: 0, background: '', bgDim: 0, bgBlur: 0, cardStyle: '', iconSize: 0, columns: 0, mobileColumns: 0, gap: 0, maxWidth: 0, groupCount: false, altBadge: false, altClick: '', hideAppName: false, hideLock: false, showLang: false, hideSkin: false, hideBrand: false, hideGo: false, foldNet: false, lanCidrs: [], authGroups: [], links: [], remark: '' }
 }
 
 export function emptyLink(group = ''): PanelLink {
-  return { name: '', group, description: '', url: '', lanUrl: '', alts: [], icon: '', color: '', sameTab: false, hide: false, size: '', hideName: false, hideDesc: false, authOnly: false }
+  return { name: '', group, description: '', url: '', lanUrl: '', alts: [], icon: '', color: '', sameTab: false, hide: false, size: '', hideName: false, hideDesc: false, authOnly: false, mdns: false }
 }
 
 // toPanel 去掉列表接口附带的只读字段（usedBy、key），得到可提交的面板；后端拒绝未知字段
@@ -244,13 +256,14 @@ export function toPanel(v: PanelView | Panel): Panel {
     icon: v.icon ?? '',
     tabTitle: v.tabTitle ?? '',
     favicon: v.favicon ?? '',
+    homeIcon: v.homeIcon ?? '',
     description: v.description ?? '',
     footer: v.footer ?? '',
     footerUrl: v.footerUrl ?? '',
     hideFooter: v.hideFooter ?? false,
     theme: v.theme ?? '',
     skin: v.skin ?? '',
-    engines: (v.engines ?? []).map((e) => ({ name: e.name, url: e.url })),
+    engines: (v.engines ?? []).map((e) => ({ name: e.name, url: e.url, authOnly: e.authOnly ?? false })),
     defaultEngine: v.defaultEngine ?? 0,
     background: v.background ?? '',
     bgDim: v.bgDim ?? 0,
@@ -268,6 +281,9 @@ export function toPanel(v: PanelView | Panel): Panel {
     hideLock: v.hideLock ?? false,
     showLang: v.showLang ?? false,
     hideSkin: v.hideSkin ?? false,
+    hideBrand: v.hideBrand ?? false,
+    hideGo: v.hideGo ?? false,
+    foldNet: v.foldNet ?? false,
     lanCidrs: [...(v.lanCidrs ?? [])],
     authGroups: [...(v.authGroups ?? [])],
     links: (v.links ?? []).map((l) => ({ ...emptyLink(), ...l, alts: (l.alts ?? []).map((a) => ({ name: a.name, url: a.url })) })),

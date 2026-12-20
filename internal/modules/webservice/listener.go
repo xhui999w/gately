@@ -19,6 +19,7 @@ import (
 
 	"github.com/wangwanjie/gately/internal/acmehttp"
 	"github.com/wangwanjie/gately/internal/httpx"
+	"github.com/wangwanjie/gately/internal/inproc"
 	"github.com/wangwanjie/gately/internal/logbuf"
 	"github.com/wangwanjie/gately/internal/openports"
 	"github.com/wangwanjie/gately/internal/visitors"
@@ -51,6 +52,8 @@ type listenerRunner struct {
 	srv     *http.Server
 	// ln 为交给 srv 的监听（含各层包装），停止时由 stop 同步关闭，见 stop 中的说明
 	ln net.Listener
+	// memLn 为进程内监听（见 internal/inproc），停止时关闭并撤销登记
+	memLn net.Listener
 	// releases 撤销监听端口在 openports 中的登记（监听成功后立即视为开放端口，见 openports.Hold）
 	releases []func()
 	// h3 为 HTTP/3（QUIC）服务，仅在监听器开启 HTTP3 时存在；h3pc 为它的 UDP 监听
@@ -63,7 +66,9 @@ type listenerRunner struct {
 	// baseCtx 为全部请求与站点后台任务的父上下文，监听停止时取消
 	baseCtx context.Context
 	// table 为当前生效的站点表。修改站点时整体替换，监听端口与已建立的连接不受影响
-	table   atomic.Pointer[siteTable]
+	table atomic.Pointer[siteTable]
+	// echKeys 为握手时使用的 ECH 密钥，可在不重启监听的情况下替换（见 setECH）
+	echKeys atomic.Pointer[[]tls.EncryptedClientHelloKey]
 	startAt time.Time
 	err     string
 	// realIP 为模块共享的可信代理真实 IP 设置，可为 nil（不启用）
@@ -482,6 +487,7 @@ func (l *listenerRunner) reload(cfg Listener, waf WAFProvider) error {
 	}
 	startTable(t, l.baseCtx)
 	l.cfg = cfg
+	l.setECH(cfg.echOf())
 	l.table.Store(t)
 	prev.retire(t)
 	l.log.Infof("站点配置已更新（%d 个站点），监听未中断", len(t.sites))
@@ -495,6 +501,7 @@ func (l *listenerRunner) start(certs CertSource, trusted []string) (err error) {
 	if err != nil {
 		return err
 	}
+	rawAddr := ln.Addr()
 	if ln, err = l.wrapProxyProtocol(ln, trusted); err != nil {
 		return err
 	}
@@ -538,6 +545,8 @@ func (l *listenerRunner) start(certs CertSource, trusted []string) (err error) {
 		// 每次握手失败另交给入侵防护按原因类别计数封禁
 		ErrorLog: l.log.ServerErrorLogHook(l.isUnservedCertError, l.reportTLSFail),
 	}
+	// wrapTLS 为接入的监听加上与主端口相同的 TLS 或明文嗅探层，进程内监听也经它包装
+	wrapTLS := func(x net.Listener) net.Listener { return x }
 	if l.cfg.TLS {
 		if certs == nil {
 			ln.Close()
@@ -547,13 +556,15 @@ func (l *listenerRunner) start(certs CertSource, trusted []string) (err error) {
 		if min == 0 {
 			min = tls.VersionTLS12
 		}
-		l.srv.TLSConfig = &tls.Config{GetCertificate: certs.GetCertificate, MinVersion: min, NextProtos: []string{"h2", "http/1.1"}}
+		l.setECH(l.cfg.echOf())
+		l.srv.TLSConfig = &tls.Config{GetCertificate: certs.GetCertificate, MinVersion: min, NextProtos: []string{"h2", "http/1.1"}, GetEncryptedClientHelloKeys: l.echKeysFor}
 		if l.cfg.PlainHTTP != "" {
 			// 同一端口同时接受 HTTPS 与明文 HTTP，按连接的第一个字节区分
-			ln = newSniffListener(ln, l.srv.TLSConfig)
+			wrapTLS = func(x net.Listener) net.Listener { return newSniffListener(x, l.srv.TLSConfig) }
 		} else {
-			ln = tls.NewListener(ln, l.srv.TLSConfig)
+			wrapTLS = func(x net.Listener) net.Listener { return tls.NewListener(x, l.srv.TLSConfig) }
 		}
+		ln = wrapTLS(ln)
 		if l.cfg.HTTP3 {
 			if err := l.startHTTP3(addr); err != nil {
 				// HTTP/3 失败不影响 HTTP/1.1 与 HTTP/2 服务
@@ -577,6 +588,15 @@ func (l *listenerRunner) start(certs CertSource, trusted []string) (err error) {
 			l.releases = append(l.releases, openports.Hold(hl.Addr()), httpx.HoldWebListen(hl.Addr()))
 		}
 	}
+	// 进程内监听：协议分流选「本机 Web 监听」作为目标时连接直接交到这里（见 internal/inproc），
+	// 不经回环套接字，对端地址就是访客地址，不需要 PROXY 协议；登记失败不影响正常监听
+	var memLn net.Listener
+	if ml, err := inproc.Listen(l.cfg.Key, rawAddr); err != nil {
+		l.log.Warnf("登记进程内监听失败: %v", err)
+	} else {
+		l.memLn = ml
+		memLn = wrapTLS(ml)
+	}
 	l.startAt = time.Now()
 	startTable(l.current(), baseCtx)
 	l.ln = ln
@@ -587,6 +607,13 @@ func (l *listenerRunner) start(certs CertSource, trusted []string) (err error) {
 			l.log.Errorf("监听 %s 退出: %v", addr, err)
 		}
 	}()
+	if memLn != nil {
+		go func() {
+			if err := srv.Serve(memLn); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				l.log.Errorf("进程内监听退出: %v", err)
+			}
+		}()
+	}
 	if httpLn != nil {
 		go func() {
 			if err := srv.Serve(httpLn); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -723,6 +750,10 @@ func (l *listenerRunner) stop() {
 	if l.httpLn != nil {
 		_ = l.httpLn.Close()
 		l.httpLn = nil
+	}
+	if l.memLn != nil {
+		_ = l.memLn.Close()
+		l.memLn = nil
 	}
 	// Shutdown 不管理已劫持的连接；取消请求上下文后反向代理会关闭升级后的连接
 	l.cancel()

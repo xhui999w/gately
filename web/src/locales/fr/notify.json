@@ -37,6 +37,14 @@
   "deviceKey": "Clé de l'appareil",
   "serviceUrl": "URL du service",
   "barkUrlPlaceholder": "Laisser vide pour utiliser https://api.day.app",
+  "barkCipher": "Chiffrement des notifications",
+  "barkCipherOff": "Désactivé",
+  "barkCipherKey": "Clé de chiffrement",
+  "barkCipherKeyPlaceholder": "16, 24 ou 32 caractères",
+  "barkCipherKeyHelp": "Le mode et la clé doivent correspondre à ceux de « Chiffrement des notifications » dans l'application Bark. La longueur de la clé détermine l'algorithme : 16 octets AES-128, 24 octets AES-192, 32 octets AES-256.",
+  "barkCipherAlgo": "{algo} utilisé ({n} octets)",
+  "barkCipherBadLen": "La clé fait {n} octets ; elle doit en faire 16, 24 ou 32",
+  "barkCipherEcbWarn": "En mode ECB, des notifications identiques donnent le même texte chiffré : un observateur peut voir lesquelles se répètent. Utilisez GCM sauf si votre client Bark ne prend en charge que ECB.",
   "server": "Serveur",
   "security": "Chiffrement",
   "starttls": "STARTTLS (587)",
@@ -47,8 +55,10 @@
   "port": "Port",
   "user": "Nom d'utilisateur",
   "password": "Mot de passe",
-  "from": "Expéditeur",
+  "from": "Adresse de l'expéditeur",
   "fromPlaceholder": "Laisser vide pour utiliser le nom d'utilisateur",
+  "fromName": "Nom de l'expéditeur",
+  "fromNamePlaceholder": "Facultatif, par ex. Gately ; affiché comme expéditeur dans la boîte de réception",
   "to": "Destinataires",
   "toPlaceholder": "Séparez-les par des virgules",
   "botUrl": "URL du bot",
@@ -75,6 +85,8 @@
   "accessToken": "Jeton d'accès (facultatif)",
   "appToken": "Jeton d'application",
   "userKey": "Clé utilisateur",
+  "wpushChannels": "Canaux de réception",
+  "wpushChannelsHelp": "Vide envoie au compte officiel WeChat (wechat). Vous pouvez en choisir plusieurs, comme app, dingtalk ou feishu, après les avoir liés dans la console WPush. sms et mail consomment des crédits WPush par message.",
   "webhookUrl": "URL du webhook",
   "template": "Modèle",
   "tpl": {
@@ -112,8 +124,6 @@
     }
   },
   "settings": "Paramètres de notification",
-  "serverName": "Nom du serveur",
-  "serverNameHelp": "Affiché dans le titre et le corps de chaque notification pour savoir quel serveur l'a envoyée ; laissez vide pour utiliser le nom d'hôte (cette machine : {host}). Les modèles Webhook peuvent utiliser la variable {'{'}server{'}'}.",
   "proxy": "Proxy",
   "proxyGlobalHelp": "Proxy par défaut de tous les canaux ; chaque canal peut définir le sien ou se connecter directement. Proxies http://, https:// et socks5:// pris en charge ; « Utiliser le proxy global de mise à jour » reprend le proxy de mise à jour des paramètres système. Sans proxy, les canaux HTTP suivent HTTPS_PROXY et les variables similaires et l'e-mail se connecte directement.",
   "proxyChannelHelp": "Pour les réseaux où le service de notification n'est joignable que via un proxy. Suit par défaut le proxy global des paramètres de notification.",
@@ -128,5 +138,6 @@
   "pendingCount": "{n} notifications ont échoué et seront renvoyées au rétablissement du canal :",
   "clearPending": "Vider",
   "clearPendingConfirm": "Vider toutes les notifications en attente ? Elles ne seront pas renvoyées.",
-  "pendingCleared": "Notifications en attente vidées"
+  "pendingCleared": "Notifications en attente vidées",
+  "testWebhookHelp": "Envoie une notification de test avec ce qui est saisi maintenant (sans enregistrer d'abord) et affiche les valeurs des variables et le résultat ; non ajoutée à l'historique d'envoi."
 }

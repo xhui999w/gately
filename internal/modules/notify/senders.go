@@ -18,6 +18,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/mail"
 	"net/smtp"
 	"net/url"
 	"strconv"
@@ -47,6 +48,8 @@ const (
 	// KindServerChan 为 Server酱（Turbo 版）
 	KindServerChan = "serverchan"
 	KindPushPlus   = "pushplus"
+	// KindWPush 为 WPush（wpush.cn），一次调用可同时推到微信、App、短信、邮件、钉钉、飞书等
+	KindWPush = "wpush"
 )
 
 // Message 是投递给渠道的内容。
@@ -179,6 +182,8 @@ func send(ctx context.Context, ch Channel, msg Message) error {
 		return sendServerChan(ctx, ch, msg)
 	case KindPushPlus:
 		return sendPushPlus(ctx, ch, msg)
+	case KindWPush:
+		return sendWPush(ctx, ch, msg)
 	}
 	return fmt.Errorf("不支持的渠道类型 %q", ch.Kind)
 }
@@ -247,11 +252,11 @@ func sendBark(ctx context.Context, ch Channel, msg Message) error {
 		base = "https://api.day.app"
 	}
 	target := base + "/" + url.PathEscape(ch.Secret)
-	return postJSON(ctx, target, map[string]any{
-		"title": msg.Title,
-		"body":  msg.Text,
-		"group": "Gately",
-	}, "code", 200)
+	payload, err := barkPayload(ch, msg)
+	if err != nil {
+		return err
+	}
+	return postJSON(ctx, target, payload, "code", 200)
 }
 
 func sendDingTalk(ctx context.Context, ch Channel, msg Message) error {
@@ -349,7 +354,11 @@ func smtpDeliver(ctx context.Context, ch Channel, subject, text string, att *mai
 	if from == "" {
 		from = ch.User
 	}
-	if err := c.Mail(from); err != nil {
+	envFrom := from
+	if a, err := mail.ParseAddress(from); err == nil {
+		envFrom = a.Address
+	}
+	if err := c.Mail(envFrom); err != nil {
 		return err
 	}
 	var rcpts []string
@@ -365,7 +374,7 @@ func smtpDeliver(ctx context.Context, ch Channel, subject, text string, att *mai
 	if err != nil {
 		return err
 	}
-	buf := buildMIME(from, rcpts, subject, text, att)
+	buf := buildMIME(headerFrom(ch.FromName, from), rcpts, subject, text, att)
 	if _, err := w.Write(buf); err != nil {
 		return err
 	}
@@ -386,6 +395,23 @@ func wrapBase64(b []byte) string {
 	}
 	sb.WriteString(enc + "\r\n")
 	return sb.String()
+}
+
+// headerFrom 生成 From 头：填了发件人名称时输出「名称 <邮箱>」（非 ASCII 名称按 RFC 2047 编码，换行等控制字符会被去掉）。
+func headerFrom(name, addr string) string {
+	name = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, name))
+	if name == "" {
+		return addr
+	}
+	if a, err := mail.ParseAddress(addr); err == nil {
+		addr = a.Address
+	}
+	return (&mail.Address{Name: name, Address: addr}).String()
 }
 
 // buildMIME 组装邮件内容：无附件时为单段 text/plain，有附件时为 multipart/mixed。
@@ -559,4 +585,28 @@ func sendPushPlus(ctx context.Context, ch Channel, msg Message) error {
 		"content":  strings.ReplaceAll(html.EscapeString(msg.Text), "\n", "<br/>"),
 		"template": "html",
 	}, "code", 200)
+}
+
+// wpushMarkdownEscaper 用反斜杠转义能构成链接、图片、HTML 与代码的 Markdown 字符，事件中的访客文本（如 WAF 拦截的请求路径）按原文展示。
+// 只转义这几个少见字符：渠道以纯文本展示摘要时（如微信模板消息）多出的反斜杠也很少出现。
+var wpushMarkdownEscaper = strings.NewReplacer(
+	`\`, `\\`, "`", "\\`", `[`, `\[`, `]`, `\]`, `<`, `\<`, `>`, `\>`,
+)
+
+// sendWPush 通过 WPush 推送，Secret 为 API Key，Target 为接收渠道（逗号分隔，留空使用 wechat）；业务成功码为 0。
+// 正文按 Markdown 展示：先转义，再把换行换成硬换行，保持逐行显示。
+func sendWPush(ctx context.Context, ch Channel, msg Message) error {
+	target := ch.URL
+	if target == "" {
+		target = "https://api.wpush.cn/api/v1/send"
+	}
+	body := map[string]any{
+		"apikey":  ch.Secret,
+		"title":   truncate(msg.Title, 255),
+		"content": truncate(strings.ReplaceAll(wpushMarkdownEscaper.Replace(msg.Text), "\n", "  \n"), 10000),
+	}
+	if ch.Target != "" {
+		body["channel"] = ch.Target
+	}
+	return postJSON(ctx, target, body, "code", 0)
 }

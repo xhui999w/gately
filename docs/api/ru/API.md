@@ -38,6 +38,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `tailscale` | Сеть Tailscale | `tailscale:read`、`tailscale:write` |
 | `netbird` | Сеть NetBird | `netbird:read`、`netbird:write` |
 | `easytier` | Сеть EasyTier | `easytier:read`、`easytier:write` |
+| `wireguard` | Сеть WireGuard | `wireguard:read`、`wireguard:write` |
 | `frp` | Проброс внутренней сети frp | `frp:read`、`frp:write` |
 | `cloudflared` | Туннель Cloudflare | `cloudflared:read`、`cloudflared:write` |
 | `ssl` | SSL-сертификат | `ssl:read`、`ssl:write` |
@@ -54,7 +55,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `smb` | Служба SMB | `smb:read`、`smb:write` |
 | `filebrowser` | File Browser | `filebrowser:read`、`filebrowser:write` |
 | `storage` | Монтирование хранилищ | `storage:read`、`storage:write` |
+| `rclone` | Монтирование rclone | `rclone:read`、`rclone:write` |
 | `notify` | Центр уведомлений | `notify:read`、`notify:write` |
+| `ntfy` | ntfy | `ntfy:read`、`ntfy:write` |
 | `perf` | Производительность | `perf:read`、`perf:write` |
 | `nettools` | Диагностика сети | `nettools:read`、`nettools:write` |
 | `backup` | Резервная копия конфигурации | `backup:read`、`backup:write` |
@@ -133,7 +136,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | PUT | `/api/ddns/tasks/{key}/records-layout` | `ddns:write` | Изменить порядок и группы DNS-записей задачи |
 | GET | `/api/ddns/providers` | `ddns:read` | Список поддерживаемых DNS-провайдеров и необходимых им параметров |
 | GET | `/api/ddns/netinterfaces` | `ddns:read` | Список сетевых адаптеров и адресов этой машины |
+| GET | `/api/ddns/dhcpv6-leases` | `ddns:read` | Список устройств с текущими арендами DHCPv6 от odhcpd в OpenWrt (сгруппированы по DUID) |
 | POST | `/api/ddns/iptest` | `ddns:write` | Проверить получение публичного IP |
+| POST | `/api/ddns/test-webhook` | Только сессия входа | Однократно вызывает Webhook по (возможно, ещё не сохранённой) настройке задачи; возвращает значения переменных, сформированный запрос и ответ |
 | GET | `/api/ddns/defaults` | `ddns:read` | Чтение значений DDNS по умолчанию |
 | GET | `/api/ddns/settings` | `ddns:read` | Чтение глобальных настроек DDNS |
 | PUT | `/api/ddns/settings` | `ddns:write` | Сохранить глобальные настройки DDNS |
@@ -160,6 +165,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/stun/netinterfaces` | `stun:read` | Список сетевых адаптеров и адресов этой машины |
 | GET | `/api/stun/settings` | `stun:read` | Чтение глобальных настроек STUN |
 | PUT | `/api/stun/settings` | `stun:write` | Сохранить глобальные настройки STUN |
+| POST | `/api/stun/test-hook` | Только сессия входа | Однократно вызывает Webhook или выполняет скрипт по (возможно, ещё не сохранённой) настройке; возвращает значения переменных и запрос с ответом или вывод скрипта |
 
 ## Сеть Tailscale
 
@@ -184,6 +190,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/tailscale/instances/{key}/status` | `tailscale:read` | Состояние подключения экземпляра Tailscale |
 | POST | `/api/tailscale/instances/{key}/restart` | `tailscale:write` | Перезапустить экземпляр Tailscale |
 | POST | `/api/tailscale/instances/{key}/logout` | `tailscale:write` | Выйти из учётной записи в экземпляре Tailscale |
+| GET | `/api/tailscale/instances/{key}/serve` | `tailscale:read` | Показать правила Serve / Funnel экземпляра и их состояние |
+| PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | Сохранить и применить правила Serve / Funnel экземпляра |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Получить настройки программы Tailscale |
 | PUT | `/api/tailscale/settings` | Только сессия входа | Сохранить настройки программы Tailscale |
 | GET | `/api/tailscale/install` | `tailscale:read` | Просмотр сведений об установке и хода установки управляемой программы |
@@ -259,6 +267,33 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | DELETE | `/api/easytier/install/backups/{id}` | `easytier:write` | Удалить сохранённую предыдущую версию |
 | POST | `/api/easytier/reset` | `easytier:write` | Сбросить настройки модуля по умолчанию |
 
+## Сеть WireGuard
+
+| Метод | Путь | Необходимое право | Описание |
+| --- | --- | --- | --- |
+| GET | `/api/wireguard/logs` | `wireguard:read` | Просмотр журнала работы модуля |
+| GET | `/api/wireguard/logs/sources` | `wireguard:read` | Список всех источников журналов модуля |
+| GET | `/api/wireguard/logs/export` | `wireguard:read` | Экспорт журналов модуля |
+| DELETE | `/api/wireguard/logs` | `wireguard:write` | Очистить журнал работы модуля |
+| GET | `/api/wireguard/instances` | `wireguard:read` | Список: Интерфейсы WireGuard |
+| POST | `/api/wireguard/instances` | `wireguard:write` | Добавление интерфейса WireGuard |
+| POST | `/api/wireguard/instances/{key}/copy` | `wireguard:write` | Дублировать: Интерфейсы WireGuard |
+| PUT | `/api/wireguard/instances/{key}` | `wireguard:write` | Изменить: Интерфейсы WireGuard |
+| DELETE | `/api/wireguard/instances/{key}` | `wireguard:write` | Удалить: Интерфейсы WireGuard |
+| PUT | `/api/wireguard/instances/{key}/enable` | `wireguard:write` | Включить или отключить: Интерфейсы WireGuard |
+| PUT | `/api/wireguard/instances-order` | `wireguard:write` | Изменить порядок: Интерфейсы WireGuard |
+| PUT | `/api/wireguard/instances-enable` | `wireguard:write` | Пакетно включить или отключить: Интерфейсы WireGuard |
+| POST | `/api/wireguard/instances-delete` | `wireguard:write` | Пакетно удалить: Интерфейсы WireGuard |
+| PUT | `/api/wireguard/instances-group` | `wireguard:write` | Задать группу сразу для нескольких: Интерфейсы WireGuard |
+| GET | `/api/wireguard/instances/{key}/secrets` | `wireguard:write` | Показать секреты открытым текстом |
+| GET | `/api/wireguard/status` | `wireguard:read` | Просмотр состояния всех интерфейсов WireGuard |
+| GET | `/api/wireguard/instances/{key}/status` | `wireguard:read` | Просмотр состояния интерфейса WireGuard |
+| POST | `/api/wireguard/instances/{key}/restart` | `wireguard:write` | Пересоздание интерфейса WireGuard |
+| GET | `/api/wireguard/instances/{key}/peers/{peer}/config` | `wireguard:write` | Экспорт файла конфигурации пира |
+| POST | `/api/wireguard/keypair` | `wireguard:write` | Создание пары ключей WireGuard |
+| POST | `/api/wireguard/psk` | `wireguard:write` | Создание общего ключа (PSK) |
+| POST | `/api/wireguard/reset` | `wireguard:write` | Сбросить настройки модуля по умолчанию |
+
 ## Проброс внутренней сети frp
 
 | Метод | Путь | Необходимое право | Описание |
@@ -301,6 +336,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | PUT | `/api/frp/proxies-group` | `frp:write` | Задать группу сразу для нескольких: прокси frp |
 | GET | `/api/frp/proxies/{key}/secrets` | `frp:write` | Показать секреты открытым текстом |
 | POST | `/api/frp/import` | `frp:write` | Импорт существующей конфигурации frpc / frps (поддерживаются старый ini и новый toml); если apply равен false, выполняется только предпросмотр |
+| GET | `/api/frp/status` | `frp:read` | Прочитать состояние всех включённых экземпляров (состояние прокси frpc и сводка frps) |
+| GET | `/api/frp/servers/{key}/status` | `frp:read` | Прочитать прокси, клиентов и источники соединений экземпляра frps |
 | GET | `/api/frp/install` | `frp:read` | Просмотр сведений об установке и хода установки управляемой программы |
 | POST | `/api/frp/install` | `frp:write` | Установить или обновить управляемую программу онлайн |
 | POST | `/api/frp/install/check` | `frp:write` | Проверить обновления управляемой программы |
@@ -367,6 +404,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/ssl/certs/{key}/renew` | `ssl:write` | Немедленно выпустить или продлить сертификат |
 | GET | `/api/ssl/certs/{key}/download` | `ssl:write` | Скачать сертификат и закрытый ключ |
 | POST | `/api/ssl/certs/{key}/deploy` | `ssl:write` | Развернуть сертификат сейчас |
+| POST | `/api/ssl/test-script` | `ssl:write` | Однократно выполняет скрипт смены сертификата по (возможно, ещё не сохранённым) настройкам выгрузки; возвращает значения переменных, код выхода и вывод |
 | GET | `/api/ssl/deploy-targets` | `ssl:read` | Список доступных целей развёртывания |
 | GET | `/api/ssl/fnos-certs` | `ssl:read` | Список системных сертификатов fnOS |
 | GET | `/api/ssl/providers` | `ssl:read` | Список поддерживаемых провайдеров DNS-проверки |
@@ -450,6 +488,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/webservice/sites/batch` | `webservice:write` | Пакетные операции с сайтами: включение, отключение, удаление, добавление, удаление или замена доменов, изменение некоторых опций и перенос в другой слушатель; сохраняется только если все сайты прошли проверку, при ошибке ничего не меняется |
 | GET | `/api/webservice/cache` | `webservice:read` | Число записей и объём кэша ответов сайта (?listener=&site=) |
 | POST | `/api/webservice/cache/purge` | `webservice:write` | Очищает кэш ответов сайта: оставьте path пустым, чтобы очистить всё, иначе удаляются только записи с совпадающим путём (синтаксис как у путей правил кэша, поддерживается *) |
+| POST | `/api/webservice/listeners/{key}/ech/rotate` | `webservice:write` | Меняет ключ ECH слушателя: новый ключ действует сразу, предыдущий продолжает расшифровывать; возвращает представление слушателя, где ech.configList — новая конфигурация для записи HTTPS |
 | POST | `/api/webservice/import/nginx` | `webservice:write` | Импорт конфигурации nginx |
 | GET | `/api/webservice/settings` | `webservice:read` | Чтение глобальных настроек веб-службы |
 | GET | `/api/webservice/settings/secrets/totp` | `webservice:write` | Показать секреты TOTP общих пользователей открытым текстом (по имени пользователя) |
@@ -657,6 +696,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/cron/tasks-delete` | `cron:write` | Пакетно удалить: Запланированная задача |
 | PUT | `/api/cron/tasks-group` | `cron:write` | Задать группу сразу для нескольких: Запланированная задача |
 | POST | `/api/cron/tasks/{key}/run` | `cron:write` | Немедленно выполнить запланированную задачу |
+| POST | `/api/cron/test` | Только сессия входа | Однократно выполняет (возможно, ещё не сохранённое) задание в тестовом режиме (без записи в историю и повторов); возвращает значения переменных и запрос с ответом или вывод команды |
 | POST | `/api/cron/parse` | `cron:write` | Разобрать выражение Cron и показать предпросмотр |
 
 ## Управление Docker
@@ -831,6 +871,36 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/storage/files/{key}/rename` | `storage:write` | Переименовать или переместить файл хранилища |
 | DELETE | `/api/storage/files/{key}` | `storage:write` | Удалить файл хранилища |
 
+## Монтирование rclone
+
+| Метод | Путь | Необходимое право | Описание |
+| --- | --- | --- | --- |
+| GET | `/api/rclone/logs` | `rclone:read` | Просмотр журнала работы модуля |
+| GET | `/api/rclone/logs/sources` | `rclone:read` | Список всех источников журналов модуля |
+| GET | `/api/rclone/logs/export` | `rclone:read` | Экспорт журналов модуля |
+| DELETE | `/api/rclone/logs` | `rclone:write` | Очистить журнал работы модуля |
+| GET | `/api/rclone/mounts` | `rclone:read` | Список: Элемент |
+| POST | `/api/rclone/mounts` | `rclone:write` | Добавить: Элемент |
+| POST | `/api/rclone/mounts/{key}/copy` | `rclone:write` | Дублировать: Элемент |
+| PUT | `/api/rclone/mounts/{key}` | `rclone:write` | Изменить: Элемент |
+| DELETE | `/api/rclone/mounts/{key}` | `rclone:write` | Удалить: Элемент |
+| PUT | `/api/rclone/mounts/{key}/enable` | `rclone:write` | Включить или отключить: Элемент |
+| PUT | `/api/rclone/mounts-order` | `rclone:write` | Изменить порядок: Элемент |
+| PUT | `/api/rclone/mounts-enable` | `rclone:write` | Пакетно включить или отключить: Элемент |
+| POST | `/api/rclone/mounts-delete` | `rclone:write` | Пакетно удалить: Элемент |
+| PUT | `/api/rclone/mounts-group` | `rclone:write` | Задать группу сразу для нескольких: Элемент |
+| GET | `/api/rclone/mounts/{key}/secrets` | `rclone:write` | Показать секреты открытым текстом |
+| POST | `/api/rclone/mounts/{key}/restart` | `rclone:write` | Перезапустить точку монтирования rclone |
+| GET | `/api/rclone/settings` | `rclone:read` | Чтение настроек программы rclone |
+| PUT | `/api/rclone/settings` | `rclone:write` | Сохранить настройки программы rclone |
+| GET | `/api/rclone/install` | `rclone:read` | Просмотр сведений об установке и хода установки управляемой программы |
+| POST | `/api/rclone/install` | `rclone:write` | Установить или обновить управляемую программу онлайн |
+| POST | `/api/rclone/install/check` | `rclone:write` | Проверить обновления управляемой программы |
+| POST | `/api/rclone/install/rollback` | `rclone:write` | Переключиться на сохранённую предыдущую версию |
+| DELETE | `/api/rclone/install` | `rclone:write` | Удалить управляемую программу |
+| DELETE | `/api/rclone/install/backups/{id}` | `rclone:write` | Удалить сохранённую предыдущую версию |
+| POST | `/api/rclone/reset` | `rclone:write` | Сбросить настройки модуля по умолчанию |
+
 ## Центр уведомлений
 
 | Метод | Путь | Необходимое право | Описание |
@@ -865,8 +935,31 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/notify/event-types` | `notify:read` | Типы событий, на которые можно подписаться |
 | GET | `/api/notify/history` | `notify:read` | Последние записи доставки |
 | POST | `/api/notify/channels/{key}/test` | `notify:write` | Отправить тестовое уведомление в канал |
+| POST | `/api/notify/channels/test-webhook` | Только сессия входа | Отправляет тестовое уведомление по (возможно, ещё не сохранённой) настройке канала Webhook; возвращает значения переменных, сформированный запрос и ответ |
 | GET | `/api/notify/pending` | `notify:read` | Ожидающие уведомления |
 | DELETE | `/api/notify/pending` | `notify:write` | Очистить ожидающие уведомления |
+
+## ntfy
+
+| Метод | Путь | Необходимое право | Описание |
+| --- | --- | --- | --- |
+| GET | `/api/ntfy/logs` | `ntfy:read` | Просмотр журнала работы модуля |
+| GET | `/api/ntfy/logs/sources` | `ntfy:read` | Список всех источников журналов модуля |
+| GET | `/api/ntfy/logs/export` | `ntfy:read` | Экспорт журналов модуля |
+| DELETE | `/api/ntfy/logs` | `ntfy:write` | Очистить журнал работы модуля |
+| GET | `/api/ntfy/server` | `ntfy:read` | Прочитать настройки и состояние сервера ntfy |
+| PUT | `/api/ntfy/server` | `ntfy:write` | Сохранить настройки сервера ntfy и при необходимости запустить или остановить его |
+| GET | `/api/ntfy/server/secrets` | `ntfy:write` | Показать пароль администратора и токен доступа открытым текстом |
+| POST | `/api/ntfy/restart` | `ntfy:write` | Перезапустить сервер ntfy |
+| GET | `/api/ntfy/settings` | `ntfy:read` | Прочитать настройки программы ntfy |
+| PUT | `/api/ntfy/settings` | `ntfy:write` | Сохранить настройки программы ntfy |
+| GET | `/api/ntfy/install` | `ntfy:read` | Просмотр сведений об установке и хода установки управляемой программы |
+| POST | `/api/ntfy/install` | `ntfy:write` | Установить или обновить управляемую программу онлайн |
+| POST | `/api/ntfy/install/check` | `ntfy:write` | Проверить обновления управляемой программы |
+| POST | `/api/ntfy/install/rollback` | `ntfy:write` | Переключиться на сохранённую предыдущую версию |
+| DELETE | `/api/ntfy/install` | `ntfy:write` | Удалить управляемую программу |
+| DELETE | `/api/ntfy/install/backups/{id}` | `ntfy:write` | Удалить сохранённую предыдущую версию |
+| POST | `/api/ntfy/reset` | `ntfy:write` | Сбросить настройки модуля по умолчанию |
 
 ## Производительность
 
@@ -947,9 +1040,12 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | Метод | Путь | Необходимое право | Описание |
 | --- | --- | --- | --- |
+| GET | `/api/health` | Без входа | Проверка состояния |
 | GET | `/api/session` | Любой действующий токен | Просмотр текущего удостоверения аутентификации |
 | GET | `/api/status` | `status:read` | Просмотр состояния системы и модулей |
+| PUT | `/api/system/server-name` | Только сессия входа | Задать имя сервера |
 | GET | `/api/system/security` | `system:read` | Просмотреть оценку безопасности консоли управления |
+| PUT | `/api/system/security/ack` | Только сессия входа | Игнорировать или вернуть напоминания об усилении защиты |
 | GET | `/api/logs` | `logs:read` | Просмотр системного журнала |
 | GET | `/api/logs/sources` | `logs:read` | Список всех источников системных журналов |
 | GET | `/api/logs/export` | `logs:read` | Экспорт системных журналов |
@@ -1021,6 +1117,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | PUT | `/api/account` | Только сессия входа | Изменить имя пользователя и пароль администратора |
 | POST | `/api/account/sessions/revoke` | Только сессия входа | Выйти на всех устройствах |
 | PUT | `/api/account/ui-language` | Только сессия входа | Сохранить язык панели управления |
+| GET | `/api/account/ui-theme` | Только сессия входа | Получить настройки темы интерфейса управления |
+| PUT | `/api/account/ui-theme` | Только сессия входа | Сохранить настройки темы интерфейса управления |
 | POST | `/api/account/password-check` | Только сессия входа | Предварительная проверка надёжности пароля |
 | GET | `/api/account/password-login` | Только сессия входа | Проверить, отключён ли вход по паролю |
 | PUT | `/api/account/password-login` | Только сессия входа | Отключить или включить вход администратора по паролю |
@@ -1038,6 +1136,12 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/account/totp/disable` | Только сессия входа | Отключить двухфакторную аутентификацию |
 
 ## Структуры данных
+
+### app.healthResp
+
+| Поле | Тип |
+| --- | --- |
+| `status` | string |
 
 ### backup.LocalFile
 
@@ -1093,6 +1197,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | Поле | Тип |
 | --- | --- |
+| `effectiveName` | string |
 | `enable` | boolean |
 | `hasPassword` | boolean |
 | `keep` | integer |
@@ -1118,6 +1223,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `apiToken` | string |
 | `edgeIpVersion` | string |
 | `enable` | boolean |
+| `extraArgs` | string |
 | `group` | string |
 | `key` | string |
 | `mode` | string |
@@ -1184,6 +1290,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `group` | string |
 | `key` | string |
 | `line` | string |
+| `proxied` | boolean |
 | `remark` | string |
 | `sub` | string |
 | `ttl` | integer |
@@ -1252,6 +1359,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | Поле | Тип |
 | --- | --- |
+| `autoFirewall` | boolean |
 | `devName` | string |
 | `dhcp` | boolean |
 | `enable` | boolean |
@@ -1352,6 +1460,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `baseUrl` | string |
 | `disableWebDav` | boolean |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `key` | string |
 | `listenIp` | string |
@@ -1386,6 +1495,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | --- | --- |
 | `access` | `frp.ClientAccess` |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `key` | string |
 | `name` | string |
@@ -1408,10 +1518,23 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `httpsPort` | integer |
 | `subdomainHost` | string |
 
+### frp.ClientProxyStatus
+
+| Поле | Тип |
+| --- | --- |
+| `err` | string |
+| `localAddr` | string |
+| `name` | string |
+| `plugin` | string |
+| `remoteAddr` | string |
+| `status` | string |
+| `type` | string |
+
 ### frp.ClientSettings
 
 | Поле | Тип |
 | --- | --- |
+| `extraConfig` | string |
 | `protocol` | string |
 | `quicKeepalivePeriod` | integer |
 | `quicMaxIdleTimeout` | integer |
@@ -1420,6 +1543,23 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `serverPort` | integer |
 | `token` | string |
 | `user` | string |
+
+### frp.ClientStatus
+
+| Поле | Тип |
+| --- | --- |
+| `error` | string |
+| `proxies` | Массив из `frp.ClientProxyStatus` |
+| `running` | boolean |
+
+### frp.ConnSource
+
+| Поле | Тип |
+| --- | --- |
+| `count` | integer |
+| `first` | Время (RFC 3339) |
+| `ip` | string |
+| `last` | Время (RFC 3339) |
 
 ### frp.ImportRequest
 
@@ -1465,6 +1605,17 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `useCompression` | boolean |
 | `useEncryption` | boolean |
 
+### frp.ProxyConnStats
+
+| Поле | Тип |
+| --- | --- |
+| `last` | Время (RFC 3339) |
+| `lastMinute` | integer |
+| `minutes` | Массив из integer |
+| `recent` | integer |
+| `sources` | Массив из `frp.ConnSource` |
+| `total` | integer |
+
 ### frp.Server
 
 | Поле | Тип |
@@ -1478,6 +1629,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `dashboardPwd` | string |
 | `dashboardUser` | string |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `ipDenyList` | Массив из string |
 | `ipDenySets` | Массив из string |
@@ -1498,6 +1650,39 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `vhostHttpPort` | integer |
 | `vhostHttpsPort` | integer |
 
+### frp.ServerClientStatus
+
+| Поле | Тип |
+| --- | --- |
+| `clientId` | string |
+| `clientIp` | string |
+| `disconnectedAt` | integer |
+| `firstConnectedAt` | integer |
+| `hostname` | string |
+| `lastConnectedAt` | integer |
+| `online` | boolean |
+| `runId` | string |
+| `user` | string |
+| `version` | string |
+
+### frp.ServerProxyStatus
+
+| Поле | Тип |
+| --- | --- |
+| `clientVersion` | string |
+| `conns` | `frp.ProxyConnStats` |
+| `curConns` | integer |
+| `domains` | Массив из string |
+| `lastCloseTime` | string |
+| `lastStartTime` | string |
+| `name` | string |
+| `remotePort` | integer |
+| `status` | string |
+| `todayTrafficIn` | integer |
+| `todayTrafficOut` | integer |
+| `type` | string |
+| `user` | string |
+
 ### frp.ServerSettings
 
 | Поле | Тип |
@@ -1510,6 +1695,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `dashboardPort` | integer |
 | `dashboardPwd` | string |
 | `dashboardUser` | string |
+| `extraConfig` | string |
 | `ipDenyList` | Массив из string |
 | `ipDenySets` | Массив из string |
 | `ipList` | Массив из string |
@@ -1526,6 +1712,36 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `vhostHttpPort` | integer |
 | `vhostHttpsPort` | integer |
 
+### frp.ServerStatus
+
+| Поле | Тип |
+| --- | --- |
+| `clientList` | Массив из `frp.ServerClientStatus` |
+| `clients` | integer |
+| `clientsSupported` | boolean |
+| `curConns` | integer |
+| `error` | string |
+| `proxies` | integer |
+| `proxyList` | Массив из `frp.ServerProxyStatus` |
+| `running` | boolean |
+| `timelineStart` | integer |
+| `totalTrafficIn` | integer |
+| `totalTrafficOut` | integer |
+| `version` | string |
+
+### frp.ServerSummary
+
+| Поле | Тип |
+| --- | --- |
+| `clients` | integer |
+| `curConns` | integer |
+| `error` | string |
+| `proxies` | integer |
+| `running` | boolean |
+| `totalTrafficIn` | integer |
+| `totalTrafficOut` | integer |
+| `version` | string |
+
 ### frp.Settings
 
 | Поле | Тип |
@@ -1540,6 +1756,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `frpc` | `frp.BinaryView` |
 | `frps` | `frp.BinaryView` |
 | `settings` | `frp.Settings` |
+
+### frp.StatusView
+
+| Поле | Тип |
+| --- | --- |
+| `clients` | Словарь из `frp.ClientStatus` |
+| `servers` | Словарь из `frp.ServerSummary` |
 
 ### geoip.Info
 
@@ -1677,11 +1900,39 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `lines` | string |
 | `source` | string |
 
+### hooktest.Result
+
+| Поле | Тип |
+| --- | --- |
+| `missingStunRules` | Массив из string |
+| `script` | `script.Trial` |
+| `vars` | Массив из `hooktest.Var` |
+| `webhook` | `webhook.Trial` |
+
+### hooktest.Var
+
+| Поле | Тип |
+| --- | --- |
+| `name` | string |
+| `sample` | boolean |
+| `value` | string |
+
+### ipsource.DHCPv6Device
+
+| Поле | Тип |
+| --- | --- |
+| `address` | string |
+| `addrs` | Массив из string |
+| `duid` | string |
+| `hostname` | string |
+| `interface` | string |
+
 ### ipsource.Source
 
 | Поле | Тип |
 | --- | --- |
 | `command` | string |
+| `duid` | string |
 | `enable` | boolean |
 | `interface` | string |
 | `regex` | string |
@@ -1937,8 +2188,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | Поле | Тип |
 | --- | --- |
+| `cipherKey` | string |
+| `cipherMode` | string |
 | `enable` | boolean |
 | `from` | string |
+| `fromName` | string |
 | `group` | string |
 | `host` | string |
 | `insecureSkipVerify` | boolean |
@@ -1990,7 +2244,6 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `backfillHours` | integer |
 | `proxy` | string |
 | `retries` | integer |
-| `serverName` | string |
 
 ### notify.pendingView
 
@@ -2006,15 +2259,27 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `title` | string |
 | `type` | string |
 
-### notify.settingsView
+### notify.testWebhookReq
 
 | Поле | Тип |
 | --- | --- |
-| `backfillHours` | integer |
-| `hostname` | string |
 | `proxy` | string |
-| `retries` | integer |
-| `serverName` | string |
+| `webhook` | `webhook.Config` |
+
+### ntfy.Server
+
+| Поле | Тип |
+| --- | --- |
+| `adminPassword` | string |
+| `adminUser` | string |
+| `baseUrl` | string |
+| `behindProxy` | boolean |
+| `enable` | boolean |
+| `extraConfig` | string |
+| `listenIp` | string |
+| `port` | integer |
+| `remark` | string |
+| `token` | string |
 
 ### perf.AlertState
 
@@ -2159,6 +2424,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `targetAddresses` | Массив из string |
 | `targetPorts` | string |
 | `udpSessionTimeout` | integer |
+| `upstreamProxy` | string |
 
 ### proc.State
 
@@ -2171,6 +2437,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `running` | boolean |
 | `since` | Время (RFC 3339) |
 
+### protoroute.HeaderMatch
+
+| Поле | Тип |
+| --- | --- |
+| `name` | string |
+| `value` | string |
+
 ### protoroute.Route
 
 | Поле | Тип |
@@ -2178,12 +2451,14 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `alpn` | Массив из string |
 | `disabled` | boolean |
 | `domains` | Массив из string |
+| `headers` | Массив из `protoroute.HeaderMatch` |
 | `knock` | string |
 | `name` | string |
 | `protocol` | string |
 | `proxyProtocol` | string |
 | `targetAddresses` | Массив из string |
 | `targetPort` | integer |
+| `targetWeb` | string |
 
 ### protoroute.Rule
 
@@ -2211,6 +2486,64 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `sniffTimeout` | number |
 | `targetAddresses` | Массив из string |
 | `targetPorts` | string |
+| `targetWeb` | string |
+| `upstreamProxy` | string |
+
+### rclone.Mount
+
+| Поле | Тип |
+| --- | --- |
+| `enable` | boolean |
+| `extraArgs` | string |
+| `group` | string |
+| `key` | string |
+| `mountMode` | string |
+| `mountPoint` | string |
+| `name` | string |
+| `options` | `rclone.Options` |
+| `password` | string |
+| `preset` | string |
+| `readOnly` | boolean |
+| `remark` | string |
+| `rootPath` | string |
+| `skipVerify` | boolean |
+| `type` | string |
+| `url` | string |
+| `username` | string |
+| `vendor` | string |
+
+### rclone.Options
+
+| Поле | Тип |
+| --- | --- |
+| `allowNonEmpty` | boolean |
+| `allowOther` | boolean |
+| `attrTimeout` | string |
+| `bufferSize` | string |
+| `dirCacheTime` | string |
+| `gid` | string |
+| `networkMode` | boolean |
+| `noModTime` | boolean |
+| `readAhead` | string |
+| `readChunkSize` | string |
+| `uid` | string |
+| `umask` | string |
+| `vfsCacheMaxAge` | string |
+| `vfsCacheMaxSize` | string |
+| `vfsCacheMode` | string |
+| `volName` | string |
+
+### script.Trial
+
+| Поле | Тип |
+| --- | --- |
+| `durationMs` | integer |
+| `error` | string |
+| `exitCode` | integer |
+| `ok` | boolean |
+| `output` | string |
+| `timedOut` | boolean |
+| `truncated` | boolean |
 
 ### ssl.ACMEConfig
 
@@ -2243,6 +2576,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `acme` | `ssl.ACMEConfig` |
 | `certFile` | string |
 | `certPem` | string |
+| `certUrl` | string |
 | `deploys` | Массив из `ssl.Deploy` |
 | `enable` | boolean |
 | `fnosDomain` | string |
@@ -2252,10 +2586,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `key` | string |
 | `keyFile` | string |
 | `keyPem` | string |
+| `keyUrl` | string |
 | `mapping` | `ssl.Mapping` |
 | `remark` | string |
 | `source` | string |
 | `updatedAt` | Время (RFC 3339) |
+| `urlHeaders` | string |
+| `urlProxy` | string |
 
 ### ssl.Deploy
 
@@ -2280,6 +2617,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `dir` | string |
 | `enable` | boolean |
 | `script` | string |
+
+### ssl.testScriptReq
+
+| Поле | Тип |
+| --- | --- |
+| `mapping` | `ssl.Mapping` |
+| `remark` | string |
 
 ### storage.Mount
 
@@ -2363,6 +2707,16 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `webhook` | `webhook.Config` |
 | `webhookOnlyOnChange` | boolean |
 
+### stun.testHookReq
+
+| Поле | Тип |
+| --- | --- |
+| `key` | string |
+| `name` | string |
+| `script` | string |
+| `target` | string |
+| `webhook` | `webhook.Config` |
+
 ### tailscale.Instance
 
 | Поле | Тип |
@@ -2372,6 +2726,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Массив из string |
 | `authKey` | string |
+| `autoFirewall` | boolean |
 | `daemonEnv` | string |
 | `daemonExtraArgs` | string |
 | `enable` | boolean |
@@ -2385,6 +2740,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
+| `serves` | Массив из `tailscale.ServeRule` |
 | `socket` | string |
 | `socks5` | string |
 | `stateDir` | string |
@@ -2408,6 +2764,57 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `routes` | Массив из string |
 | `rxBytes` | integer |
 | `txBytes` | integer |
+
+### tailscale.ServeApplied
+
+| Поле | Тип |
+| --- | --- |
+| `funnel` | boolean |
+| `host` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `target` | string |
+
+### tailscale.ServeRule
+
+| Поле | Тип |
+| --- | --- |
+| `enable` | boolean |
+| `funnel` | boolean |
+| `id` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `remark` | string |
+| `target` | string |
+
+### tailscale.ServeRuleView
+
+| Поле | Тип |
+| --- | --- |
+| `active` | boolean |
+| `enable` | boolean |
+| `error` | string |
+| `funnel` | boolean |
+| `id` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `remark` | string |
+| `target` | string |
+| `url` | string |
+
+### tailscale.ServeView
+
+| Поле | Тип |
+| --- | --- |
+| `applied` | Массив из `tailscale.ServeApplied` |
+| `busy` | boolean |
+| `dnsName` | string |
+| `error` | string |
+| `rules` | Массив из `tailscale.ServeRuleView` |
+| `running` | boolean |
 
 ### tailscale.Settings
 
@@ -2449,6 +2856,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | --- | --- |
 | `clientId` | string |
 | `clientSecret` | string |
+| `identityClaim` | string |
 | `issuer` | string |
 | `key` | string |
 | `name` | string |
@@ -2520,6 +2928,20 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `proxy` | string |
 | `successContent` | Массив из string |
 | `timeout` | integer |
+| `url` | string |
+
+### webhook.Trial
+
+| Поле | Тип |
+| --- | --- |
+| `body` | string |
+| `durationMs` | integer |
+| `error` | string |
+| `headers` | Массив из string |
+| `method` | string |
+| `ok` | boolean |
+| `response` | string |
+| `status` | integer |
 | `url` | string |
 
 ### webpage.CheckReport
@@ -2628,6 +3050,25 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `history` | Массив из `webservice.ConnView` |
 | `matched` | integer |
 | `total` | integer |
+
+### webservice.ECHKey
+
+| Поле | Тип |
+| --- | --- |
+| `config` | string |
+| `created` | string |
+| `id` | integer |
+| `privateKey` | string |
+| `publicName` | string |
+
+### webservice.ECHSettings
+
+| Поле | Тип |
+| --- | --- |
+| `configList` | string |
+| `enable` | boolean |
+| `keys` | Массив из `webservice.ECHKey` |
+| `publicName` | string |
 
 ### webservice.ErrorPage
 
@@ -2762,6 +3203,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `accessScheme` | string |
 | `autoFirewall` | boolean |
 | `default` | `webservice.Site` |
+| `ech` | `webservice.ECHSettings` |
 | `enable` | boolean |
 | `http3` | boolean |
 | `httpPort` | integer |
@@ -2776,6 +3218,38 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `remark` | string |
 | `sites` | Массив из `webservice.Site` |
 | `tls` | boolean |
+
+### webservice.ListenerView
+
+| Поле | Тип |
+| --- | --- |
+| `acceptProxyProtocol` | boolean |
+| `accessPort` | integer |
+| `accessScheme` | string |
+| `autoFirewall` | boolean |
+| `default` | `webservice.Site` |
+| `ech` | `webservice.ECHSettings` |
+| `enable` | boolean |
+| `error` | string |
+| `firewall` | string |
+| `firewallFailed` | boolean |
+| `http3` | boolean |
+| `httpPort` | integer |
+| `httpPortMode` | string |
+| `key` | string |
+| `listenIp` | string |
+| `minTls` | string |
+| `name` | string |
+| `network` | string |
+| `plainHttp` | string |
+| `port` | integer |
+| `remark` | string |
+| `running` | boolean |
+| `siteCerts` | Словарь из Массив из `webservice.SiteCert` |
+| `sites` | Массив из `webservice.Site` |
+| `stats` | Словарь из Словарь из integer |
+| `tls` | boolean |
+| `upstreams` | Словарь из Массив из `webservice.UpstreamStatus` |
 
 ### webservice.Location
 
@@ -2862,15 +3336,19 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `enable` | boolean |
 | `engines` | Массив из `webservice.PanelEngine` |
 | `favicon` | string |
+| `foldNet` | boolean |
 | `footer` | string |
 | `footerUrl` | string |
 | `gap` | integer |
 | `group` | string |
 | `groupCount` | boolean |
 | `hideAppName` | boolean |
+| `hideBrand` | boolean |
 | `hideFooter` | boolean |
+| `hideGo` | boolean |
 | `hideLock` | boolean |
 | `hideSkin` | boolean |
+| `homeIcon` | string |
 | `icon` | string |
 | `iconSize` | integer |
 | `key` | string |
@@ -2898,6 +3376,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | Поле | Тип |
 | --- | --- |
+| `authOnly` | boolean |
 | `name` | string |
 | `url` | string |
 
@@ -2940,6 +3419,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `hideName` | boolean |
 | `icon` | string |
 | `lanUrl` | string |
+| `mdns` | boolean |
 | `name` | string |
 | `sameTab` | boolean |
 | `size` | string |
@@ -3072,6 +3552,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `authUsers` | Массив из `webservice.AuthUser` |
 | `autoBanSeconds` | integer |
 | `enable` | boolean |
+| `lanCidrs` | Массив из string |
 | `oauthCallbackBase` | string |
 | `oauthProviders` | Массив из `thirdauth.Provider` |
 | `oidc` | `webservice.OIDCSettings` |
@@ -3134,6 +3615,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `knock` | string |
 | `knockGrant` | `webservice.KnockGrant` |
 | `knockLan` | boolean |
+| `knockLanCidrs` | Массив из string |
 | `lbPolicy` | string |
 | `listDir` | boolean |
 | `locations` | Массив из `webservice.Location` |
@@ -3157,6 +3639,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `sendProxyProtocol` | boolean |
 | `shareLinks` | Массив из `webservice.ShareLink` |
 | `sharedUsers` | boolean |
+| `spaFallback` | boolean |
 | `statusCode` | integer |
 | `targets` | Массив из string |
 | `text` | string |
@@ -3205,6 +3688,14 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `changed` | integer |
 | `moved` | Массив из `webservice.SiteMoved` |
 | `unchanged` | integer |
+
+### webservice.SiteCert
+
+| Поле | Тип |
+| --- | --- |
+| `domain` | string |
+| `name` | string |
+| `notAfter` | Время (RFC 3339) |
 
 ### webservice.SiteMoveTarget
 
@@ -3600,6 +4091,86 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `timeout` | integer |
 | `username` | string |
 
+### wireguard.Instance
+
+| Поле | Тип |
+| --- | --- |
+| `addresses` | string |
+| `autoFirewall` | boolean |
+| `driver` | string |
+| `enable` | boolean |
+| `forward` | boolean |
+| `group` | string |
+| `ifName` | string |
+| `key` | string |
+| `listenPort` | integer |
+| `masquerade` | boolean |
+| `mtu` | integer |
+| `name` | string |
+| `peers` | Массив из `wireguard.Peer` |
+| `privateKey` | string |
+| `publicEndpoint` | string |
+| `remark` | string |
+
+### wireguard.KeyPair
+
+| Поле | Тип |
+| --- | --- |
+| `privateKey` | string |
+| `publicKey` | string |
+
+### wireguard.Peer
+
+| Поле | Тип |
+| --- | --- |
+| `allowedIPs` | string |
+| `clientAllowedIPs` | string |
+| `clientDNS` | string |
+| `enable` | boolean |
+| `endpoint` | string |
+| `keepalive` | integer |
+| `name` | string |
+| `presharedKey` | string |
+| `privateKey` | string |
+| `publicKey` | string |
+| `remark` | string |
+
+### wireguard.PeerConfigView
+
+| Поле | Тип |
+| --- | --- |
+| `config` | string |
+| `name` | string |
+
+### wireguard.PeerStatus
+
+| Поле | Тип |
+| --- | --- |
+| `endpoint` | string |
+| `lastHandshake` | Время (RFC 3339) |
+| `name` | string |
+| `online` | boolean |
+| `publicKey` | string |
+| `rx` | integer |
+| `tx` | integer |
+
+### wireguard.StatusView
+
+| Поле | Тип |
+| --- | --- |
+| `enable` | boolean |
+| `error` | string |
+| `iface` | string |
+| `key` | string |
+| `kind` | string |
+| `listenPort` | integer |
+| `name` | string |
+| `notes` | Массив из string |
+| `online` | integer |
+| `peers` | Массив из `wireguard.PeerStatus` |
+| `publicKey` | string |
+| `status` | string |
+
 ### wol.AgentInfo
 
 | Поле | Тип |
@@ -3636,6 +4207,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `bemfaTopic` | string |
 | `broadcastIps` | Массив из string |
 | `checkAddr` | string |
+| `checkMode` | string |
 | `enable` | boolean |
 | `group` | string |
 | `key` | string |

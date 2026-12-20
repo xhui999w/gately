@@ -37,14 +37,15 @@ Alibaba Cloud, Cloudflare, Tencent Cloud, DNSPod, Huawei Cloud, GoDaddy, Porkbun
 ## TTL, Cloudflare-Proxy-Status und benutzerdefinierter Callback {#ttl}
 
 - **TTL**: Bei TTL 0 erhalten neue Einträge den Standardwert des Anbieters (je nach Anbieter unterschiedlich, bei Cloudflare z. B. 1, also „Automatisch“), Aktualisierungen behalten je nach API des Anbieters die bisherige TTL oder verwenden den Standardwert; bei TTL 0 wird ein Eintrag mit unverändertem Wert nicht nur deshalb neu geschrieben, weil die TTL beim Anbieter abweicht.
-- **Cloudflare-Proxy-Status**: Mit Cloudflare als Anbieter nimmt „Proxy-Status“ `true` oder `false` an, und jede Synchronisierung setzt den Proxy (orange Wolke) vorhandener Einträge auf diesen Wert; leer lässt den Proxy-Status vorhandener Einträge unverändert, neue Einträge werden ohne Proxy angelegt. Einträge mit Proxy verwenden immer TTL 1 (Automatisch).
+- **Cloudflare-Proxy-Status**: Mit Cloudflare als Anbieter bietet „Proxy-Status“ im Tab Allgemein „Nicht ändern“, „Proxied (orangefarbene Wolke)“ und „Nur DNS (graue Wolke)“. Proxied oder Nur DNS setzt vorhandene Einträge bei jeder Synchronisierung auf diesen Status; „Nicht ändern“ lässt den Proxy-Status vorhandener Einträge unverändert, neue Einträge werden ohne Proxy angelegt. Im Tab Einträge lässt sich jeder A-, AAAA- oder CNAME-Eintrag zusätzlich auf Proxy oder Nur DNS stellen, was die Aufgabeneinstellung überschreibt; Standard ist „Wie Aufgabe“. Mit Proxy erreichen Besucher Cloudflare, und nur die üblichen HTTP/HTTPS-Ports funktionieren; für ein privates NAS passt meist Nur DNS. Nach dem Ändern und Speichern synchronisiert die nächste Prüfung erneut. Einträge mit Proxy verwenden immer TTL 1 (Automatisch).
 - **Benutzerdefinierter Callback**: Callback-Adresse, Header und Anfragekörper können die Variablen `{ip}`, `{domain}` (vollständige Domain), `{subDomain}` (Hosteintrag), `{zone}` (Hauptdomain), `{recordType}`, `{ttl}` (600 bei TTL 0) und `{timestamp}` (aktuelle Unix-Zeit in Sekunden) verwenden; Werte in der Adresse werden URL-kodiert.
 
 ## So wird die IP ermittelt
 
 - **URL**: Es wird eine Adresse zur Abfrage der öffentlichen IP angefragt (ersetzen Sie sie durch einen beliebigen Dienst oder hosten Sie selbst einen);
 - **Netzwerkschnittstelle**: Die Adresse einer bestimmten Netzwerkschnittstelle wird direkt gelesen, geeignet für Geräte mit öffentlicher IP;
-- **Befehl**: Ein Befehl wird ausgeführt und seine Ausgabe verwendet, geeignet für ungewöhnliche Netzwerkaufbauten.
+- **Befehl**: Ein Befehl wird ausgeführt und seine Ausgabe verwendet, geeignet für ungewöhnliche Netzwerkaufbauten;
+- **DHCPv6-Lease** (nur IPv6): Läuft Gately auf einem OpenWrt-Router, wird die aktuelle IPv6-Adresse eines LAN-Geräts anhand seiner DUID aus den DHCPv6-Leases von odhcpd gelesen, etwa für AAAA-Einträge von LAN-Geräten. Beim Bearbeiten der Aufgabe wählen Sie das Gerät aus der Lease-Liste (mit Hostname, DUID und aktueller Adresse) oder geben die DUID direkt ein, wenn das Gerät offline ist. Gelesen wird zuerst mit `ubus call dhcp ipv6leases`, ersatzweise aus der Lease-Datei von odhcpd (`dhcp.odhcpd.leasefile`, standardmäßig `/tmp/odhcpd.leases`). Bei leerem Filter-Regex werden nur öffentliche Adressen verwendet; eine ULA (`fd00::/8`) oder Link-Local-Adresse wählen Sie ausdrücklich mit einem Regex wie `^fd`. Hat das Gerät mehrere Adressen, gewinnt die mit der längsten Restgültigkeit.
 
 IPv4 und IPv6 werden beide unterstützt.
 
@@ -81,6 +82,8 @@ Zeilen, die vorhandene Einträge doppeln, werden übersprungen. Ungültige Zeile
 ## Benachrichtigungen
 
 Bei einer IP-Änderung oder einer fehlgeschlagenen Synchronisierung kann ein Webhook aufgerufen werden. Ist die Callback-Adresse direkt nicht erreichbar, wählen Sie im Webhook unter „Proxy“ den globalen Update-Proxy oder tragen eine Proxy-Adresse mit `http://`, `https://` oder `socks5://` ein; STUN-Traversal und HTTP-Anfragen geplanter Aufgaben bieten dieselbe Option.
+
+**Test senden** unter dem Reiter Webhook ruft ihn einmal mit den aktuellen Eingaben auf (ohne vorher zu speichern oder zu aktivieren): IPv4 / IPv6 werden aus den IP-Quellen der Aufgabe geholt, Domain-Variablen wie `{successDomains}` verwenden die aktivierten Einträge der Aufgabe als Beispiel. Das Ergebnisfenster zeigt den Wert jeder Variable (noch nicht ermittelbare Werte sind als „Beispiel“ markiert), die tatsächlich gesendete Anfrage (URL, Header und Body nach der Ersetzung) und die Antwort und weist auf falsch geschriebene Variablennamen sowie auf referenzierte STUN-Regeln ohne öffentliche Adresse hin.
 
 Die Benachrichtigung bei Synchronisierungsfehlern (`ddns.failed`) wird erst nach 3 aufeinanderfolgenden fehlgeschlagenen Durchläufen oder 2 fehlgeschlagenen Durchläufen über mehr als 5 Minuten gesendet, und nur einmal pro Fehlerserie; eine erfolgreiche Synchronisierung setzt den Zähler zurück. Das Protokoll hält weiterhin jeden Fehler fest. DNS-Anbieter-API-Aufrufe, die mit HTTP 5xx, Zeitüberschreitung oder Verbindungsfehler scheitern, werden bis zu 2-mal mit kurzer Wartezeit direkt wiederholt; 4xx wird nicht wiederholt.
 

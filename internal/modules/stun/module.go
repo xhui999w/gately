@@ -12,6 +12,7 @@ import (
 	"github.com/wangwanjie/gately/internal/config"
 	"github.com/wangwanjie/gately/internal/crud"
 	"github.com/wangwanjie/gately/internal/fwopen"
+	"github.com/wangwanjie/gately/internal/hooktest"
 	"github.com/wangwanjie/gately/internal/httpx"
 	"github.com/wangwanjie/gately/internal/iplist"
 	"github.com/wangwanjie/gately/internal/ipsource"
@@ -30,6 +31,8 @@ type Module struct {
 	cfg     fileConfig
 	ctx     context.Context
 	runners map[string]*runner
+	// notified 记录各规则最近一次已通知的公网地址，重建运行实例后用于「仅地址变化时通知」
+	notified *notifiedStore
 }
 
 // New 创建模块实例。
@@ -55,6 +58,12 @@ func (m *Module) Init(env module.Env) error {
 		return err
 	}
 	m.cfg.Settings.normalize()
+	m.notified = loadNotified(m.store.Dir())
+	keys := map[string]bool{}
+	for _, r := range m.cfg.Rules {
+		keys[r.Key] = true
+	}
+	m.notified.prune(keys)
 	m.cfg.migrateWebhookBoth()
 	// 加载后补全默认值；只改内存，不回写文件，下次保存时随其他改动一并写入
 	for _, msg := range normalizeLoaded(m.cfg.Rules) {
@@ -99,6 +108,8 @@ func (m *Module) startLocked(rule Rule) {
 	}
 	m.stopLocked(rule.Key)
 	r := newRunner(rule, m.cfg.Settings, m.logs.Logger(rule.Name))
+	r.notified = m.notified
+	r.lastNotified = m.notified.get(rule.Key)
 	r.start(m.ctx)
 	m.runners[rule.Key] = r
 }
@@ -220,6 +231,8 @@ func (m *Module) Routes(r module.Router) {
 		httpx.OK(w, m.cfg.Settings)
 	})
 	r.HandleFunc("PUT /settings", m.handlePutSettings)
+	r.HandleFunc("POST /test-hook", m.handleTestHook)
+	module.DocOf(r, "POST /test-hook", module.Doc{Summary: "用（可以尚未保存的）配置测试调用一次 Webhook 或执行一次脚本，返回变量取值、请求与响应或脚本输出", Req: &testHookReq{}, Resp: &hooktest.Result{}})
 }
 
 func (m *Module) handlePutSettings(w http.ResponseWriter, r *http.Request) {

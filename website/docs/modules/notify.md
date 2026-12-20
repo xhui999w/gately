@@ -1,6 +1,6 @@
 # 通知中心
 
-通知中心订阅 Gately 内部的事件总线，按规则把 DDNS 变更、证书到期、WAF 拦截、进程异常等事件推送到 Webhook、Telegram、Bark、ntfy、Gotify、Pushover、Discord、Slack、Server酱、PushPlus、企业微信、钉钉、飞书和邮件。管理界面位于侧边栏「自动化」分组 → 「通知中心」。
+通知中心订阅 Gately 内部的事件总线，按规则把 DDNS 变更、证书到期、WAF 拦截、进程异常等事件推送到 Webhook、Telegram、Bark、ntfy、Gotify、Pushover、Discord、Slack、Server酱、PushPlus、WPush、企业微信、钉钉、飞书和邮件。管理界面位于侧边栏「自动化」分组 → 「通知中心」。
 
 ## 工作方式
 
@@ -28,7 +28,7 @@
 
 ## 服务器名称 {#server-name}
 
-每条通知的标题与正文都带上发出通知的服务器名称，标题形如 `[Gately · fnOS-B760] 证书即将到期`，正文中有「服务器：fnOS-B760」一行，多台服务器的通知发到同一个邮箱或群里时可以直接区分来源。名称在页头「通知设置」的「服务器名称」中填写，留空时使用本机主机名（Docker 使用 host 网络时为宿主机的主机名），取不到主机名时标题保持 `[Gately]`。名称最长 64 个字符，不能包含换行等控制字符。
+每条通知的标题与正文都带上发出通知的服务器名称，标题形如 `[Gately · fnOS-B760] 证书即将到期`，正文中有「服务器：fnOS-B760」一行，多台服务器的通知发到同一个邮箱或群里时可以直接区分来源。名称是 Gately 的全局服务器名称，在概览页顶部点击服务器名称旁的笔形按钮修改，通知、邮件、备份等统一使用；留空时使用本机主机名（Docker 使用 host 网络时为宿主机的主机名），取不到主机名时标题保持 `[Gately]`。名称最长 64 个字符，不能包含换行等控制字符。
 
 ## 渠道
 
@@ -38,7 +38,7 @@
 | --- | --- | --- |
 | Webhook | 请求地址 | 请求方法（界面新建时默认 POST，可选 GET、POST、PUT、PATCH；经接口创建且未填写时按 GET）、请求头（每行 `Key: Value`）、请求体（GET 时不显示也不发送）。成功判定内容、超时（秒，默认 20）与跳过证书校验只能经接口设置（`webhook.successContent`、`webhook.timeout`、`webhook.insecureSkipVerify`），界面不显示 |
 | Telegram | Bot Token、Chat ID | API 地址（留空使用 `https://api.telegram.org`） |
-| Bark | 设备 Key | 服务地址（留空使用 `https://api.day.app`） |
+| Bark | 设备 Key | 服务地址（留空使用 `https://api.day.app`）、推送加密（GCM、CBC、ECB 与加密密钥，见下文） |
 | 企业微信 | 机器人地址 | 无 |
 | 钉钉 | 机器人地址 | 签名密钥（机器人启用「加签」时填写） |
 | 飞书 | 机器人地址 | 签名密钥（机器人启用「签名校验」时填写） |
@@ -50,6 +50,7 @@
 | Slack | Webhook 地址 | 无 |
 | Server酱 | SendKey | 无 |
 | PushPlus | Token | 无 |
+| WPush | API Key | 接收渠道（留空为 wechat，可多选 app、钉钉、飞书等） |
 
 地址类字段需要以 `http://` 或 `https://` 开头的完整地址。
 
@@ -78,7 +79,7 @@
 | SSL/TLS | `tls` | 465 |
 | 无加密 | `none` | 25 |
 
-端口填 0 时按加密方式取默认端口。收件人可以填多个，用逗号分隔。邮件使用 UTF-8 编码的纯文本，服务器支持 AUTH 且填写了用户名时使用 PLAIN 认证；发件人留空时使用用户名。
+端口填 0 时按加密方式取默认端口。收件人可以填多个，用逗号分隔。邮件使用 UTF-8 编码的纯文本，服务器支持 AUTH 且填写了用户名时使用 PLAIN 认证；发件人留空时使用用户名。邮件的发件人名称可以另行填写（如 Gately），收件箱里会显示为「`Gately <发件人邮箱>`」，方便区分通知邮件。
 
 使用 STARTTLS 或 SSL/TLS 时默认校验服务器证书。自建邮件服务使用自签名证书，或证书域名与填写的服务器地址不符（如证书只对 `localhost` 有效）时，可勾选「跳过证书校验」（`insecureSkipVerify`）；开启后连接可能被中间人截获，能修正证书时优先修正证书。
 
@@ -87,6 +88,16 @@
 - 钉钉：填写签名密钥后，请求自动附带 `timestamp` 与 `sign`。
 - 飞书：填写签名密钥后，请求体自动附带 `timestamp` 与 `sign`。
 - 企业微信、钉钉、飞书、Bark 会检查响应中的业务返回码，HTTP 200 但业务失败时同样记为投递失败。
+
+### Bark 推送加密 {#bark-encryption}
+
+在渠道里把「推送加密」选为 GCM、CBC 或 ECB 并填写加密密钥后，Gately 先把整条推送（标题、正文、分组）加密，再只发送 `ciphertext` 与 `iv`，标题和正文不会以明文经过 Bark 服务或中间的反向代理。
+
+- Bark 客户端里的「推送加密」模式与密钥必须与这里完全一致，否则手机端无法解开通知。
+- 加密密钥按字节计算，长度决定算法：16 字节为 AES-128，24 字节为 AES-192，32 字节为 AES-256。输入框下方会显示当前对应的算法。
+- 每条推送使用随机 IV（GCM 为 12 个字符，CBC 为 16 个字符，ECB 没有 IV）；填充固定为 PKCS7（GCM 无需填充）。优先选择 GCM，ECB 对相同内容会得到相同密文。
+- 加密密钥与设备 Key 一样脱敏显示，点击输入框右侧的眼睛可查看明文；留空保存表示保持原值，把「推送加密」改回「不加密」会同时清除已保存的密钥。
+- 接口字段为 `cipherMode`（`GCM`、`CBC`、`ECB`，留空不加密）与 `cipherKey`。
 
 ### 代理 {#proxy}
 
@@ -98,6 +109,34 @@
 - 「不使用代理」时 HTTP 类渠道遵循 `HTTPS_PROXY`、`NO_PROXY` 等环境变量，邮件直连，与之前的行为相同；「直连」连环境变量也不读取。
 - 邮件同样支持代理：经 `http(s)://` 代理时使用 CONNECT 方法建立到邮件服务器端口的隧道（代理需允许连接该端口，Clash 等常见代理默认允许），经 `socks5://` 代理时由代理解析服务器域名。之后的 STARTTLS / SSL 与认证在隧道内完成，代理看不到邮件内容。
 - 代理连接失败时，投递记录与测试提示中显示「经代理 … 连接失败」，代理密码以 `xxxxx` 代替。
+
+## ntfy 推送服务 {#ntfy}
+
+在「自动化」分组的「ntfy 推送服务」中配置。Gately 托管 [ntfy](https://ntfy.sh)：一个自建的推送服务，手机装上 ntfy App 订阅主题，就能收到通知中心推送的消息，不依赖第三方服务器。
+
+程序不内置在 Gately 中。页面下方的「在线安装」卡片从 GitHub 下载 ntfy 到配置目录的 `bin/ntfy`，支持更新、安装指定版本、单独设置下载代理、回滚与卸载，更新或回滚后服务自动重启，详见 [在线安装、更新与回滚](/docs/modules/tunnels#install)。也可以自行放置程序并填写路径。ntfy 的 macOS 发布包只含客户端，不含服务端，macOS 上无法托管。
+
+| 字段 | 默认值 | 说明 |
+| --- | --- | --- |
+| `enable` | 关闭 | 启用后 Gately 启动并守护 ntfy 进程 |
+| `listenIp` / `port` | 空 / 2586 | 监听地址与端口；只通过 Web 服务反向代理访问时 `listenIp` 可填 `127.0.0.1` |
+| `baseUrl` | 空 | 客户端访问 ntfy 的外部地址，例如 `https://ntfy.example.com`。启用附件、iOS 与浏览器推送需要填写 |
+| `behindProxy` | 关闭 | 信任 `X-Forwarded-For`，位于反向代理之后时开启 |
+| `adminUser` / `adminPassword` | `admin` / 自动生成 | 管理员账号。密码至少 8 位，留空保存时自动生成，每次启动时同步到 ntfy |
+
+- ntfy 默认拒绝匿名访问（`auth-default-access: deny-all`），发布和订阅都需要账号密码或访问令牌。Gately 为管理员生成一个访问令牌，「访问令牌」可以查看明文。
+- 「通知中心渠道」卡片中填写主题后点击「添加为通知渠道」，会在通知中心创建一个 ntfy 渠道，地址指向本机 ntfy，并使用上面的访问令牌。手机 ntfy App 添加自建服务器（外部地址与管理员账号），订阅同一个主题即可收到消息。
+- 配置文件、用户库与消息缓存保存在配置目录的 `ntfy/` 下，配置文件权限 0600；管理员密码以 bcrypt 哈希写入配置，不保存明文。页头的「恢复默认配置」会删除这个目录，见 [恢复默认配置](/docs/modules/tunnels#reset)。
+- 对外访问推荐在 [Web 服务](/docs/modules/web) 中添加反向代理站点指向 `http://127.0.0.1:2586`，用 HTTPS 保护，并开启「位于反向代理之后」。ntfy 的 WebSocket 与长连接订阅需要站点的后端读写超时足够长。
+- **附加配置**：「附加配置」按 ntfy `server.yml` 的 YAML 格式填写表单没有的参数，保存时合并进生成的配置，同名参数以附加配置为准，例如访客限流与邮件通知：
+
+  ```yaml
+  visitor-request-limit-burst: 120
+  smtp-sender-addr: smtp.example.com:587
+  smtp-sender-from: ntfy@example.com
+  ```
+
+  监听地址、外部地址、反向代理设置、数据文件路径、管理员账号（`auth-users`）与访问令牌（`auth-tokens`）由表单或 Gately 管理，不能写在这里。可用参数见 [ntfy 配置文档](https://docs.ntfy.sh/config/)。附加配置可能含有密钥（如 `smtp-sender-pass`），只读账号与只读令牌看不到其内容。
 
 ## 规则
 
@@ -174,3 +213,5 @@ WAF 拦截和上游状态变化可能频繁发生，建议为这类规则设置 
 渠道卡片上的「测试」按钮会向该渠道直接发送一条标题为「测试通知」的消息，不经过规则，也不要求渠道已启用。发送成功提示「测试通知已发送」，失败时显示具体错误。测试结果同样出现在「最近投递」中，规则列显示为「测试」。
 
 对应接口为 `POST /api/notify/channels/{key}/test`，可通过 [API 令牌](/docs/reference/api) 的 `notify:write` 权限调用。
+
+Webhook 渠道的编辑框里另有「发送测试」：用当前填写的内容（不必先保存）发送一条测试通知，结果窗口列出 `{title}` 等变量本次的取值、实际发出的请求与响应，并提示模板中不存在的变量名；这种测试不写入「最近投递」。对应接口为 `POST /api/notify/channels/test-webhook`（仅登录会话可用，API 令牌返回 403）。

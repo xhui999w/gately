@@ -6,6 +6,7 @@
 | --- | --- |
 | `-c` | Diretório de configuração; também pode ser definido pela variável de ambiente `GATELY_CONFIG_DIR` |
 | `-listen` | Substitui o endereço de escuta da interface de administração, por exemplo `:16680` |
+| `-safe-path` | Substitui a entrada de segurança da interface de administração, por exemplo `-safe-path /x7k2`. Tem prioridade sobre o valor do arquivo de configuração; ao salvar outras configurações o valor do arquivo é mantido, e uma entrada alterada na interface passa a valer quando o parâmetro é removido. Um valor inválido é ignorado com um aviso no log do sistema. O plugin LuCI do OpenWrt o usa para definir a entrada de segurança |
 | `-apply` | Diretório de configuração declarativa; também pode ser definido pela variável de ambiente `GATELY_APPLY_DIR`, veja abaixo |
 | `-gateway-socket` | Serve também a interface de administração neste socket Unix, por exemplo para o gateway unificado do fnOS |
 | `-gateway-prefix` | Prefixo de caminho usado ao acessar pelo gateway, por exemplo `/app/gately` |
@@ -30,9 +31,9 @@ Toda a configuração fica no diretório de configuração, com um arquivo de te
 O `ssl.json` contém chaves privadas de certificados. Antes de versioná-lo, confirme que o repositório é privado ou adicione o arquivo à lista de ignorados.
 :::
 
-**Configurações → Geral → Uso de armazenamento** mostra a capacidade da partição que contém o diretório de configuração, o tamanho total do diretório de configuração e o uso por finalidade: logs de execução, auditoria de visitantes, log de auditoria de operações, histórico de configuração, backups de configuração, dados de proteção, fila de reenvio de notificações (`notify/`), dados de rede overlay, listas de IP, certificados, banco GeoIP, programas gerenciados (`bin/`), dados do File Browser (`filebrowser/`), arquivos de configuração (incluindo projetos Docker Compose em `compose/`) e outros, para saber o que está enchendo o disco. Só tamanhos são contados e links simbólicos não são seguidos; um **Diretório de logs** fora do diretório de configuração aparece à parte e não conta no tamanho dele. A contagem é feita ao abrir a aba; clique em **Atualizar** para contar de novo.
+**Configurações → Geral → Uso de armazenamento** mostra a capacidade da partição que contém o diretório de configuração, o tamanho total do diretório de configuração e o uso por finalidade: logs de execução, auditoria de visitantes, log de auditoria de operações, histórico de configuração, backups de configuração, dados de proteção, fila de reenvio de notificações (`notify/`), dados de rede overlay, listas de IP, certificados, banco GeoIP, programas gerenciados (`bin/`), dados do File Browser (`filebrowser/`), dados e cache do rclone (`rclone/`), arquivos de configuração (incluindo projetos Docker Compose em `compose/`) e outros, para saber o que está enchendo o disco. Só tamanhos são contados e links simbólicos não são seguidos; um **Diretório de logs** fora do diretório de configuração aparece à parte e não conta no tamanho dele. A contagem é feita ao abrir a aba; clique em **Atualizar** para contar de novo.
 
-## Configuração declarativa
+## Configuração declarativa {#apply}
 
 Com `-apply <diretório>`, a cada inicialização os arquivos `<nome>.json` desse diretório são copiados por cima dos do diretório de configuração; arquivos com conteúdo idêntico não são reescritos. Isso é útil para distribuir a configuração de forma centralizada a partir de um repositório git, de um ConfigMap do Kubernetes ou de scripts de implantação.
 
@@ -42,7 +43,7 @@ Com `-apply <diretório>`, a cada inicialização os arquivos `<nome>.json` dess
 
 ## Diretório de programas externos
 
-Tailscale, frp, cloudflared e File Browser gerenciam os programas externos oficiais. O Gately procura cada executável nesta ordem:
+Tailscale, frp, cloudflared, File Browser e rclone gerenciam os programas externos oficiais. O Gately procura cada executável nesta ordem:
 
 1. O caminho definido nas configurações do módulo;
 2. O subdiretório `bin/` do diretório de configuração;
@@ -108,6 +109,8 @@ Ao administrar o Gately remotamente por um domínio, alterar o encaminhamento de
 - se ainda não houver confirmação quando o tempo acabar, o Gately reinicia e restaura a configuração anterior na inicialização. A versão alterada fica no [Histórico de configuração](/pt-BR/docs/guide/audit). A página recarrega quando o Gately volta e informa quais alterações foram revertidas.
 
 A confirmação usa um WebSocket: o navegador sempre abre uma conexão nova para ele, que passa pelo encaminhamento e pelas escutas alterados. Conexões persistentes abertas antes da alteração continuam chegando ao destino antigo após uma atualização a quente e não provam nada sobre a nova configuração.
+
+Quando o WebSocket da confirmação não consegue abrir, a página envia uma requisição comum para verificar se o Gately está acessível. Se estiver, apenas a nova conexão WebSocket falhou, e a janela indica que um proxy ou CDN na frente, as configurações de proxy do navegador ou extensões podem estar bloqueando WebSockets (exceto quando a alteração envolve certificados, versões de TLS ou portas, que por si só podem fazer novas conexões falharem). Nesse caso, "Manter" mostra uma dica correspondente.
 
 Configurações que só valem após reiniciar (endereços de escuta da interface, módulos ativados) são registradas quando você reinicia pela interface de administração, e o prazo começa após o reinício. Se o Gately iniciar 3 vezes seguidas sem confirmação (por exemplo, a nova configuração o impede de funcionar), a alteração também é revertida. Se você abrir a interface em um endereço novo com uma alteração pendente, uma caixa de diálogo pergunta se deseja "Manter alterações" ou "Reverter agora".
 

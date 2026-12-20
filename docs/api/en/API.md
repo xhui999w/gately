@@ -38,6 +38,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `tailscale` | Tailscale networking | `tailscale:read`、`tailscale:write` |
 | `netbird` | NetBird network | `netbird:read`、`netbird:write` |
 | `easytier` | EasyTier networking | `easytier:read`、`easytier:write` |
+| `wireguard` | WireGuard networking | `wireguard:read`、`wireguard:write` |
 | `frp` | frp tunneling | `frp:read`、`frp:write` |
 | `cloudflared` | Cloudflare Tunnel | `cloudflared:read`、`cloudflared:write` |
 | `ssl` | SSL certificate | `ssl:read`、`ssl:write` |
@@ -54,7 +55,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `smb` | SMB Service | `smb:read`、`smb:write` |
 | `filebrowser` | File Browser | `filebrowser:read`、`filebrowser:write` |
 | `storage` | Storage Mounts | `storage:read`、`storage:write` |
+| `rclone` | rclone Mounts | `rclone:read`、`rclone:write` |
 | `notify` | Notification center | `notify:read`、`notify:write` |
+| `ntfy` | ntfy | `ntfy:read`、`ntfy:write` |
 | `perf` | Performance | `perf:read`、`perf:write` |
 | `nettools` | Network diagnostics | `nettools:read`、`nettools:write` |
 | `backup` | Configuration backup | `backup:read`、`backup:write` |
@@ -133,7 +136,9 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | PUT | `/api/ddns/tasks/{key}/records-layout` | `ddns:write` | Reorder and group a task's DNS records |
 | GET | `/api/ddns/providers` | `ddns:read` | List supported DNS providers and their required parameters |
 | GET | `/api/ddns/netinterfaces` | `ddns:read` | List network interfaces and addresses on this machine |
+| GET | `/api/ddns/dhcpv6-leases` | `ddns:read` | List devices with current odhcpd DHCPv6 leases on OpenWrt (grouped by DUID) |
 | POST | `/api/ddns/iptest` | `ddns:write` | Test public IP lookup |
+| POST | `/api/ddns/test-webhook` | Login sessions only | Call the webhook once with a (possibly unsaved) task configuration; returns the variable values, the rendered request and the response |
 | GET | `/api/ddns/defaults` | `ddns:read` | Read DDNS defaults |
 | GET | `/api/ddns/settings` | `ddns:read` | Read DDNS global settings |
 | PUT | `/api/ddns/settings` | `ddns:write` | Save DDNS global settings |
@@ -160,6 +165,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | GET | `/api/stun/netinterfaces` | `stun:read` | List network interfaces and addresses on this machine |
 | GET | `/api/stun/settings` | `stun:read` | Read STUN global settings |
 | PUT | `/api/stun/settings` | `stun:write` | Save STUN global settings |
+| POST | `/api/stun/test-hook` | Login sessions only | Call the webhook or run the script once with a (possibly unsaved) configuration; returns the variable values and the request and response or the script output |
 
 ## Tailscale networking
 
@@ -184,6 +190,8 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | GET | `/api/tailscale/instances/{key}/status` | `tailscale:read` | View the connection status of a Tailscale instance |
 | POST | `/api/tailscale/instances/{key}/restart` | `tailscale:write` | Restart a Tailscale instance |
 | POST | `/api/tailscale/instances/{key}/logout` | `tailscale:write` | Sign a Tailscale instance out |
+| GET | `/api/tailscale/instances/{key}/serve` | `tailscale:read` | View the Serve / Funnel rules of an instance and whether they are active |
+| PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | Save the Serve / Funnel rules of an instance and apply them |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Read Tailscale program settings |
 | PUT | `/api/tailscale/settings` | Login sessions only | Save Tailscale program settings |
 | GET | `/api/tailscale/install` | `tailscale:read` | View the install info and progress of a managed program |
@@ -259,6 +267,33 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | DELETE | `/api/easytier/install/backups/{id}` | `easytier:write` | Delete a saved previous version |
 | POST | `/api/easytier/reset` | `easytier:write` | Restore the module default settings |
 
+## WireGuard networking
+
+| Method | Path | Required permission | Description |
+| --- | --- | --- | --- |
+| GET | `/api/wireguard/logs` | `wireguard:read` | View module runtime logs |
+| GET | `/api/wireguard/logs/sources` | `wireguard:read` | List all sources of module logs |
+| GET | `/api/wireguard/logs/export` | `wireguard:read` | Export module logs |
+| DELETE | `/api/wireguard/logs` | `wireguard:write` | Clear module runtime logs |
+| GET | `/api/wireguard/instances` | `wireguard:read` | List WireGuard interfaces |
+| POST | `/api/wireguard/instances` | `wireguard:write` | Add a WireGuard interface |
+| POST | `/api/wireguard/instances/{key}/copy` | `wireguard:write` | Duplicate WireGuard interfaces |
+| PUT | `/api/wireguard/instances/{key}` | `wireguard:write` | Update WireGuard interfaces |
+| DELETE | `/api/wireguard/instances/{key}` | `wireguard:write` | Delete WireGuard interfaces |
+| PUT | `/api/wireguard/instances/{key}/enable` | `wireguard:write` | Enable or disable WireGuard interfaces |
+| PUT | `/api/wireguard/instances-order` | `wireguard:write` | Reorder WireGuard interfaces |
+| PUT | `/api/wireguard/instances-enable` | `wireguard:write` | Enable or disable in bulk: WireGuard interfaces |
+| POST | `/api/wireguard/instances-delete` | `wireguard:write` | Delete in bulk: WireGuard interfaces |
+| PUT | `/api/wireguard/instances-group` | `wireguard:write` | Set group in bulk: WireGuard interfaces |
+| GET | `/api/wireguard/instances/{key}/secrets` | `wireguard:write` | View secrets in plain text |
+| GET | `/api/wireguard/status` | `wireguard:read` | View the running status of all WireGuard interfaces |
+| GET | `/api/wireguard/instances/{key}/status` | `wireguard:read` | View the running status of a WireGuard interface |
+| POST | `/api/wireguard/instances/{key}/restart` | `wireguard:write` | Rebuild a WireGuard interface |
+| GET | `/api/wireguard/instances/{key}/peers/{peer}/config` | `wireguard:write` | Export the peer's config file |
+| POST | `/api/wireguard/keypair` | `wireguard:write` | Generate a WireGuard key pair |
+| POST | `/api/wireguard/psk` | `wireguard:write` | Generate a preshared key |
+| POST | `/api/wireguard/reset` | `wireguard:write` | Restore the module default settings |
+
 ## frp tunneling
 
 | Method | Path | Required permission | Description |
@@ -301,6 +336,8 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | PUT | `/api/frp/proxies-group` | `frp:write` | Set group in bulk: frp proxies |
 | GET | `/api/frp/proxies/{key}/secrets` | `frp:write` | View secrets in plain text |
 | POST | `/api/frp/import` | `frp:write` | Import an existing frpc / frps configuration (legacy ini and new toml are supported); preview only when apply is false |
+| GET | `/api/frp/status` | `frp:read` | Read the status of all enabled instances (frpc proxy status and frps summary) |
+| GET | `/api/frp/servers/{key}/status` | `frp:read` | Read the proxies, clients and connection sources of an frps instance |
 | GET | `/api/frp/install` | `frp:read` | View the install info and progress of a managed program |
 | POST | `/api/frp/install` | `frp:write` | Install or update a managed program online |
 | POST | `/api/frp/install/check` | `frp:write` | Check a managed program for updates |
@@ -367,6 +404,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | POST | `/api/ssl/certs/{key}/renew` | `ssl:write` | Issue or renew a certificate immediately |
 | GET | `/api/ssl/certs/{key}/download` | `ssl:write` | Download certificate and private key |
 | POST | `/api/ssl/certs/{key}/deploy` | `ssl:write` | Deploy a certificate now |
+| POST | `/api/ssl/test-script` | `ssl:write` | Run the certificate change script once with (possibly unsaved) mapping settings; returns the variable values, exit code and output |
 | GET | `/api/ssl/deploy-targets` | `ssl:read` | List available deployment targets |
 | GET | `/api/ssl/fnos-certs` | `ssl:read` | List fnOS system certificates |
 | GET | `/api/ssl/providers` | `ssl:read` | List supported DNS validation providers |
@@ -450,6 +488,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | POST | `/api/webservice/sites/batch` | `webservice:write` | Bulk site operations: enable, disable, delete, add, remove or replace domains, change some options, or move to another listener; changes are saved only if every site passes validation, and nothing changes if any site fails |
 | GET | `/api/webservice/cache` | `webservice:read` | Entry count and size of the site's response cache (?listener=&site=) |
 | POST | `/api/webservice/cache/purge` | `webservice:write` | Clear the site's response cache: leave path empty to clear everything, otherwise only entries whose path matches (same syntax as cache rule paths, * supported) |
+| POST | `/api/webservice/listeners/{key}/ech/rotate` | `webservice:write` | Rotate the listener's ECH key: the new key takes effect immediately and the previous key keeps decrypting; returns the listener view, where ech.configList is the new config to publish in the HTTPS record |
 | POST | `/api/webservice/import/nginx` | `webservice:write` | Import nginx config |
 | GET | `/api/webservice/settings` | `webservice:read` | Read Web service global settings |
 | GET | `/api/webservice/settings/secrets/totp` | `webservice:write` | View the TOTP secrets of shared users in plain text (indexed by username) |
@@ -657,6 +696,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | POST | `/api/cron/tasks-delete` | `cron:write` | Delete in bulk: Scheduled task |
 | PUT | `/api/cron/tasks-group` | `cron:write` | Set group in bulk: Scheduled task |
 | POST | `/api/cron/tasks/{key}/run` | `cron:write` | Run a scheduled task immediately |
+| POST | `/api/cron/test` | Login sessions only | Run a (possibly unsaved) task once as a test (not recorded in history, no retries); returns the variable values and the request and response or the command output |
 | POST | `/api/cron/parse` | `cron:write` | Parse and preview a Cron expression |
 
 ## Docker management
@@ -831,6 +871,36 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | POST | `/api/storage/files/{key}/rename` | `storage:write` | Rename or move a storage file |
 | DELETE | `/api/storage/files/{key}` | `storage:write` | Delete a storage file |
 
+## rclone Mounts
+
+| Method | Path | Required permission | Description |
+| --- | --- | --- | --- |
+| GET | `/api/rclone/logs` | `rclone:read` | View module runtime logs |
+| GET | `/api/rclone/logs/sources` | `rclone:read` | List all sources of module logs |
+| GET | `/api/rclone/logs/export` | `rclone:read` | Export module logs |
+| DELETE | `/api/rclone/logs` | `rclone:write` | Clear module runtime logs |
+| GET | `/api/rclone/mounts` | `rclone:read` | List Entry |
+| POST | `/api/rclone/mounts` | `rclone:write` | Create Entry |
+| POST | `/api/rclone/mounts/{key}/copy` | `rclone:write` | Duplicate Entry |
+| PUT | `/api/rclone/mounts/{key}` | `rclone:write` | Update Entry |
+| DELETE | `/api/rclone/mounts/{key}` | `rclone:write` | Delete Entry |
+| PUT | `/api/rclone/mounts/{key}/enable` | `rclone:write` | Enable or disable Entry |
+| PUT | `/api/rclone/mounts-order` | `rclone:write` | Reorder Entry |
+| PUT | `/api/rclone/mounts-enable` | `rclone:write` | Enable or disable in bulk: Entry |
+| POST | `/api/rclone/mounts-delete` | `rclone:write` | Delete in bulk: Entry |
+| PUT | `/api/rclone/mounts-group` | `rclone:write` | Set group in bulk: Entry |
+| GET | `/api/rclone/mounts/{key}/secrets` | `rclone:write` | View secrets in plain text |
+| POST | `/api/rclone/mounts/{key}/restart` | `rclone:write` | Restart an rclone mount point |
+| GET | `/api/rclone/settings` | `rclone:read` | Read rclone program settings |
+| PUT | `/api/rclone/settings` | `rclone:write` | Save rclone program settings |
+| GET | `/api/rclone/install` | `rclone:read` | View the install info and progress of a managed program |
+| POST | `/api/rclone/install` | `rclone:write` | Install or update a managed program online |
+| POST | `/api/rclone/install/check` | `rclone:write` | Check a managed program for updates |
+| POST | `/api/rclone/install/rollback` | `rclone:write` | Switch to a saved previous version |
+| DELETE | `/api/rclone/install` | `rclone:write` | Uninstall a managed program |
+| DELETE | `/api/rclone/install/backups/{id}` | `rclone:write` | Delete a saved previous version |
+| POST | `/api/rclone/reset` | `rclone:write` | Restore the module default settings |
+
 ## Notification center
 
 | Method | Path | Required permission | Description |
@@ -865,8 +935,31 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | GET | `/api/notify/event-types` | `notify:read` | Event types that can be subscribed to |
 | GET | `/api/notify/history` | `notify:read` | Recent delivery records |
 | POST | `/api/notify/channels/{key}/test` | `notify:write` | Send a test notification to a channel |
+| POST | `/api/notify/channels/test-webhook` | Login sessions only | Send a test notification with a (possibly unsaved) webhook channel configuration; returns the variable values, the rendered request and the response |
 | GET | `/api/notify/pending` | `notify:read` | Pending notifications |
 | DELETE | `/api/notify/pending` | `notify:write` | Clear pending notifications |
+
+## ntfy
+
+| Method | Path | Required permission | Description |
+| --- | --- | --- | --- |
+| GET | `/api/ntfy/logs` | `ntfy:read` | View module runtime logs |
+| GET | `/api/ntfy/logs/sources` | `ntfy:read` | List all sources of module logs |
+| GET | `/api/ntfy/logs/export` | `ntfy:read` | Export module logs |
+| DELETE | `/api/ntfy/logs` | `ntfy:write` | Clear module runtime logs |
+| GET | `/api/ntfy/server` | `ntfy:read` | Read the ntfy server configuration and status |
+| PUT | `/api/ntfy/server` | `ntfy:write` | Save the ntfy server configuration and start or stop it as needed |
+| GET | `/api/ntfy/server/secrets` | `ntfy:write` | Reveal the admin password and access token |
+| POST | `/api/ntfy/restart` | `ntfy:write` | Restart the ntfy server |
+| GET | `/api/ntfy/settings` | `ntfy:read` | Read ntfy program settings |
+| PUT | `/api/ntfy/settings` | `ntfy:write` | Save ntfy program settings |
+| GET | `/api/ntfy/install` | `ntfy:read` | View the install info and progress of a managed program |
+| POST | `/api/ntfy/install` | `ntfy:write` | Install or update a managed program online |
+| POST | `/api/ntfy/install/check` | `ntfy:write` | Check a managed program for updates |
+| POST | `/api/ntfy/install/rollback` | `ntfy:write` | Switch to a saved previous version |
+| DELETE | `/api/ntfy/install` | `ntfy:write` | Uninstall a managed program |
+| DELETE | `/api/ntfy/install/backups/{id}` | `ntfy:write` | Delete a saved previous version |
+| POST | `/api/ntfy/reset` | `ntfy:write` | Restore the module default settings |
 
 ## Performance
 
@@ -947,9 +1040,12 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 
 | Method | Path | Required permission | Description |
 | --- | --- | --- | --- |
+| GET | `/api/health` | Login-free | Health check |
 | GET | `/api/session` | Any valid token | View the current authenticated identity |
 | GET | `/api/status` | `status:read` | View system and module status |
+| PUT | `/api/system/server-name` | Login sessions only | Set the server name |
 | GET | `/api/system/security` | `system:read` | Get the console security score |
+| PUT | `/api/system/security/ack` | Login sessions only | Ignore or restore hardening reminders |
 | GET | `/api/logs` | `logs:read` | View system logs |
 | GET | `/api/logs/sources` | `logs:read` | List all sources of system logs |
 | GET | `/api/logs/export` | `logs:read` | Export system logs |
@@ -1021,6 +1117,8 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | PUT | `/api/account` | Login sessions only | Change the administrator username and password |
 | POST | `/api/account/sessions/revoke` | Login sessions only | Sign out of all devices |
 | PUT | `/api/account/ui-language` | Login sessions only | Record the admin console language |
+| GET | `/api/account/ui-theme` | Login sessions only | Read the admin UI theme preferences |
+| PUT | `/api/account/ui-theme` | Login sessions only | Save the admin UI theme preferences |
 | POST | `/api/account/password-check` | Login sessions only | Pre-check password strength |
 | GET | `/api/account/password-login` | Login sessions only | Check whether password login is turned off |
 | PUT | `/api/account/password-login` | Login sessions only | Turn administrator password login off or on |
@@ -1038,6 +1136,12 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | POST | `/api/account/totp/disable` | Login sessions only | Disable two-factor authentication |
 
 ## Data structures
+
+### app.healthResp
+
+| Field | Type |
+| --- | --- |
+| `status` | string |
 
 ### backup.LocalFile
 
@@ -1093,6 +1197,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 
 | Field | Type |
 | --- | --- |
+| `effectiveName` | string |
 | `enable` | boolean |
 | `hasPassword` | boolean |
 | `keep` | integer |
@@ -1118,6 +1223,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `apiToken` | string |
 | `edgeIpVersion` | string |
 | `enable` | boolean |
+| `extraArgs` | string |
 | `group` | string |
 | `key` | string |
 | `mode` | string |
@@ -1184,6 +1290,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `group` | string |
 | `key` | string |
 | `line` | string |
+| `proxied` | boolean |
 | `remark` | string |
 | `sub` | string |
 | `ttl` | integer |
@@ -1252,6 +1359,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 
 | Field | Type |
 | --- | --- |
+| `autoFirewall` | boolean |
 | `devName` | string |
 | `dhcp` | boolean |
 | `enable` | boolean |
@@ -1352,6 +1460,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `baseUrl` | string |
 | `disableWebDav` | boolean |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `key` | string |
 | `listenIp` | string |
@@ -1386,6 +1495,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | --- | --- |
 | `access` | `frp.ClientAccess` |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `key` | string |
 | `name` | string |
@@ -1408,10 +1518,23 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `httpsPort` | integer |
 | `subdomainHost` | string |
 
+### frp.ClientProxyStatus
+
+| Field | Type |
+| --- | --- |
+| `err` | string |
+| `localAddr` | string |
+| `name` | string |
+| `plugin` | string |
+| `remoteAddr` | string |
+| `status` | string |
+| `type` | string |
+
 ### frp.ClientSettings
 
 | Field | Type |
 | --- | --- |
+| `extraConfig` | string |
 | `protocol` | string |
 | `quicKeepalivePeriod` | integer |
 | `quicMaxIdleTimeout` | integer |
@@ -1420,6 +1543,23 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `serverPort` | integer |
 | `token` | string |
 | `user` | string |
+
+### frp.ClientStatus
+
+| Field | Type |
+| --- | --- |
+| `error` | string |
+| `proxies` | Array of `frp.ClientProxyStatus` |
+| `running` | boolean |
+
+### frp.ConnSource
+
+| Field | Type |
+| --- | --- |
+| `count` | integer |
+| `first` | Time (RFC 3339) |
+| `ip` | string |
+| `last` | Time (RFC 3339) |
 
 ### frp.ImportRequest
 
@@ -1465,6 +1605,17 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `useCompression` | boolean |
 | `useEncryption` | boolean |
 
+### frp.ProxyConnStats
+
+| Field | Type |
+| --- | --- |
+| `last` | Time (RFC 3339) |
+| `lastMinute` | integer |
+| `minutes` | Array of integer |
+| `recent` | integer |
+| `sources` | Array of `frp.ConnSource` |
+| `total` | integer |
+
 ### frp.Server
 
 | Field | Type |
@@ -1478,6 +1629,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `dashboardPwd` | string |
 | `dashboardUser` | string |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `ipDenyList` | Array of string |
 | `ipDenySets` | Array of string |
@@ -1498,6 +1650,39 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `vhostHttpPort` | integer |
 | `vhostHttpsPort` | integer |
 
+### frp.ServerClientStatus
+
+| Field | Type |
+| --- | --- |
+| `clientId` | string |
+| `clientIp` | string |
+| `disconnectedAt` | integer |
+| `firstConnectedAt` | integer |
+| `hostname` | string |
+| `lastConnectedAt` | integer |
+| `online` | boolean |
+| `runId` | string |
+| `user` | string |
+| `version` | string |
+
+### frp.ServerProxyStatus
+
+| Field | Type |
+| --- | --- |
+| `clientVersion` | string |
+| `conns` | `frp.ProxyConnStats` |
+| `curConns` | integer |
+| `domains` | Array of string |
+| `lastCloseTime` | string |
+| `lastStartTime` | string |
+| `name` | string |
+| `remotePort` | integer |
+| `status` | string |
+| `todayTrafficIn` | integer |
+| `todayTrafficOut` | integer |
+| `type` | string |
+| `user` | string |
+
 ### frp.ServerSettings
 
 | Field | Type |
@@ -1510,6 +1695,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `dashboardPort` | integer |
 | `dashboardPwd` | string |
 | `dashboardUser` | string |
+| `extraConfig` | string |
 | `ipDenyList` | Array of string |
 | `ipDenySets` | Array of string |
 | `ipList` | Array of string |
@@ -1526,6 +1712,36 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `vhostHttpPort` | integer |
 | `vhostHttpsPort` | integer |
 
+### frp.ServerStatus
+
+| Field | Type |
+| --- | --- |
+| `clientList` | Array of `frp.ServerClientStatus` |
+| `clients` | integer |
+| `clientsSupported` | boolean |
+| `curConns` | integer |
+| `error` | string |
+| `proxies` | integer |
+| `proxyList` | Array of `frp.ServerProxyStatus` |
+| `running` | boolean |
+| `timelineStart` | integer |
+| `totalTrafficIn` | integer |
+| `totalTrafficOut` | integer |
+| `version` | string |
+
+### frp.ServerSummary
+
+| Field | Type |
+| --- | --- |
+| `clients` | integer |
+| `curConns` | integer |
+| `error` | string |
+| `proxies` | integer |
+| `running` | boolean |
+| `totalTrafficIn` | integer |
+| `totalTrafficOut` | integer |
+| `version` | string |
+
 ### frp.Settings
 
 | Field | Type |
@@ -1540,6 +1756,13 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `frpc` | `frp.BinaryView` |
 | `frps` | `frp.BinaryView` |
 | `settings` | `frp.Settings` |
+
+### frp.StatusView
+
+| Field | Type |
+| --- | --- |
+| `clients` | Map of `frp.ClientStatus` |
+| `servers` | Map of `frp.ServerSummary` |
 
 ### geoip.Info
 
@@ -1677,11 +1900,39 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `lines` | string |
 | `source` | string |
 
+### hooktest.Result
+
+| Field | Type |
+| --- | --- |
+| `missingStunRules` | Array of string |
+| `script` | `script.Trial` |
+| `vars` | Array of `hooktest.Var` |
+| `webhook` | `webhook.Trial` |
+
+### hooktest.Var
+
+| Field | Type |
+| --- | --- |
+| `name` | string |
+| `sample` | boolean |
+| `value` | string |
+
+### ipsource.DHCPv6Device
+
+| Field | Type |
+| --- | --- |
+| `address` | string |
+| `addrs` | Array of string |
+| `duid` | string |
+| `hostname` | string |
+| `interface` | string |
+
 ### ipsource.Source
 
 | Field | Type |
 | --- | --- |
 | `command` | string |
+| `duid` | string |
 | `enable` | boolean |
 | `interface` | string |
 | `regex` | string |
@@ -1937,8 +2188,11 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 
 | Field | Type |
 | --- | --- |
+| `cipherKey` | string |
+| `cipherMode` | string |
 | `enable` | boolean |
 | `from` | string |
+| `fromName` | string |
 | `group` | string |
 | `host` | string |
 | `insecureSkipVerify` | boolean |
@@ -1990,7 +2244,6 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `backfillHours` | integer |
 | `proxy` | string |
 | `retries` | integer |
-| `serverName` | string |
 
 ### notify.pendingView
 
@@ -2006,15 +2259,27 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `title` | string |
 | `type` | string |
 
-### notify.settingsView
+### notify.testWebhookReq
 
 | Field | Type |
 | --- | --- |
-| `backfillHours` | integer |
-| `hostname` | string |
 | `proxy` | string |
-| `retries` | integer |
-| `serverName` | string |
+| `webhook` | `webhook.Config` |
+
+### ntfy.Server
+
+| Field | Type |
+| --- | --- |
+| `adminPassword` | string |
+| `adminUser` | string |
+| `baseUrl` | string |
+| `behindProxy` | boolean |
+| `enable` | boolean |
+| `extraConfig` | string |
+| `listenIp` | string |
+| `port` | integer |
+| `remark` | string |
+| `token` | string |
 
 ### perf.AlertState
 
@@ -2159,6 +2424,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `targetAddresses` | Array of string |
 | `targetPorts` | string |
 | `udpSessionTimeout` | integer |
+| `upstreamProxy` | string |
 
 ### proc.State
 
@@ -2171,6 +2437,13 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `running` | boolean |
 | `since` | Time (RFC 3339) |
 
+### protoroute.HeaderMatch
+
+| Field | Type |
+| --- | --- |
+| `name` | string |
+| `value` | string |
+
 ### protoroute.Route
 
 | Field | Type |
@@ -2178,12 +2451,14 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `alpn` | Array of string |
 | `disabled` | boolean |
 | `domains` | Array of string |
+| `headers` | Array of `protoroute.HeaderMatch` |
 | `knock` | string |
 | `name` | string |
 | `protocol` | string |
 | `proxyProtocol` | string |
 | `targetAddresses` | Array of string |
 | `targetPort` | integer |
+| `targetWeb` | string |
 
 ### protoroute.Rule
 
@@ -2211,6 +2486,64 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `sniffTimeout` | number |
 | `targetAddresses` | Array of string |
 | `targetPorts` | string |
+| `targetWeb` | string |
+| `upstreamProxy` | string |
+
+### rclone.Mount
+
+| Field | Type |
+| --- | --- |
+| `enable` | boolean |
+| `extraArgs` | string |
+| `group` | string |
+| `key` | string |
+| `mountMode` | string |
+| `mountPoint` | string |
+| `name` | string |
+| `options` | `rclone.Options` |
+| `password` | string |
+| `preset` | string |
+| `readOnly` | boolean |
+| `remark` | string |
+| `rootPath` | string |
+| `skipVerify` | boolean |
+| `type` | string |
+| `url` | string |
+| `username` | string |
+| `vendor` | string |
+
+### rclone.Options
+
+| Field | Type |
+| --- | --- |
+| `allowNonEmpty` | boolean |
+| `allowOther` | boolean |
+| `attrTimeout` | string |
+| `bufferSize` | string |
+| `dirCacheTime` | string |
+| `gid` | string |
+| `networkMode` | boolean |
+| `noModTime` | boolean |
+| `readAhead` | string |
+| `readChunkSize` | string |
+| `uid` | string |
+| `umask` | string |
+| `vfsCacheMaxAge` | string |
+| `vfsCacheMaxSize` | string |
+| `vfsCacheMode` | string |
+| `volName` | string |
+
+### script.Trial
+
+| Field | Type |
+| --- | --- |
+| `durationMs` | integer |
+| `error` | string |
+| `exitCode` | integer |
+| `ok` | boolean |
+| `output` | string |
+| `timedOut` | boolean |
+| `truncated` | boolean |
 
 ### ssl.ACMEConfig
 
@@ -2243,6 +2576,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `acme` | `ssl.ACMEConfig` |
 | `certFile` | string |
 | `certPem` | string |
+| `certUrl` | string |
 | `deploys` | Array of `ssl.Deploy` |
 | `enable` | boolean |
 | `fnosDomain` | string |
@@ -2252,10 +2586,13 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `key` | string |
 | `keyFile` | string |
 | `keyPem` | string |
+| `keyUrl` | string |
 | `mapping` | `ssl.Mapping` |
 | `remark` | string |
 | `source` | string |
 | `updatedAt` | Time (RFC 3339) |
+| `urlHeaders` | string |
+| `urlProxy` | string |
 
 ### ssl.Deploy
 
@@ -2280,6 +2617,13 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `dir` | string |
 | `enable` | boolean |
 | `script` | string |
+
+### ssl.testScriptReq
+
+| Field | Type |
+| --- | --- |
+| `mapping` | `ssl.Mapping` |
+| `remark` | string |
 
 ### storage.Mount
 
@@ -2363,6 +2707,16 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `webhook` | `webhook.Config` |
 | `webhookOnlyOnChange` | boolean |
 
+### stun.testHookReq
+
+| Field | Type |
+| --- | --- |
+| `key` | string |
+| `name` | string |
+| `script` | string |
+| `target` | string |
+| `webhook` | `webhook.Config` |
+
 ### tailscale.Instance
 
 | Field | Type |
@@ -2372,6 +2726,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Array of string |
 | `authKey` | string |
+| `autoFirewall` | boolean |
 | `daemonEnv` | string |
 | `daemonExtraArgs` | string |
 | `enable` | boolean |
@@ -2385,6 +2740,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
+| `serves` | Array of `tailscale.ServeRule` |
 | `socket` | string |
 | `socks5` | string |
 | `stateDir` | string |
@@ -2408,6 +2764,57 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `routes` | Array of string |
 | `rxBytes` | integer |
 | `txBytes` | integer |
+
+### tailscale.ServeApplied
+
+| Field | Type |
+| --- | --- |
+| `funnel` | boolean |
+| `host` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `target` | string |
+
+### tailscale.ServeRule
+
+| Field | Type |
+| --- | --- |
+| `enable` | boolean |
+| `funnel` | boolean |
+| `id` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `remark` | string |
+| `target` | string |
+
+### tailscale.ServeRuleView
+
+| Field | Type |
+| --- | --- |
+| `active` | boolean |
+| `enable` | boolean |
+| `error` | string |
+| `funnel` | boolean |
+| `id` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `remark` | string |
+| `target` | string |
+| `url` | string |
+
+### tailscale.ServeView
+
+| Field | Type |
+| --- | --- |
+| `applied` | Array of `tailscale.ServeApplied` |
+| `busy` | boolean |
+| `dnsName` | string |
+| `error` | string |
+| `rules` | Array of `tailscale.ServeRuleView` |
+| `running` | boolean |
 
 ### tailscale.Settings
 
@@ -2449,6 +2856,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | --- | --- |
 | `clientId` | string |
 | `clientSecret` | string |
+| `identityClaim` | string |
 | `issuer` | string |
 | `key` | string |
 | `name` | string |
@@ -2520,6 +2928,20 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `proxy` | string |
 | `successContent` | Array of string |
 | `timeout` | integer |
+| `url` | string |
+
+### webhook.Trial
+
+| Field | Type |
+| --- | --- |
+| `body` | string |
+| `durationMs` | integer |
+| `error` | string |
+| `headers` | Array of string |
+| `method` | string |
+| `ok` | boolean |
+| `response` | string |
+| `status` | integer |
 | `url` | string |
 
 ### webpage.CheckReport
@@ -2628,6 +3050,25 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `history` | Array of `webservice.ConnView` |
 | `matched` | integer |
 | `total` | integer |
+
+### webservice.ECHKey
+
+| Field | Type |
+| --- | --- |
+| `config` | string |
+| `created` | string |
+| `id` | integer |
+| `privateKey` | string |
+| `publicName` | string |
+
+### webservice.ECHSettings
+
+| Field | Type |
+| --- | --- |
+| `configList` | string |
+| `enable` | boolean |
+| `keys` | Array of `webservice.ECHKey` |
+| `publicName` | string |
 
 ### webservice.ErrorPage
 
@@ -2762,6 +3203,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `accessScheme` | string |
 | `autoFirewall` | boolean |
 | `default` | `webservice.Site` |
+| `ech` | `webservice.ECHSettings` |
 | `enable` | boolean |
 | `http3` | boolean |
 | `httpPort` | integer |
@@ -2776,6 +3218,38 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `remark` | string |
 | `sites` | Array of `webservice.Site` |
 | `tls` | boolean |
+
+### webservice.ListenerView
+
+| Field | Type |
+| --- | --- |
+| `acceptProxyProtocol` | boolean |
+| `accessPort` | integer |
+| `accessScheme` | string |
+| `autoFirewall` | boolean |
+| `default` | `webservice.Site` |
+| `ech` | `webservice.ECHSettings` |
+| `enable` | boolean |
+| `error` | string |
+| `firewall` | string |
+| `firewallFailed` | boolean |
+| `http3` | boolean |
+| `httpPort` | integer |
+| `httpPortMode` | string |
+| `key` | string |
+| `listenIp` | string |
+| `minTls` | string |
+| `name` | string |
+| `network` | string |
+| `plainHttp` | string |
+| `port` | integer |
+| `remark` | string |
+| `running` | boolean |
+| `siteCerts` | Map of Array of `webservice.SiteCert` |
+| `sites` | Array of `webservice.Site` |
+| `stats` | Map of Map of integer |
+| `tls` | boolean |
+| `upstreams` | Map of Array of `webservice.UpstreamStatus` |
 
 ### webservice.Location
 
@@ -2862,15 +3336,19 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `enable` | boolean |
 | `engines` | Array of `webservice.PanelEngine` |
 | `favicon` | string |
+| `foldNet` | boolean |
 | `footer` | string |
 | `footerUrl` | string |
 | `gap` | integer |
 | `group` | string |
 | `groupCount` | boolean |
 | `hideAppName` | boolean |
+| `hideBrand` | boolean |
 | `hideFooter` | boolean |
+| `hideGo` | boolean |
 | `hideLock` | boolean |
 | `hideSkin` | boolean |
+| `homeIcon` | string |
 | `icon` | string |
 | `iconSize` | integer |
 | `key` | string |
@@ -2898,6 +3376,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 
 | Field | Type |
 | --- | --- |
+| `authOnly` | boolean |
 | `name` | string |
 | `url` | string |
 
@@ -2940,6 +3419,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `hideName` | boolean |
 | `icon` | string |
 | `lanUrl` | string |
+| `mdns` | boolean |
 | `name` | string |
 | `sameTab` | boolean |
 | `size` | string |
@@ -3072,6 +3552,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `authUsers` | Array of `webservice.AuthUser` |
 | `autoBanSeconds` | integer |
 | `enable` | boolean |
+| `lanCidrs` | Array of string |
 | `oauthCallbackBase` | string |
 | `oauthProviders` | Array of `thirdauth.Provider` |
 | `oidc` | `webservice.OIDCSettings` |
@@ -3134,6 +3615,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `knock` | string |
 | `knockGrant` | `webservice.KnockGrant` |
 | `knockLan` | boolean |
+| `knockLanCidrs` | Array of string |
 | `lbPolicy` | string |
 | `listDir` | boolean |
 | `locations` | Array of `webservice.Location` |
@@ -3157,6 +3639,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `sendProxyProtocol` | boolean |
 | `shareLinks` | Array of `webservice.ShareLink` |
 | `sharedUsers` | boolean |
+| `spaFallback` | boolean |
 | `statusCode` | integer |
 | `targets` | Array of string |
 | `text` | string |
@@ -3205,6 +3688,14 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `changed` | integer |
 | `moved` | Array of `webservice.SiteMoved` |
 | `unchanged` | integer |
+
+### webservice.SiteCert
+
+| Field | Type |
+| --- | --- |
+| `domain` | string |
+| `name` | string |
+| `notAfter` | Time (RFC 3339) |
 
 ### webservice.SiteMoveTarget
 
@@ -3600,6 +4091,86 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `timeout` | integer |
 | `username` | string |
 
+### wireguard.Instance
+
+| Field | Type |
+| --- | --- |
+| `addresses` | string |
+| `autoFirewall` | boolean |
+| `driver` | string |
+| `enable` | boolean |
+| `forward` | boolean |
+| `group` | string |
+| `ifName` | string |
+| `key` | string |
+| `listenPort` | integer |
+| `masquerade` | boolean |
+| `mtu` | integer |
+| `name` | string |
+| `peers` | Array of `wireguard.Peer` |
+| `privateKey` | string |
+| `publicEndpoint` | string |
+| `remark` | string |
+
+### wireguard.KeyPair
+
+| Field | Type |
+| --- | --- |
+| `privateKey` | string |
+| `publicKey` | string |
+
+### wireguard.Peer
+
+| Field | Type |
+| --- | --- |
+| `allowedIPs` | string |
+| `clientAllowedIPs` | string |
+| `clientDNS` | string |
+| `enable` | boolean |
+| `endpoint` | string |
+| `keepalive` | integer |
+| `name` | string |
+| `presharedKey` | string |
+| `privateKey` | string |
+| `publicKey` | string |
+| `remark` | string |
+
+### wireguard.PeerConfigView
+
+| Field | Type |
+| --- | --- |
+| `config` | string |
+| `name` | string |
+
+### wireguard.PeerStatus
+
+| Field | Type |
+| --- | --- |
+| `endpoint` | string |
+| `lastHandshake` | Time (RFC 3339) |
+| `name` | string |
+| `online` | boolean |
+| `publicKey` | string |
+| `rx` | integer |
+| `tx` | integer |
+
+### wireguard.StatusView
+
+| Field | Type |
+| --- | --- |
+| `enable` | boolean |
+| `error` | string |
+| `iface` | string |
+| `key` | string |
+| `kind` | string |
+| `listenPort` | integer |
+| `name` | string |
+| `notes` | Array of string |
+| `online` | integer |
+| `peers` | Array of `wireguard.PeerStatus` |
+| `publicKey` | string |
+| `status` | string |
+
 ### wol.AgentInfo
 
 | Field | Type |
@@ -3636,6 +4207,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `bemfaTopic` | string |
 | `broadcastIps` | Array of string |
 | `checkAddr` | string |
+| `checkMode` | string |
 | `enable` | boolean |
 | `group` | string |
 | `key` | string |

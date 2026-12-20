@@ -212,6 +212,8 @@
       "geoip": "GeoIP-Datenbank",
       "programs": "Verwaltete Programme",
       "filebrowser": "File-Browser-Daten",
+      "ntfy": "ntfy-Daten",
+      "rclone": "rclone-Daten",
       "config": "Konfigurationsdateien",
       "other": "Sonstiges"
     }

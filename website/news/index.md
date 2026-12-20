@@ -7,6 +7,26 @@ description: Gately 各版本的发布公告与更新说明。
 
 重要版本的发布公告如下，每个版本的完整变更与下载文件见 [GitHub Releases](https://github.com/wangwanjie/gately/releases)。
 
+## [v0.7.7](/news/v0.7.7)
+
+2026 年 12 月 14 日 · Tailscale 实例可管理 Serve / Funnel 规则；DDNS 可从 OpenWrt 的 DHCPv6 租约取得局域网设备的 IPv6 地址；Web 服务新增全局内网网段；网络唤醒支持 ICMP 在线探测；Docker 与存储页面操作更顺手；修复 STUN UDP 会话数不受限制等安全问题，以及 Docker 29 下 nft 崩溃、第三方登录重复回调等问题。
+
+## [v0.7.6](/news/v0.7.6)
+
+2026 年 12 月 9 日 · 新增健康检查接口与主备高可用部署指南；EasyTier、Tailscale 自动放行防火墙，支持 firewalld；WebDAV、FTP 与导航面板链接可在局域网中被发现；frp 显示代理与连接状态；Webhook 与脚本保存前可测试；安全评分可忽略加固提醒；修复泛域名 DDNS 自检误报、多层反代 X-Forwarded-Port 等问题。
+
+## [v0.7.5](/news/v0.7.5)
+
+2026 年 12 月 7 日 · 新增 Homebrew 与 apt（Debian / Ubuntu）安装方式，管理界面支持安装为应用（PWA）；frp、File Browser、ntfy、cloudflared 支持附加配置；Docker Compose 可指定项目目录；导航面板新增访客显示选项与登录后可见的搜索引擎；邮件通知支持发件人名称；修复 WAF drop 返回 200、飞牛重启后应用显示已停止等问题。
+
+## [v0.7.4](/news/v0.7.4)
+
+2026 年 12 月 4 日 · 新增 rclone 挂载，把 WebDAV 网盘挂载为本机磁盘；Web 服务支持加密 SNI（ECH）与单页应用回退；协议分流按请求头分流、直接交给本机 Web 监听；端口转发与协议分流可经代理连接目标；证书可从上游 URL 定时拉取；Bark 推送加密；OIDC 登录可指定身份字段；修复在线升级进度弹窗卡住。
+
+## [v0.7.2](/news/v0.7.2)
+
+2026 年 12 月 3 日 · 新增 ntfy 推送服务托管；全局服务器名称，备份文件名带服务器标识，多台服务器可共用备份目录；证书自动部署到存储挂载点；Docker 网络代理；主题偏好在电脑与手机间同步；导航面板可添加到手机主屏幕；OpenWrt 安装包支持在线升级；修复导入 Lucky 备份后管理界面 403。
+
 ## [v0.7.0](/news/v0.7.0)
 
 2026 年 12 月 1 日 · 管理界面侧边栏按用途重新分组并新增诊断页；概览网卡流量统计；Web 服务出站代理、站点自带 robots.txt 与图标、固定文本与请求头变量；邮件备份；Docker 升级进度横幅与磁盘占用重做；STUN 全局与自有 Webhook 同时生效；计划任务单独的失败通知开关；全局搜索可直达设置项。

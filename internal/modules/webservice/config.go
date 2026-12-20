@@ -105,6 +105,8 @@ type Site struct {
 	CleanURLs bool `json:"cleanUrls"`
 	// NotFoundPage 为文件不存在时返回的页面，相对 Root 的路径，例如 404.html
 	NotFoundPage string `json:"notFoundPage"`
+	// SPAFallback 为单页应用回退：找不到文件且地址不带扩展名时，以 200 返回根目录的 index.html
+	SPAFallback bool `json:"spaFallback"`
 
 	// 导航面板：Panel 为引用的面板 key
 	Panel string `json:"panel"`
@@ -142,6 +144,9 @@ type Site struct {
 	Knock string `json:"knock,omitempty"`
 	// KnockLAN 为 true 时局域网地址（私有地址、链路本地地址，不含回环）无需放行即可访问
 	KnockLAN bool `json:"knockLan,omitempty"`
+	// KnockLANCIDRs 为开启 KnockLAN 时额外视为局域网的地址（IP 或 CIDR），例如 Tailscale、NetBird 等组网的
+	// 100.64.0.0/10：经这类组网的虚拟网卡访问时来源是组网地址，默认不算局域网
+	KnockLANCIDRs []string `json:"knockLanCidrs,omitempty"`
 	// KnockGrant 为放行入口：访客通过本站点的 Gately 认证后为其来源地址登记敲门授权，见 KnockGrant
 	KnockGrant KnockGrant `json:"knockGrant"`
 	// DenyClose 为 true 时，被封禁、IP 访问控制（含路径规则）或国家过滤拒绝的请求不返回 403，
@@ -258,8 +263,11 @@ type Listener struct {
 	// AutoFirewall 为 true 时在本机防火墙（nftables / iptables / ip6tables 的 input 链）放行监听端口
 	// （开启 HTTP/3 时还有同号 UDP 端口）；只放行监听成功的端口，绑定具体地址时只放行发往该地址的连接，
 	// 只监听回环地址时不放行。监听停用、删除或启动失败时撤销。只对 Gately 所在主机的防火墙有效
-	AutoFirewall bool   `json:"autoFirewall"`
-	Sites        []Site `json:"sites"`
+	AutoFirewall bool `json:"autoFirewall"`
+	// ECH 为 Encrypted Client Hello 设置：开启后访客可以加密 ClientHello 中的真实 SNI，见 ech.go
+	// 请求中省略 ech 时沿用已保存的设置（旧脚本与旧版界面修改监听时不会丢失密钥）
+	ECH   *ECHSettings `json:"ech,omitempty"`
+	Sites []Site       `json:"sites"`
 	// Default 在没有站点匹配时使用；未启用时返回 404
 	Default Site   `json:"default"`
 	Remark  string `json:"remark"`
@@ -278,6 +286,9 @@ type Settings struct {
 	// RealPortHeader 为可信代理写入访客源端口的请求头（如 X-Real-Port），为空表示代理不提供端口。
 	// 从请求头取得访客地址时，源端口只能来自这个头；取不到时端口未知，不向后端传递端口头
 	RealPortHeader string `json:"realPortHeader"`
+	// LANCIDRs 为全局额外视为内网的访客网段（IP 或 CIDR），例如 Tailscale、NetBird 等组网使用的 100.64.0.0/10。
+	// 回环、私有与链路本地地址始终算内网；这里的网段同时作用于导航面板的内外网判断与站点准入的“局域网地址无需放行”
+	LANCIDRs []string `json:"lanCidrs"`
 	// AuthSecret 用于签名网页认证 Cookie，首次启动自动生成
 	AuthSecret string `json:"authSecret"`
 	// OAuthProviders 为自建的第三方登录配置
@@ -348,6 +359,27 @@ func uniqueList(in []string) []string {
 // parsePrefixes 解析 IP 或 CIDR 列表。
 func parsePrefixes(list []string) ([]netip.Prefix, error) {
 	return iplist.ParsePrefixes(list)
+}
+
+// 全局内网网段允许的最短前缀：过宽的网段（如 0.0.0.0/0）会让所有访客都算内网，准入站点的局域网免放行随之失效
+const (
+	minLANBits4 = 8
+	minLANBits6 = 16
+)
+
+// normalizeLANCIDRs 规范化全局内网网段：去空白去重，格式错误或网段过宽时报错。
+func normalizeLANCIDRs(list []string) ([]string, []netip.Prefix, error) {
+	list = uniqueList(list)
+	ps, err := parsePrefixes(list)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, p := range ps {
+		if (p.Addr().Is4() && p.Bits() < minLANBits4) || (p.Addr().Is6() && p.Bits() < minLANBits6) {
+			return nil, nil, fmt.Errorf("内网网段 %s 范围过大，IPv4 前缀至少 /%d、IPv6 至少 /%d", p, minLANBits4, minLANBits6)
+		}
+	}
+	return list, ps, nil
 }
 
 // assignSiteKeys 为没有 key 或 key 重复的站点分配新 key。站点的统计、连接与拓扑都按 key 关联，
@@ -557,9 +589,10 @@ func (s *Site) validate(isDefault bool) error {
 		domains = append(domains, d)
 	}
 	s.Domains = domains
-	// 断开连接与固定文本站点不产生错误页，界面也不显示错误页设置；从其他类型切换过来时清掉，
-	// 以免看不见的自定义页面引用挡住页面删除。默认站点的设置还用于未匹配站点的 404，保留
-	if !isDefault && (s.Type == TypeClose || s.Type == TypeText) {
+	// 断开连接站点不产生错误页，界面也不显示错误页设置；从其他类型切换过来时清掉，
+	// 以免看不见的自定义页面引用挡住页面删除。默认站点的设置还用于未匹配站点的 404，保留。
+	// 固定文本站点在请求域名非法（400）或变量暂时无法展开（503）时输出错误页，设置保留（#178）
+	if !isDefault && s.Type == TypeClose {
 		s.ErrorPage = ErrorPageOptions{}
 	}
 	if !isDefault && len(s.Domains) == 0 {

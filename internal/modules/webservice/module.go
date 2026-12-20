@@ -27,6 +27,7 @@ import (
 	"github.com/wangwanjie/gately/internal/geoip"
 	"github.com/wangwanjie/gately/internal/httpx"
 	"github.com/wangwanjie/gately/internal/logbuf"
+	"github.com/wangwanjie/gately/internal/mdns"
 	"github.com/wangwanjie/gately/internal/module"
 	"github.com/wangwanjie/gately/internal/visitors"
 	"github.com/wangwanjie/gately/internal/webauthn"
@@ -150,6 +151,13 @@ func (m *Module) Init(env module.Env) error {
 		m.realIP.set(from, headers, port)
 	}
 	m.auth.shared.set(m.cfg.Settings.AuthUsers, m.cfg.Settings.SSODomains)
+	// 手工编辑配置填入无效或过宽的内网网段时不启用，避免所有访客都被当作内网
+	if _, _, err := normalizeLANCIDRs(m.cfg.Settings.LANCIDRs); err != nil {
+		m.logs.Logger("").Errorf("全局内网网段无效，未启用: %v", err)
+		m.auth.setLANNets(nil)
+	} else {
+		m.auth.setLANNets(m.cfg.Settings.LANCIDRs)
+	}
 	m.refreshAdminPass()
 	// 手工编辑配置填入过短的认证标记密钥时不启用，避免弱密钥被猜出后伪造标记
 	if k := m.cfg.Settings.AuthMarkerKey; k != "" && len(k) < minAuthMarkerKey {
@@ -268,6 +276,7 @@ func (m *Module) Start(ctx context.Context) error {
 	m.ctx = ctx
 	go m.ipListRefresher(ctx)
 	m.syncReplayLocked()
+	m.syncPanelMDNSLocked()
 	if !m.cfg.Settings.Enable {
 		m.logs.Add(logbuf.LevelInfo, "", "Web 服务模块已禁用")
 		return nil
@@ -287,6 +296,7 @@ func (m *Module) Stop() error {
 	for key := range m.runners {
 		m.stopLocked(key)
 	}
+	_ = mdns.Set(panelMDNSOwner, nil)
 	// 同步撤销自动放行，进程退出前关闭端口
 	m.fw.ClearAll()
 	// 监听已全部停止，不再有新的访问，访客审计数据写盘
@@ -447,7 +457,7 @@ type ListenerView struct {
 
 func (m *Module) viewLocked(l *Listener) any {
 	// 站点用户的密码（bcrypt 哈希或尚未转换的明文）不经接口输出，只显示掩码
-	v := ListenerView{Listener: maskListenerUsers(*l), Error: m.errors[l.Key], Stats: map[string]map[string]int64{}, SiteCerts: m.siteCertsLocked(l)}
+	v := ListenerView{Listener: maskECH(maskListenerUsers(*l)), Error: m.errors[l.Key], Stats: map[string]map[string]int64{}, SiteCerts: m.siteCertsLocked(l)}
 	if r, ok := m.runners[l.Key]; ok {
 		v.Running = true
 		t := r.current()
@@ -493,6 +503,10 @@ func (m *Module) Routes(r module.Router) {
 			if err := l.Validate(); err != nil {
 				return err
 			}
+			// ECH 密钥只由服务端维护：沿用已保存的密钥，必要时生成或丢弃
+			if err := prepareECH(old, l); err != nil {
+				return err
+			}
 			return m.checkRefsLocked(l)
 		},
 		// 额外 HTTP 端口不能与其他监听的端口冲突；启用已停用的监听时同样检查
@@ -500,6 +514,12 @@ func (m *Module) Routes(r module.Router) {
 		CheckEnable: func(l *Listener) error { return checkHTTPPortConflict(l, m.cfg.Listeners) },
 		Copy: func(src, dst *Listener) {
 			dst.dropShareLinks()
+			// 副本生成自己的 ECH 密钥，不与模板共用私钥
+			if dst.ECH == nil {
+				e := src.echOf()
+				dst.ECH = &ECHSettings{Enable: e.Enable, PublicName: e.PublicName}
+			}
+			dst.ECH.fresh = true
 			// 副本中仍为掩码的站点用户密码沿用模板的值
 			m.restoreListenerUsers(src, dst)
 			// 找不到原密码时保持掩码，保存副本时由校验提示重新填写
@@ -520,6 +540,8 @@ func (m *Module) Routes(r module.Router) {
 	m.registerUsers(r)
 	m.registerBatch(r)
 	m.registerCache(r)
+	r.HandleFunc("POST /listeners/{key}/ech/rotate", m.handleECHRotate)
+	module.DocOf(r, "POST /listeners/{key}/ech/rotate", module.Doc{Summary: "轮换监听器的 ECH 密钥：新密钥立即生效，上一把密钥继续接受解密；返回监听视图，其中 ech.configList 为需要发布到 HTTPS 记录的新配置", Resp: &ListenerView{}})
 	r.HandleFunc("POST /import/nginx", m.handleImportNginx)
 	r.HandleFunc("GET /settings", func(w http.ResponseWriter, req *http.Request) {
 		m.mu.Lock()
@@ -633,6 +655,12 @@ func (m *Module) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "%v", err)
 		return
 	}
+	lanCIDRs, _, err := normalizeLANCIDRs(s.LANCIDRs)
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "%v", err)
+		return
+	}
+	s.LANCIDRs = lanCIDRs
 	from, headers, err := normalizeRealIP(s.RealIPFrom, s.RealIPHeaders)
 	if err != nil {
 		httpx.Error(w, http.StatusBadRequest, "%v", err)
@@ -742,6 +770,8 @@ func (m *Module) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	// 真实 IP 在每个请求进入时判断，替换设置即可生效，不需要重新监听
 	m.realIP.set(s.RealIPFrom, s.RealIPHeaders, s.RealPortHeader)
+	// 全局内网网段同样在每个请求判断时读取，替换即生效
+	m.auth.setLANNets(s.LANCIDRs)
 	// 可信代理在监听层校验 PROXY 协议来源，变化时接收 PROXY 协议的监听器需要重新监听；
 	// 其余设置只需热替换站点表，避免断开正经由这些监听器访问的管理界面（包括本次保存请求）
 	trustedChanged := !slices.Equal(old.TrustedProxies, s.TrustedProxies)
@@ -760,6 +790,8 @@ func (m *Module) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		m.restartLocked(l.Key)
 	}
+	// 停用或启用 Web 服务时同步撤销或恢复面板链接的局域网广播
+	m.syncPanelMDNSLocked()
 	s.AuthSecret = ""
 	s.AuthMarkerKey = crud.Mask(s.AuthMarkerKey)
 	for i := range s.OAuthProviders {

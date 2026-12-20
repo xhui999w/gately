@@ -23,6 +23,7 @@ import (
 	"github.com/wangwanjie/gately/internal/logbuf"
 	"github.com/wangwanjie/gately/internal/luckyimport"
 	"github.com/wangwanjie/gately/internal/resolver"
+	"github.com/wangwanjie/gately/internal/servername"
 	"github.com/wangwanjie/gately/internal/version"
 )
 
@@ -51,7 +52,7 @@ func (a *App) handleBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="`+backup.Name(now, false)+`"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+backup.Name(backup.ServerLabel(), now, false)+`"`)
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(data)
 	a.sysLogs.Add(logbuf.LevelInfo, "system", "已导出配置备份")
@@ -232,10 +233,15 @@ func (a *App) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 	if demo.Enabled() {
 		host, configDir = "gately-demo", "/data"
 	}
+	// serverName 为生效的服务器名称（自定义名称优先，否则为主机名），customServerName 为自定义的原值
+	name := servername.Get()
+	if demo.Enabled() {
+		name = host
+	}
 	httpx.OK(w, map[string]any{
 		"version": version.Version, "commit": version.Commit, "buildDate": version.BuildDate,
 		"goVersion": runtime.Version(), "os": runtime.GOOS, "arch": runtime.GOARCH,
-		"hostname": host, "pid": os.Getpid(), "startTime": a.startTime, "configDir": configDir,
+		"hostname": host, "serverName": name, "customServerName": servername.Custom(), "pid": os.Getpid(), "startTime": a.startTime, "configDir": configDir,
 		"goroutines": runtime.NumGoroutine(), "memSys": ms.Sys, "memAlloc": ms.Alloc,
 		"numCPU": runtime.NumCPU(), "maxProcs": runtime.GOMAXPROCS(0), "timeZone": time.Local.String(),
 		"inDocker": fileExists("/.dockerenv"), "selfUpgrade": a.upgradeSupport(), "build": a.buildProfile(),
@@ -276,7 +282,7 @@ type luckyBase struct {
 // viaToken 为 true（请求来自 API 令牌）时一项都不导入：这些设置（仅内网访问、DNS 服务器、登录失败上限、
 // 会话有效期、后台第三方登录的允许列表与跳过两步验证）在 /api/system/settings 下只允许登录会话修改，
 // 导入不能成为令牌绕过这条限制的途径。
-func (a *App) importLuckyBase(doc luckyimport.Document, opts luckyimport.Options, viaToken bool) *luckyimport.Report {
+func (a *App) importLuckyBase(doc luckyimport.Document, opts luckyimport.Options, viaToken bool, clientIP string, viaGateway bool) *luckyimport.Report {
 	if _, ok := doc["AdminWebListenPort"]; !ok {
 		return nil
 	}
@@ -291,8 +297,17 @@ func (a *App) importLuckyBase(doc luckyimport.Document, opts luckyimport.Options
 	}
 	rep := &luckyimport.Report{Module: "settings", Title: "全局设置", Found: 1, Imported: 1}
 	s := a.settingsSnapshot()
-	if lb.AllowInternetaccess != nil {
-		s.LANOnly = !*lb.AllowInternetaccess
+	if lb.AllowInternetaccess != nil && *lb.AllowInternetaccess {
+		s.LANOnly = false
+	} else if lb.AllowInternetaccess != nil && !s.LANOnly {
+		// 仅限内网会让来源为公网地址（IPv6 公网地址、域名、反代）的访问直接得到 403。
+		// 只有当前导入请求本身来自内网地址时才开启，否则导入后管理员自己也进不去
+		if !viaGateway && isPrivate(clientIP) {
+			s.LANOnly = true
+			rep.Warnings = append(rep.Warnings, "原配置关闭了「允许外网访问」，已开启「仅限内网访问」：公网地址（包括 IPv6 公网地址、域名与反向代理的来源）访问管理界面会返回 403，可在设置中关闭")
+		} else {
+			rep.Warnings = append(rep.Warnings, "原配置关闭了「允许外网访问」，当前不是从内网地址导入，未开启「仅限内网访问」，如需限制请在设置中手动开启")
+		}
 	}
 	if lb.MaxConsecutiveLoginFailures > 0 && lb.MaxConsecutiveLoginFailures <= 100 {
 		s.MaxLoginFailures = lb.MaxConsecutiveLoginFailures
@@ -369,12 +384,12 @@ func (a *App) importLuckyBase(doc luckyimport.Document, opts luckyimport.Options
 		return rep
 	}
 	a.settingsMu.Lock()
-	if a.opts.Listen != "" {
-		s.Listen = a.fileListen
-	}
-	err := a.store.Save(settingsName, s)
+	err := a.store.Save(settingsName, a.forFile(s))
 	if a.opts.Listen != "" {
 		s.Listen = a.settings.Listen
+	}
+	if a.opts.SafePath != "" {
+		s.SafePath = a.settings.SafePath
 	}
 	if err == nil {
 		a.settings = s

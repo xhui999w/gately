@@ -117,7 +117,7 @@ func setupUpgrade(t *testing.T) string {
 	}
 	oldGOOS, oldExe, oldMarkers, oldVer, oldAPI := upgradeGOOS, upgradeExecutable, containerMarkers, version.Version, releaseAPI
 	oldReleases, oldAdvisories := releasesAPI, advisoriesAPI
-	oldPkgExe, oldOpkg, oldApk := packagedExecutable, opkgControlFile, apkInstalledDB
+	oldPkgExe, oldOpkg, oldApk, oldDpkg := packagedExecutable, opkgControlFile, apkInstalledDB, dpkgListFile
 	oldKeys, oldLook, oldRun := upgradeTrustedKeys, upgradeLookPath, runPackageInstaller
 	upgradeLookPath = func(name string) (string, error) { return "/usr/bin/" + name, nil }
 	// 默认信任测试密钥，签名用例用 testReleaseKey 签名
@@ -134,9 +134,10 @@ func setupUpgrade(t *testing.T) string {
 	}
 	opkgControlFile = filepath.Join(dir, "opkg", "gately.control")
 	apkInstalledDB = filepath.Join(dir, "apk", "installed")
+	dpkgListFile = filepath.Join(dir, "dpkg", "gately.list")
 	t.Cleanup(func() {
 		upgradeGOOS, upgradeExecutable, containerMarkers, version.Version, releaseAPI = oldGOOS, oldExe, oldMarkers, oldVer, oldAPI
-		packagedExecutable, opkgControlFile, apkInstalledDB = oldPkgExe, oldOpkg, oldApk
+		packagedExecutable, opkgControlFile, apkInstalledDB, dpkgListFile = oldPkgExe, oldOpkg, oldApk, oldDpkg
 		releasesAPI, advisoriesAPI = oldReleases, oldAdvisories
 		upgradeTrustedKeys, upgradeLookPath, runPackageInstaller = oldKeys, oldLook, oldRun
 	})
@@ -492,6 +493,44 @@ func TestUpgradeUnsupported(t *testing.T) {
 	}
 }
 
+// Homebrew 安装的程序（位于 Cellar 中）在 macOS 与 Linux 上都拒绝在线升级与上传升级包，提示用 brew upgrade。
+func TestUpgradeHomebrew(t *testing.T) {
+	setupUpgrade(t)
+	cellar := filepath.Join(t.TempDir(), "Cellar", "gately", "0.1.0", "bin")
+	if err := os.MkdirAll(cellar, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(cellar, "gately")
+	if err := os.WriteFile(exe, []byte("old-binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// brew 把 <前缀>/bin/gately 链接到 Cellar，程序经链接启动
+	link := filepath.Join(t.TempDir(), "gately")
+	if err := os.Symlink(exe, link); err != nil {
+		t.Fatal(err)
+	}
+	upgradeExecutable = func() (string, error) { return link, nil }
+	_, srv, c := loginApp(t)
+	for _, goos := range []string{"linux", "darwin"} {
+		upgradeGOOS = goos
+		code, body := doJSON(t, c, "GET", srv.URL+"/api/system/info", nil)
+		if code != 200 || !bytes.Contains(body, []byte(`"reason":"homebrew"`)) {
+			t.Fatalf("%s 上 Homebrew 安装应提示用 brew 升级: %d %s", goos, code, body)
+		}
+		code, body = doJSON(t, c, "POST", srv.URL+"/api/system/upgrade", nil)
+		if code != http.StatusConflict || !bytes.Contains(body, []byte("brew upgrade")) {
+			t.Fatalf("%s 上 Homebrew 安装在线升级应返回 409: %d %s", goos, code, body)
+		}
+		code, _ = uploadFiles(t, c, srv.URL+"/api/system/upgrade/upload", "file", map[string][]byte{"gately": fakeBinary("v0.2.0")})
+		if code != http.StatusConflict {
+			t.Fatalf("%s 上 Homebrew 安装应拒绝上传升级包，实际 %d", goos, code)
+		}
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "old-binary" {
+		t.Fatal("拒绝升级时不应改动 Cellar 中的程序")
+	}
+}
+
 // 定制构建拒绝在线升级（会装回完整版本），提示到 build.gately.cn 生成；上传升级包仍然可用。
 func TestUpgradeCustomBuild(t *testing.T) {
 	exe := setupUpgrade(t)
@@ -570,6 +609,27 @@ func TestUpgradeOpenWrtPackage(t *testing.T) {
 		t.Fatalf("没有 opkg 命令时应提示手动安装，实际 %q", r)
 	}
 
+	// deb 安装包：dpkg 的包信息目录里有 gately.list
+	_ = os.Remove(opkgControlFile)
+	_ = os.Remove(apkInstalledDB)
+	_ = os.MkdirAll(filepath.Dir(dpkgListFile), 0o755)
+	_ = os.WriteFile(dpkgListFile, []byte("/usr/bin/gately\n"), 0o644)
+	if r := reason(); r != upgradeReasonDpkg {
+		t.Fatalf("没有 dpkg 命令时应提示用 apt 升级，实际 %q", r)
+	}
+	upgradeLookPath = func(name string) (string, error) { return "/usr/bin/" + name, nil }
+	if r := reason(); r != "" {
+		t.Fatalf("有 dpkg 命令时应支持在线升级，实际原因 %q", r)
+	}
+	if code, _ := uploadFiles(t, c, srv.URL+"/api/system/upgrade/upload", "file", map[string][]byte{"gately": []byte("x")}); code != http.StatusConflict {
+		t.Fatalf("deb 部署应拒绝上传升级，实际 %d", code)
+	}
+	_ = os.WriteFile(opkgControlFile, []byte("Package: gately\n"), 0o644)
+	upgradeLookPath = func(string) (string, error) { return "", errors.New("not found") }
+	if r := reason(); r != upgradeReasonOpkg {
+		t.Fatalf("没有 opkg 命令时应提示手动安装，实际 %q", r)
+	}
+
 	// 程序不在安装包路径时（另行手动部署的副本）仍可在线升级
 	packagedExecutable += ".pkg"
 	if r := reason(); r != "" {
@@ -579,18 +639,27 @@ func TestUpgradeOpenWrtPackage(t *testing.T) {
 
 // 安装包部署的在线升级：下载对应架构的 ipk / apk，核对校验值后交给 opkg / apk 安装，不替换可执行文件。
 func TestUpgradeOpenWrtPackageOnline(t *testing.T) {
-	for _, tc := range []struct{ mgr, ext string }{{upgradeReasonOpkg, "ipk"}, {upgradeReasonApk, "apk"}} {
+	// deb 安装包与 Linux 压缩包同名（gately_<标签>_linux_<Go 架构>.deb），OpenWrt 安装包带 openwrt 字样
+	for _, tc := range []struct{ mgr, ext, name string }{
+		{upgradeReasonOpkg, "ipk", "gately_v0.2.0_openwrt_%s.ipk"},
+		{upgradeReasonApk, "apk", "gately_v0.2.0_openwrt_%s.apk"},
+		{upgradeReasonDpkg, "deb", "gately_v0.2.0_linux_%s.deb"},
+	} {
 		t.Run(tc.mgr, func(t *testing.T) {
 			exe := setupUpgrade(t)
-			if tc.mgr == upgradeReasonOpkg {
+			switch tc.mgr {
+			case upgradeReasonOpkg:
 				_ = os.MkdirAll(filepath.Dir(opkgControlFile), 0o755)
 				_ = os.WriteFile(opkgControlFile, []byte("Package: gately\n"), 0o644)
-			} else {
+			case upgradeReasonApk:
 				_ = os.MkdirAll(filepath.Dir(apkInstalledDB), 0o755)
 				_ = os.WriteFile(apkInstalledDB, []byte("P:gately\nV:0.1.0-r1\n"), 0o644)
+			default:
+				_ = os.MkdirAll(filepath.Dir(dpkgListFile), 0o755)
+				_ = os.WriteFile(dpkgListFile, []byte("/usr/bin/gately\n"), 0o644)
 			}
 			pkg := []byte("fake-package-" + tc.ext)
-			fakeReleaseNamed(t, "v0.2.0", fmt.Sprintf("gately_v0.2.0_openwrt_%s.%s", upgradeGOARCH, tc.ext), pkg, "", nil)
+			fakeReleaseNamed(t, "v0.2.0", fmt.Sprintf(tc.name, upgradeGOARCH), pkg, "", nil)
 			var gotMgr, gotPath string
 			var gotData []byte
 			runPackageInstaller = func(mgr, path string) (string, error) {
@@ -653,8 +722,9 @@ func TestRunPackageInstallerCmd(t *testing.T) {
 		t.Skip("依赖 sh")
 	}
 	bin := t.TempDir()
-	script := "#!/bin/sh\necho \"args: $*\"\n[ \"$1\" = add ] && exit 3\nexit 0\n"
-	for _, n := range []string{"opkg", "apk"} {
+	// 失败时一并输出 GATELY_SELF_UPGRADE，确认 deb 安装脚本能据此跳过重启
+	script := "#!/bin/sh\necho \"args: $* self=$GATELY_SELF_UPGRADE\"\n[ \"$1\" = add ] && exit 3\n[ \"$1\" = --force-confold ] && exit 4\nexit 0\n"
+	for _, n := range []string{"opkg", "apk", "dpkg"} {
 		if err := os.WriteFile(filepath.Join(bin, n), []byte(script), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -663,12 +733,12 @@ func TestRunPackageInstallerCmd(t *testing.T) {
 	for _, tc := range []struct {
 		mgr, want string
 		fail      bool
-	}{{"opkg", "args: install ", false}, {"apk", "args: add --allow-untrusted ", true}} {
+	}{{"opkg", "args: install ", false}, {"apk", "args: add --allow-untrusted ", true}, {"dpkg", "args: --force-confold -i ", true}} {
 		pkg := filepath.Join(t.TempDir(), "gately-test."+packageExt(tc.mgr))
 		_ = os.WriteFile(pkg, []byte("x"), 0o644)
 		out, err := runPackageInstallerCmd(tc.mgr, pkg)
 		// 成功时日志由 sh 删除（本进程可能已被安装脚本停掉），只有失败才带出输出
-		if (tc.fail && !strings.Contains(out, tc.want+pkg)) || (err != nil) != tc.fail {
+		if (tc.fail && !strings.Contains(out, tc.want+pkg+" self=1")) || (err != nil) != tc.fail {
 			t.Fatalf("%s: out=%q err=%v", tc.mgr, out, err)
 		}
 		if _, statErr := os.Stat(pkg); !os.IsNotExist(statErr) {

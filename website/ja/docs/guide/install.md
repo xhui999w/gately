@@ -43,6 +43,32 @@ services:
 
 イメージには `sh`、`bash`、`curl` が含まれているため、一般的な通知スクリプトはそのまま実行できます。
 
+## Debian / Ubuntu（apt） {#apt}
+
+Debian、Ubuntu とその派生ディストリビューション（amd64、arm64、armhf、riscv64）では、apt リポジトリからインストールできます。次の 1 コマンドでリポジトリの追加とインストールが完了します。
+
+```bash
+curl -fsSL https://gately.cn/apt/setup.sh | sudo sh
+```
+
+スクリプトはリポジトリの署名用公開鍵を `/etc/apt/keyrings/gately.gpg` に保存し、`/etc/apt/sources.list.d/gately.list` を作成してから `apt-get install gately` を実行します。環境変数 `GATELY_NO_INSTALL=1`（`curl ... | sudo GATELY_NO_INSTALL=1 sh`）を付けると、リポジトリの追加だけを行います。手動で追加することもできます。
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://gately.cn/apt/gately.gpg | sudo tee /etc/apt/keyrings/gately.gpg >/dev/null
+echo "deb [signed-by=/etc/apt/keyrings/gately.gpg] https://gately.cn/apt stable main" | sudo tee /etc/apt/sources.list.d/gately.list
+sudo apt update && sudo apt install gately
+```
+
+- インストール後、systemd サービス `gately` が登録され、すぐに起動して起動時に自動で開始します。管理画面は `http://<サーバーのアドレス>:16680` です。プログラムは `/usr/bin/gately`、設定ディレクトリは `/etc/gately` にあり、状態とログは `systemctl status gately` と `journalctl -u gately` で確認できます。
+- アップグレード：`sudo apt update && sudo apt upgrade` を実行します。稼働中のサービスは自動で再起動し、自動起動を無効にしていたサービスは無効のままです。「バージョン情報」ページから[オンラインアップグレード](#online-upgrade)することもできます。
+- アンインストール：`sudo apt remove gately` でサービスを停止してプログラムを削除します。設定ディレクトリ `/etc/gately` には証明書の秘密鍵とすべての設定が入っており、`apt remove` と `apt purge` のどちらでも残ります。不要になったら `sudo rm -rf /etc/gately` を実行してください。
+- リポジトリを追加せずに使う場合は、[ダウンロードページ](/ja/download)の Debian / Ubuntu グループから `gately_<バージョン>_linux_<アーキテクチャ>.deb`（`arm` は armhf に対応）をダウンロードし、`sudo apt install ./gately_<バージョン>_linux_amd64.deb` でインストールします。
+- 以前に `gately service install` でサービスを登録している場合、インストール時に `/etc/systemd/system/gately.service` の削除を促すメッセージが表示されます。削除するまではそのサービスファイルが優先され、元の場所のプログラムが引き続き動作します。
+- コンテナや WSL など systemd のない環境ではプログラムだけがインストールされるため、`gately -c /etc/gately` を自分で実行してください。
+
+リポジトリに残るのはアーキテクチャごとに最新の 3 バージョンです。それより前のバージョンに戻す場合は、[GitHub Releases](https://github.com/wangwanjie/gately/releases) から `.deb` をダウンロードしてインストールしてください。
+
 ## バイナリ
 
 1. [ダウンロードページ](/ja/download) から使用するプラットフォーム向けのアーカイブを取得します。対応は Linux（amd64 / arm64 / arm / mips / mipsle / riscv64）、macOS、Windows、FreeBSD です。
@@ -133,8 +159,31 @@ apk add --allow-untrusted ./luci-app-gately_<バージョン>_openwrt_all.apk
 - サービスの開始・停止・再起動、自動起動の有効化・無効化；
 - Gately の管理画面をワンクリックで開く（グローバル設定のセキュリティ入口もリンクに含まれます）；
 - 管理画面のポートを設定する。ポートは `/etc/config/gately` に保存され、入力するとグローバル設定の待ち受けアドレスのポートを置き換えます（ループバックや LAN アドレスなどのホスト部分はそのまま）。ポートの競合や設定ミスで管理画面が開けないときにここで戻せます。空欄ならグローバル設定に従います。
+- セキュリティエントランスを設定する。入力するとグローバル設定のセキュリティエントランスを置き換え、訪問者はまずそのパスを開かないとログインページに到達できません。空欄ならグローバル設定に従います。ページには常に有効なエントランスが表示され、Gately 側で変更した内容は保存されて、この欄を空にすると有効になります。
 
 その他の機能は引き続き Gately の管理画面で設定します。アプリは LuCI の言語設定に従い、簡体字中国語、繁体字中国語、英語、日本語、韓国語、ドイツ語、フランス語、スペイン語、ロシア語、ポルトガル語（ブラジル）に対応しています。アンインストールするときは先に `opkg remove luci-app-gately` または `apk del luci-app-gately` を実行し、そのあと gately を削除します。
+
+## Homebrew（macOS / Linux） {#homebrew}
+
+macOS（Apple シリコンと Intel）および Linux（x86_64 / arm64）では、Homebrew で Gately をインストールし、バックグラウンドサービスとして実行できます。
+
+```bash
+brew install vanjayak/tap/gately
+brew services start gately
+```
+
+- `brew services` は現在のユーザーとして Gately を実行し、ログイン時に自動起動して、クラッシュ後も復帰させます。管理画面は `http://localhost:16680`、初期アカウントは `admin`、パスワードは `gately.cn` です。
+- 設定ディレクトリは `$(brew --prefix)/var/gately`、サービスの出力は `$(brew --prefix)/var/log/gately.log` に書き込まれます。サービスを使わずに実行するには `gately -c "$(brew --prefix)/var/gately"` を実行します。
+- formula が入れるバイナリはリリースページと同じものです。macOS 版は Developer ID で署名され、Apple の公証を受けています。
+- アップグレードは `brew upgrade gately` を実行し、続けて `brew services restart gately` を実行します。設定は保持されます。「バージョン情報」ページのオンラインアップグレードと「アップグレードパッケージをアップロード」は Homebrew 導入には適用されず、brew を使うよう案内が表示されます。
+- アンインストールは `brew services stop gately` と `brew uninstall gately` を実行します。設定ディレクトリは残るため、不要になったら自分で削除してください。
+- macOS では一般ユーザーでも 80、443 などのポートで待ち受けできます。Linux で 1024 未満のポートを使うには権限（capability）が必要で、アップグレードのたびに次のコマンドを再実行します。
+
+```bash
+sudo setcap cap_net_bind_service=+ep "$(readlink -f "$(brew --prefix)/opt/gately/bin/gately")"
+```
+
+root として実行する場合は、`sudo gately service install` でシステムサービスを登録します（[自動起動](#service)を参照）。サービスは `$(brew --prefix)/opt/gately/bin/gately` を指し、このパスはバージョンが変わっても変化しないため、アップグレード後も動作します。Homebrew のディレクトリは現在のユーザーの所有なので、このコマンドは権限昇格のリスクを警告します。多くの環境では `brew services` の利用をおすすめします。
 
 ## fnOS ネイティブアプリ {#fnos}
 
@@ -184,7 +233,7 @@ apk add --allow-untrusted ./luci-app-gately_<バージョン>_openwrt_all.apk
 | インストール方法 | コマンド |
 | --- | --- |
 | Docker | `docker exec -it gately gately reset-password` |
-| systemd | `sudo gately reset-password` |
+| systemd / apt | `sudo gately reset-password` |
 | OpenWrt / iStoreOS | `gately reset-password` |
 | fnOS | `sudo gately reset-password` |
 | その他 | `./gately reset-password -c <設定ディレクトリ>` |
@@ -220,6 +269,8 @@ GitHub への接続が不安定な場合は、「バージョン情報」ペー�
 
 OpenWrt の `.ipk` / `.apk` パッケージでインストールした Gately もオンラインでアップグレードできます。対応アーキテクチャの `gately_<バージョン>_openwrt_<アーキテクチャ>.ipk` または `.apk` をダウンロードし、上記と同じく署名と SHA-256 を検証してから `opkg install` または `apk add --allow-untrusted` に渡します。パッケージのスクリプトがサービスを再起動し、パッケージマネージャーの版数記録も正しく保たれ、設定は保持されます。この方式では「アップグレードパッケージのアップロード」は使えません。オフラインの場合はパッケージを自分でダウンロードし、パッケージマネージャーでインストールしてください。
 
+deb パッケージ（[apt リポジトリ](#apt)またはダウンロードした `.deb`）でインストールした Gately もオンラインでアップグレードできます。対応アーキテクチャの `gately_<バージョン>_linux_<アーキテクチャ>.deb` をダウンロードし、上記と同じく署名と SHA-256 を検証してから `dpkg -i` に渡します。インストール後にサービスが自動で再起動し、apt に記録されたバージョンと実際に動作しているバージョンが一致し、設定は保持されます。この方式でも「アップグレードパッケージのアップロード」は使えません。オフラインの場合は `.deb` をダウンロードし、`sudo apt install ./<ファイル名>` でインストールしてください。
+
 [カスタムビルド](/ja/docs/modules/#custom-build)ではオンラインアップグレードを利用できません。オンラインアップグレードがダウンロードするのは完全版で、取り除いたモジュールが戻ってしまうためです。新しいバージョンが出たら [build.gately.cn](https://build.gately.cn) で同じオプション（「バージョン情報」ページのリンクに含まれています）のまま生成し直し、「アップグレードパッケージをアップロード」でアップグレードしてください。Docker のカスタムイメージは新しいタグを pull するだけです。
 
 オンラインアップグレードは管理者が操作したときだけ実行され、Gately が自動でダウンロードやインストールを行うことはありません。新しいバージョンが起動しない場合は、残しておいた旧バージョンで手動でロールバックできます（systemd の例）。
@@ -235,6 +286,8 @@ systemctl restart gately
 
 - Docker：新しいイメージを `docker pull` してからコンテナを再作成します（設定ディレクトリをマウントしたままにしておけば問題ありません）。
 - fnOS：アプリセンターで新しい `.fpk` を手動インストールします。設定は保持されます。
+- Debian / Ubuntu（apt）：`sudo apt update && sudo apt upgrade` を実行します。設定は保持されます（[Debian / Ubuntu](#apt) を参照）。
+- Homebrew：`brew upgrade gately` を実行し、続けて `brew services restart gately` を実行します。設定は保持されます（[Homebrew](#homebrew) を参照）。
 - OpenWrt パッケージ：新しい `.ipk` / `.apk` をダウンロードして `opkg install` / `apk add --allow-untrusted` を実行します。設定は保持されます（[OpenWrt](#openwrt) を参照）。
 - Windows、macOS、FreeBSD：実行ファイルを置き換えて、サービスを再起動します。
 

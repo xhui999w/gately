@@ -38,6 +38,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `tailscale` | Tailscale 组网 | `tailscale:read`、`tailscale:write` |
 | `netbird` | NetBird 组网 | `netbird:read`、`netbird:write` |
 | `easytier` | EasyTier 组网 | `easytier:read`、`easytier:write` |
+| `wireguard` | WireGuard 组网 | `wireguard:read`、`wireguard:write` |
 | `frp` | frp 内网穿透 | `frp:read`、`frp:write` |
 | `cloudflared` | Cloudflare 隧道 | `cloudflared:read`、`cloudflared:write` |
 | `ssl` | SSL 证书 | `ssl:read`、`ssl:write` |
@@ -54,7 +55,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `smb` | SMB 服务 | `smb:read`、`smb:write` |
 | `filebrowser` | File Browser | `filebrowser:read`、`filebrowser:write` |
 | `storage` | 存储挂载 | `storage:read`、`storage:write` |
+| `rclone` | rclone 挂载 | `rclone:read`、`rclone:write` |
 | `notify` | 通知中心 | `notify:read`、`notify:write` |
+| `ntfy` | ntfy | `ntfy:read`、`ntfy:write` |
 | `perf` | 性能监控 | `perf:read`、`perf:write` |
 | `nettools` | 网络诊断 | `nettools:read`、`nettools:write` |
 | `backup` | 配置备份 | `backup:read`、`backup:write` |
@@ -133,7 +136,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | PUT | `/api/ddns/tasks/{key}/records-layout` | `ddns:write` | 调整任务内解析记录的顺序与分组 |
 | GET | `/api/ddns/providers` | `ddns:read` | 列出支持的 DNS 服务商及其所需参数 |
 | GET | `/api/ddns/netinterfaces` | `ddns:read` | 列出本机网卡及地址 |
+| GET | `/api/ddns/dhcpv6-leases` | `ddns:read` | 列出 OpenWrt 上 odhcpd 当前的 DHCPv6 租约设备（按 DUID 汇总） |
 | POST | `/api/ddns/iptest` | `ddns:write` | 测试获取公网 IP |
+| POST | `/api/ddns/test-webhook` | 仅登录会话 | 用（可以尚未保存的）任务配置测试调用一次 Webhook，返回变量取值、渲染后的请求与响应 |
 | GET | `/api/ddns/defaults` | `ddns:read` | 读取 DDNS 默认值 |
 | GET | `/api/ddns/settings` | `ddns:read` | 读取 DDNS 全局设置 |
 | PUT | `/api/ddns/settings` | `ddns:write` | 保存 DDNS 全局设置 |
@@ -160,6 +165,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/stun/netinterfaces` | `stun:read` | 列出本机网卡及地址 |
 | GET | `/api/stun/settings` | `stun:read` | 读取 STUN 全局设置 |
 | PUT | `/api/stun/settings` | `stun:write` | 保存 STUN 全局设置 |
+| POST | `/api/stun/test-hook` | 仅登录会话 | 用（可以尚未保存的）配置测试调用一次 Webhook 或执行一次脚本，返回变量取值、请求与响应或脚本输出 |
 
 ## Tailscale 组网
 
@@ -184,6 +190,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/tailscale/instances/{key}/status` | `tailscale:read` | 查看 Tailscale 实例的连接状态 |
 | POST | `/api/tailscale/instances/{key}/restart` | `tailscale:write` | 重启 Tailscale 实例 |
 | POST | `/api/tailscale/instances/{key}/logout` | `tailscale:write` | 退出 Tailscale 实例的登录 |
+| GET | `/api/tailscale/instances/{key}/serve` | `tailscale:read` | 查看实例的 Serve / Funnel 规则与生效情况 |
+| PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | 保存实例的 Serve / Funnel 规则并应用 |
 | GET | `/api/tailscale/settings` | `tailscale:read` | 读取 Tailscale 程序设置 |
 | PUT | `/api/tailscale/settings` | 仅登录会话 | 保存 Tailscale 程序设置 |
 | GET | `/api/tailscale/install` | `tailscale:read` | 查看托管程序的安装信息与进度 |
@@ -259,6 +267,33 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | DELETE | `/api/easytier/install/backups/{id}` | `easytier:write` | 删除保存的旧版本 |
 | POST | `/api/easytier/reset` | `easytier:write` | 恢复模块默认配置 |
 
+## WireGuard 组网
+
+| 方法 | 路径 | 所需权限 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/api/wireguard/logs` | `wireguard:read` | 查看模块运行日志 |
+| GET | `/api/wireguard/logs/sources` | `wireguard:read` | 列出模块日志的全部来源 |
+| GET | `/api/wireguard/logs/export` | `wireguard:read` | 导出模块运行日志 |
+| DELETE | `/api/wireguard/logs` | `wireguard:write` | 清空模块运行日志 |
+| GET | `/api/wireguard/instances` | `wireguard:read` | 获取WireGuard 网卡列表 |
+| POST | `/api/wireguard/instances` | `wireguard:write` | 新增 WireGuard 网卡 |
+| POST | `/api/wireguard/instances/{key}/copy` | `wireguard:write` | 复制WireGuard 网卡 |
+| PUT | `/api/wireguard/instances/{key}` | `wireguard:write` | 修改WireGuard 网卡 |
+| DELETE | `/api/wireguard/instances/{key}` | `wireguard:write` | 删除WireGuard 网卡 |
+| PUT | `/api/wireguard/instances/{key}/enable` | `wireguard:write` | 启用或停用WireGuard 网卡 |
+| PUT | `/api/wireguard/instances-order` | `wireguard:write` | 调整WireGuard 网卡排序 |
+| PUT | `/api/wireguard/instances-enable` | `wireguard:write` | 批量启用或停用WireGuard 网卡 |
+| POST | `/api/wireguard/instances-delete` | `wireguard:write` | 批量删除WireGuard 网卡 |
+| PUT | `/api/wireguard/instances-group` | `wireguard:write` | 批量设置WireGuard 网卡分组 |
+| GET | `/api/wireguard/instances/{key}/secrets` | `wireguard:write` | 查看密钥明文 |
+| GET | `/api/wireguard/status` | `wireguard:read` | 查看全部 WireGuard 网卡的运行状态 |
+| GET | `/api/wireguard/instances/{key}/status` | `wireguard:read` | 查看 WireGuard 网卡的运行状态 |
+| POST | `/api/wireguard/instances/{key}/restart` | `wireguard:write` | 重建 WireGuard 网卡 |
+| GET | `/api/wireguard/instances/{key}/peers/{peer}/config` | `wireguard:write` | 导出对端的配置文件 |
+| POST | `/api/wireguard/keypair` | `wireguard:write` | 生成 WireGuard 密钥对 |
+| POST | `/api/wireguard/psk` | `wireguard:write` | 生成预共享密钥 |
+| POST | `/api/wireguard/reset` | `wireguard:write` | 恢复模块默认配置 |
+
 ## frp 内网穿透
 
 | 方法 | 路径 | 所需权限 | 说明 |
@@ -301,6 +336,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | PUT | `/api/frp/proxies-group` | `frp:write` | 批量设置frp 代理分组 |
 | GET | `/api/frp/proxies/{key}/secrets` | `frp:write` | 查看密钥明文 |
 | POST | `/api/frp/import` | `frp:write` | 导入已有的 frpc / frps 配置（支持旧版 ini 与新版 toml）；apply 为 false 时仅预览 |
+| GET | `/api/frp/status` | `frp:read` | 读取全部已启用实例的运行状态（frpc 各代理状态与 frps 概要） |
+| GET | `/api/frp/servers/{key}/status` | `frp:read` | 读取 frps 实例的代理、客户端与用户连接来源 |
 | GET | `/api/frp/install` | `frp:read` | 查看托管程序的安装信息与进度 |
 | POST | `/api/frp/install` | `frp:write` | 在线安装或更新托管程序 |
 | POST | `/api/frp/install/check` | `frp:write` | 检查托管程序的更新 |
@@ -367,6 +404,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/ssl/certs/{key}/renew` | `ssl:write` | 立即签发或续期证书 |
 | GET | `/api/ssl/certs/{key}/download` | `ssl:write` | 下载证书与私钥 |
 | POST | `/api/ssl/certs/{key}/deploy` | `ssl:write` | 立即部署证书 |
+| POST | `/api/ssl/test-script` | `ssl:write` | 用（可以尚未保存的）映射设置测试执行一次证书变化脚本，返回变量取值、退出码与输出 |
 | GET | `/api/ssl/deploy-targets` | `ssl:read` | 列出可选的部署目标 |
 | GET | `/api/ssl/fnos-certs` | `ssl:read` | 列出飞牛系统证书 |
 | GET | `/api/ssl/providers` | `ssl:read` | 列出支持的 DNS 验证服务商 |
@@ -450,6 +488,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/webservice/sites/batch` | `webservice:write` | 批量操作站点：启停、删除、增删或替换域名、修改部分选项、移到其他监听器；全部校验通过才保存，任一站点失败都不修改 |
 | GET | `/api/webservice/cache` | `webservice:read` | 站点响应缓存的条目数与占用（?listener=&site=） |
 | POST | `/api/webservice/cache/purge` | `webservice:write` | 清空站点的响应缓存：path 留空清空全部，否则只清空路径命中的条目（写法同缓存规则路径，支持 *） |
+| POST | `/api/webservice/listeners/{key}/ech/rotate` | `webservice:write` | 轮换监听器的 ECH 密钥：新密钥立即生效，上一把密钥继续接受解密；返回监听视图，其中 ech.configList 为需要发布到 HTTPS 记录的新配置 |
 | POST | `/api/webservice/import/nginx` | `webservice:write` | 导入 nginx 配置 |
 | GET | `/api/webservice/settings` | `webservice:read` | 读取 Web 服务全局设置 |
 | GET | `/api/webservice/settings/secrets/totp` | `webservice:write` | 查看共享用户的 TOTP 密钥明文（按用户名索引） |
@@ -657,6 +696,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/cron/tasks-delete` | `cron:write` | 批量删除计划任务 |
 | PUT | `/api/cron/tasks-group` | `cron:write` | 批量设置计划任务分组 |
 | POST | `/api/cron/tasks/{key}/run` | `cron:write` | 立即执行一个计划任务 |
+| POST | `/api/cron/test` | 仅登录会话 | 用（可以尚未保存的）任务配置测试执行一次（不计入历史、不重试），返回变量取值、请求与响应或命令输出 |
 | POST | `/api/cron/parse` | `cron:write` | 解析并预览 Cron 表达式 |
 
 ## Docker 管理
@@ -831,6 +871,36 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/storage/files/{key}/rename` | `storage:write` | 重命名或移动存储文件 |
 | DELETE | `/api/storage/files/{key}` | `storage:write` | 删除存储文件 |
 
+## rclone 挂载
+
+| 方法 | 路径 | 所需权限 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/api/rclone/logs` | `rclone:read` | 查看模块运行日志 |
+| GET | `/api/rclone/logs/sources` | `rclone:read` | 列出模块日志的全部来源 |
+| GET | `/api/rclone/logs/export` | `rclone:read` | 导出模块运行日志 |
+| DELETE | `/api/rclone/logs` | `rclone:write` | 清空模块运行日志 |
+| GET | `/api/rclone/mounts` | `rclone:read` | 获取条目列表 |
+| POST | `/api/rclone/mounts` | `rclone:write` | 新增条目 |
+| POST | `/api/rclone/mounts/{key}/copy` | `rclone:write` | 复制条目 |
+| PUT | `/api/rclone/mounts/{key}` | `rclone:write` | 修改条目 |
+| DELETE | `/api/rclone/mounts/{key}` | `rclone:write` | 删除条目 |
+| PUT | `/api/rclone/mounts/{key}/enable` | `rclone:write` | 启用或停用条目 |
+| PUT | `/api/rclone/mounts-order` | `rclone:write` | 调整条目排序 |
+| PUT | `/api/rclone/mounts-enable` | `rclone:write` | 批量启用或停用条目 |
+| POST | `/api/rclone/mounts-delete` | `rclone:write` | 批量删除条目 |
+| PUT | `/api/rclone/mounts-group` | `rclone:write` | 批量设置条目分组 |
+| GET | `/api/rclone/mounts/{key}/secrets` | `rclone:write` | 查看密钥明文 |
+| POST | `/api/rclone/mounts/{key}/restart` | `rclone:write` | 重启一个 rclone 挂载点 |
+| GET | `/api/rclone/settings` | `rclone:read` | 读取 rclone 程序设置 |
+| PUT | `/api/rclone/settings` | `rclone:write` | 保存 rclone 程序设置 |
+| GET | `/api/rclone/install` | `rclone:read` | 查看托管程序的安装信息与进度 |
+| POST | `/api/rclone/install` | `rclone:write` | 在线安装或更新托管程序 |
+| POST | `/api/rclone/install/check` | `rclone:write` | 检查托管程序的更新 |
+| POST | `/api/rclone/install/rollback` | `rclone:write` | 切换到保存的旧版本 |
+| DELETE | `/api/rclone/install` | `rclone:write` | 卸载托管程序 |
+| DELETE | `/api/rclone/install/backups/{id}` | `rclone:write` | 删除保存的旧版本 |
+| POST | `/api/rclone/reset` | `rclone:write` | 恢复模块默认配置 |
+
 ## 通知中心
 
 | 方法 | 路径 | 所需权限 | 说明 |
@@ -865,8 +935,31 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/notify/event-types` | `notify:read` | 可订阅的事件类型 |
 | GET | `/api/notify/history` | `notify:read` | 最近的投递记录 |
 | POST | `/api/notify/channels/{key}/test` | `notify:write` | 向渠道发送测试通知 |
+| POST | `/api/notify/channels/test-webhook` | 仅登录会话 | 用（可以尚未保存的）Webhook 渠道配置发送一条测试通知，返回变量取值、渲染后的请求与响应 |
 | GET | `/api/notify/pending` | `notify:read` | 等待补推的通知 |
 | DELETE | `/api/notify/pending` | `notify:write` | 清空等待补推的通知 |
+
+## ntfy
+
+| 方法 | 路径 | 所需权限 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/api/ntfy/logs` | `ntfy:read` | 查看模块运行日志 |
+| GET | `/api/ntfy/logs/sources` | `ntfy:read` | 列出模块日志的全部来源 |
+| GET | `/api/ntfy/logs/export` | `ntfy:read` | 导出模块运行日志 |
+| DELETE | `/api/ntfy/logs` | `ntfy:write` | 清空模块运行日志 |
+| GET | `/api/ntfy/server` | `ntfy:read` | 读取 ntfy 服务配置与运行状态 |
+| PUT | `/api/ntfy/server` | `ntfy:write` | 保存 ntfy 服务配置并按需启停 |
+| GET | `/api/ntfy/server/secrets` | `ntfy:write` | 查看管理员密码与访问令牌明文 |
+| POST | `/api/ntfy/restart` | `ntfy:write` | 重启 ntfy 服务 |
+| GET | `/api/ntfy/settings` | `ntfy:read` | 读取 ntfy 程序设置 |
+| PUT | `/api/ntfy/settings` | `ntfy:write` | 保存 ntfy 程序设置 |
+| GET | `/api/ntfy/install` | `ntfy:read` | 查看托管程序的安装信息与进度 |
+| POST | `/api/ntfy/install` | `ntfy:write` | 在线安装或更新托管程序 |
+| POST | `/api/ntfy/install/check` | `ntfy:write` | 检查托管程序的更新 |
+| POST | `/api/ntfy/install/rollback` | `ntfy:write` | 切换到保存的旧版本 |
+| DELETE | `/api/ntfy/install` | `ntfy:write` | 卸载托管程序 |
+| DELETE | `/api/ntfy/install/backups/{id}` | `ntfy:write` | 删除保存的旧版本 |
+| POST | `/api/ntfy/reset` | `ntfy:write` | 恢复模块默认配置 |
 
 ## 性能监控
 
@@ -947,9 +1040,12 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 方法 | 路径 | 所需权限 | 说明 |
 | --- | --- | --- | --- |
+| GET | `/api/health` | 免登录 | 健康检查 |
 | GET | `/api/session` | 任意有效令牌 | 查看当前认证身份 |
 | GET | `/api/status` | `status:read` | 查看系统与各模块状态 |
+| PUT | `/api/system/server-name` | 仅登录会话 | 设置服务器名称 |
 | GET | `/api/system/security` | `system:read` | 查看管理端安全评分 |
+| PUT | `/api/system/security/ack` | 仅登录会话 | 忽略或恢复安全加固提醒 |
 | GET | `/api/logs` | `logs:read` | 查看系统日志 |
 | GET | `/api/logs/sources` | `logs:read` | 列出系统日志的全部来源 |
 | GET | `/api/logs/export` | `logs:read` | 导出系统日志 |
@@ -1021,6 +1117,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | PUT | `/api/account` | 仅登录会话 | 修改管理员用户名与密码 |
 | POST | `/api/account/sessions/revoke` | 仅登录会话 | 退出所有设备 |
 | PUT | `/api/account/ui-language` | 仅登录会话 | 记录管理界面语言 |
+| GET | `/api/account/ui-theme` | 仅登录会话 | 读取管理界面主题偏好 |
+| PUT | `/api/account/ui-theme` | 仅登录会话 | 保存管理界面主题偏好 |
 | POST | `/api/account/password-check` | 仅登录会话 | 预检密码强度 |
 | GET | `/api/account/password-login` | 仅登录会话 | 查看密码登录是否已关闭 |
 | PUT | `/api/account/password-login` | 仅登录会话 | 关闭或开启管理员的密码登录 |
@@ -1038,6 +1136,12 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/account/totp/disable` | 仅登录会话 | 关闭两步验证 |
 
 ## 数据结构
+
+### app.healthResp
+
+| 字段 | 类型 |
+| --- | --- |
+| `status` | string |
 
 ### backup.LocalFile
 
@@ -1093,6 +1197,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 字段 | 类型 |
 | --- | --- |
+| `effectiveName` | string |
 | `enable` | boolean |
 | `hasPassword` | boolean |
 | `keep` | integer |
@@ -1118,6 +1223,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `apiToken` | string |
 | `edgeIpVersion` | string |
 | `enable` | boolean |
+| `extraArgs` | string |
 | `group` | string |
 | `key` | string |
 | `mode` | string |
@@ -1184,6 +1290,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `group` | string |
 | `key` | string |
 | `line` | string |
+| `proxied` | boolean |
 | `remark` | string |
 | `sub` | string |
 | `ttl` | integer |
@@ -1252,6 +1359,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 字段 | 类型 |
 | --- | --- |
+| `autoFirewall` | boolean |
 | `devName` | string |
 | `dhcp` | boolean |
 | `enable` | boolean |
@@ -1352,6 +1460,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `baseUrl` | string |
 | `disableWebDav` | boolean |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `key` | string |
 | `listenIp` | string |
@@ -1386,6 +1495,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | --- | --- |
 | `access` | `frp.ClientAccess` |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `key` | string |
 | `name` | string |
@@ -1408,10 +1518,23 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `httpsPort` | integer |
 | `subdomainHost` | string |
 
+### frp.ClientProxyStatus
+
+| 字段 | 类型 |
+| --- | --- |
+| `err` | string |
+| `localAddr` | string |
+| `name` | string |
+| `plugin` | string |
+| `remoteAddr` | string |
+| `status` | string |
+| `type` | string |
+
 ### frp.ClientSettings
 
 | 字段 | 类型 |
 | --- | --- |
+| `extraConfig` | string |
 | `protocol` | string |
 | `quicKeepalivePeriod` | integer |
 | `quicMaxIdleTimeout` | integer |
@@ -1420,6 +1543,23 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `serverPort` | integer |
 | `token` | string |
 | `user` | string |
+
+### frp.ClientStatus
+
+| 字段 | 类型 |
+| --- | --- |
+| `error` | string |
+| `proxies` | 数组 of `frp.ClientProxyStatus` |
+| `running` | boolean |
+
+### frp.ConnSource
+
+| 字段 | 类型 |
+| --- | --- |
+| `count` | integer |
+| `first` | 时间 (RFC 3339) |
+| `ip` | string |
+| `last` | 时间 (RFC 3339) |
 
 ### frp.ImportRequest
 
@@ -1465,6 +1605,17 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `useCompression` | boolean |
 | `useEncryption` | boolean |
 
+### frp.ProxyConnStats
+
+| 字段 | 类型 |
+| --- | --- |
+| `last` | 时间 (RFC 3339) |
+| `lastMinute` | integer |
+| `minutes` | 数组 of integer |
+| `recent` | integer |
+| `sources` | 数组 of `frp.ConnSource` |
+| `total` | integer |
+
 ### frp.Server
 
 | 字段 | 类型 |
@@ -1478,6 +1629,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `dashboardPwd` | string |
 | `dashboardUser` | string |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `ipDenyList` | 数组 of string |
 | `ipDenySets` | 数组 of string |
@@ -1498,6 +1650,39 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `vhostHttpPort` | integer |
 | `vhostHttpsPort` | integer |
 
+### frp.ServerClientStatus
+
+| 字段 | 类型 |
+| --- | --- |
+| `clientId` | string |
+| `clientIp` | string |
+| `disconnectedAt` | integer |
+| `firstConnectedAt` | integer |
+| `hostname` | string |
+| `lastConnectedAt` | integer |
+| `online` | boolean |
+| `runId` | string |
+| `user` | string |
+| `version` | string |
+
+### frp.ServerProxyStatus
+
+| 字段 | 类型 |
+| --- | --- |
+| `clientVersion` | string |
+| `conns` | `frp.ProxyConnStats` |
+| `curConns` | integer |
+| `domains` | 数组 of string |
+| `lastCloseTime` | string |
+| `lastStartTime` | string |
+| `name` | string |
+| `remotePort` | integer |
+| `status` | string |
+| `todayTrafficIn` | integer |
+| `todayTrafficOut` | integer |
+| `type` | string |
+| `user` | string |
+
 ### frp.ServerSettings
 
 | 字段 | 类型 |
@@ -1510,6 +1695,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `dashboardPort` | integer |
 | `dashboardPwd` | string |
 | `dashboardUser` | string |
+| `extraConfig` | string |
 | `ipDenyList` | 数组 of string |
 | `ipDenySets` | 数组 of string |
 | `ipList` | 数组 of string |
@@ -1526,6 +1712,36 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `vhostHttpPort` | integer |
 | `vhostHttpsPort` | integer |
 
+### frp.ServerStatus
+
+| 字段 | 类型 |
+| --- | --- |
+| `clientList` | 数组 of `frp.ServerClientStatus` |
+| `clients` | integer |
+| `clientsSupported` | boolean |
+| `curConns` | integer |
+| `error` | string |
+| `proxies` | integer |
+| `proxyList` | 数组 of `frp.ServerProxyStatus` |
+| `running` | boolean |
+| `timelineStart` | integer |
+| `totalTrafficIn` | integer |
+| `totalTrafficOut` | integer |
+| `version` | string |
+
+### frp.ServerSummary
+
+| 字段 | 类型 |
+| --- | --- |
+| `clients` | integer |
+| `curConns` | integer |
+| `error` | string |
+| `proxies` | integer |
+| `running` | boolean |
+| `totalTrafficIn` | integer |
+| `totalTrafficOut` | integer |
+| `version` | string |
+
 ### frp.Settings
 
 | 字段 | 类型 |
@@ -1540,6 +1756,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `frpc` | `frp.BinaryView` |
 | `frps` | `frp.BinaryView` |
 | `settings` | `frp.Settings` |
+
+### frp.StatusView
+
+| 字段 | 类型 |
+| --- | --- |
+| `clients` | 映射 of `frp.ClientStatus` |
+| `servers` | 映射 of `frp.ServerSummary` |
 
 ### geoip.Info
 
@@ -1677,11 +1900,39 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `lines` | string |
 | `source` | string |
 
+### hooktest.Result
+
+| 字段 | 类型 |
+| --- | --- |
+| `missingStunRules` | 数组 of string |
+| `script` | `script.Trial` |
+| `vars` | 数组 of `hooktest.Var` |
+| `webhook` | `webhook.Trial` |
+
+### hooktest.Var
+
+| 字段 | 类型 |
+| --- | --- |
+| `name` | string |
+| `sample` | boolean |
+| `value` | string |
+
+### ipsource.DHCPv6Device
+
+| 字段 | 类型 |
+| --- | --- |
+| `address` | string |
+| `addrs` | 数组 of string |
+| `duid` | string |
+| `hostname` | string |
+| `interface` | string |
+
 ### ipsource.Source
 
 | 字段 | 类型 |
 | --- | --- |
 | `command` | string |
+| `duid` | string |
 | `enable` | boolean |
 | `interface` | string |
 | `regex` | string |
@@ -1937,8 +2188,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 字段 | 类型 |
 | --- | --- |
+| `cipherKey` | string |
+| `cipherMode` | string |
 | `enable` | boolean |
 | `from` | string |
+| `fromName` | string |
 | `group` | string |
 | `host` | string |
 | `insecureSkipVerify` | boolean |
@@ -1990,7 +2244,6 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `backfillHours` | integer |
 | `proxy` | string |
 | `retries` | integer |
-| `serverName` | string |
 
 ### notify.pendingView
 
@@ -2006,15 +2259,27 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `title` | string |
 | `type` | string |
 
-### notify.settingsView
+### notify.testWebhookReq
 
 | 字段 | 类型 |
 | --- | --- |
-| `backfillHours` | integer |
-| `hostname` | string |
 | `proxy` | string |
-| `retries` | integer |
-| `serverName` | string |
+| `webhook` | `webhook.Config` |
+
+### ntfy.Server
+
+| 字段 | 类型 |
+| --- | --- |
+| `adminPassword` | string |
+| `adminUser` | string |
+| `baseUrl` | string |
+| `behindProxy` | boolean |
+| `enable` | boolean |
+| `extraConfig` | string |
+| `listenIp` | string |
+| `port` | integer |
+| `remark` | string |
+| `token` | string |
 
 ### perf.AlertState
 
@@ -2159,6 +2424,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `targetAddresses` | 数组 of string |
 | `targetPorts` | string |
 | `udpSessionTimeout` | integer |
+| `upstreamProxy` | string |
 
 ### proc.State
 
@@ -2171,6 +2437,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `running` | boolean |
 | `since` | 时间 (RFC 3339) |
 
+### protoroute.HeaderMatch
+
+| 字段 | 类型 |
+| --- | --- |
+| `name` | string |
+| `value` | string |
+
 ### protoroute.Route
 
 | 字段 | 类型 |
@@ -2178,12 +2451,14 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `alpn` | 数组 of string |
 | `disabled` | boolean |
 | `domains` | 数组 of string |
+| `headers` | 数组 of `protoroute.HeaderMatch` |
 | `knock` | string |
 | `name` | string |
 | `protocol` | string |
 | `proxyProtocol` | string |
 | `targetAddresses` | 数组 of string |
 | `targetPort` | integer |
+| `targetWeb` | string |
 
 ### protoroute.Rule
 
@@ -2211,6 +2486,64 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `sniffTimeout` | number |
 | `targetAddresses` | 数组 of string |
 | `targetPorts` | string |
+| `targetWeb` | string |
+| `upstreamProxy` | string |
+
+### rclone.Mount
+
+| 字段 | 类型 |
+| --- | --- |
+| `enable` | boolean |
+| `extraArgs` | string |
+| `group` | string |
+| `key` | string |
+| `mountMode` | string |
+| `mountPoint` | string |
+| `name` | string |
+| `options` | `rclone.Options` |
+| `password` | string |
+| `preset` | string |
+| `readOnly` | boolean |
+| `remark` | string |
+| `rootPath` | string |
+| `skipVerify` | boolean |
+| `type` | string |
+| `url` | string |
+| `username` | string |
+| `vendor` | string |
+
+### rclone.Options
+
+| 字段 | 类型 |
+| --- | --- |
+| `allowNonEmpty` | boolean |
+| `allowOther` | boolean |
+| `attrTimeout` | string |
+| `bufferSize` | string |
+| `dirCacheTime` | string |
+| `gid` | string |
+| `networkMode` | boolean |
+| `noModTime` | boolean |
+| `readAhead` | string |
+| `readChunkSize` | string |
+| `uid` | string |
+| `umask` | string |
+| `vfsCacheMaxAge` | string |
+| `vfsCacheMaxSize` | string |
+| `vfsCacheMode` | string |
+| `volName` | string |
+
+### script.Trial
+
+| 字段 | 类型 |
+| --- | --- |
+| `durationMs` | integer |
+| `error` | string |
+| `exitCode` | integer |
+| `ok` | boolean |
+| `output` | string |
+| `timedOut` | boolean |
+| `truncated` | boolean |
 
 ### ssl.ACMEConfig
 
@@ -2243,6 +2576,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `acme` | `ssl.ACMEConfig` |
 | `certFile` | string |
 | `certPem` | string |
+| `certUrl` | string |
 | `deploys` | 数组 of `ssl.Deploy` |
 | `enable` | boolean |
 | `fnosDomain` | string |
@@ -2252,10 +2586,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `key` | string |
 | `keyFile` | string |
 | `keyPem` | string |
+| `keyUrl` | string |
 | `mapping` | `ssl.Mapping` |
 | `remark` | string |
 | `source` | string |
 | `updatedAt` | 时间 (RFC 3339) |
+| `urlHeaders` | string |
+| `urlProxy` | string |
 
 ### ssl.Deploy
 
@@ -2280,6 +2617,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `dir` | string |
 | `enable` | boolean |
 | `script` | string |
+
+### ssl.testScriptReq
+
+| 字段 | 类型 |
+| --- | --- |
+| `mapping` | `ssl.Mapping` |
+| `remark` | string |
 
 ### storage.Mount
 
@@ -2363,6 +2707,16 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `webhook` | `webhook.Config` |
 | `webhookOnlyOnChange` | boolean |
 
+### stun.testHookReq
+
+| 字段 | 类型 |
+| --- | --- |
+| `key` | string |
+| `name` | string |
+| `script` | string |
+| `target` | string |
+| `webhook` | `webhook.Config` |
+
 ### tailscale.Instance
 
 | 字段 | 类型 |
@@ -2372,6 +2726,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | 数组 of string |
 | `authKey` | string |
+| `autoFirewall` | boolean |
 | `daemonEnv` | string |
 | `daemonExtraArgs` | string |
 | `enable` | boolean |
@@ -2385,6 +2740,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
+| `serves` | 数组 of `tailscale.ServeRule` |
 | `socket` | string |
 | `socks5` | string |
 | `stateDir` | string |
@@ -2408,6 +2764,57 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `routes` | 数组 of string |
 | `rxBytes` | integer |
 | `txBytes` | integer |
+
+### tailscale.ServeApplied
+
+| 字段 | 类型 |
+| --- | --- |
+| `funnel` | boolean |
+| `host` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `target` | string |
+
+### tailscale.ServeRule
+
+| 字段 | 类型 |
+| --- | --- |
+| `enable` | boolean |
+| `funnel` | boolean |
+| `id` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `remark` | string |
+| `target` | string |
+
+### tailscale.ServeRuleView
+
+| 字段 | 类型 |
+| --- | --- |
+| `active` | boolean |
+| `enable` | boolean |
+| `error` | string |
+| `funnel` | boolean |
+| `id` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `remark` | string |
+| `target` | string |
+| `url` | string |
+
+### tailscale.ServeView
+
+| 字段 | 类型 |
+| --- | --- |
+| `applied` | 数组 of `tailscale.ServeApplied` |
+| `busy` | boolean |
+| `dnsName` | string |
+| `error` | string |
+| `rules` | 数组 of `tailscale.ServeRuleView` |
+| `running` | boolean |
 
 ### tailscale.Settings
 
@@ -2449,6 +2856,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | --- | --- |
 | `clientId` | string |
 | `clientSecret` | string |
+| `identityClaim` | string |
 | `issuer` | string |
 | `key` | string |
 | `name` | string |
@@ -2520,6 +2928,20 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `proxy` | string |
 | `successContent` | 数组 of string |
 | `timeout` | integer |
+| `url` | string |
+
+### webhook.Trial
+
+| 字段 | 类型 |
+| --- | --- |
+| `body` | string |
+| `durationMs` | integer |
+| `error` | string |
+| `headers` | 数组 of string |
+| `method` | string |
+| `ok` | boolean |
+| `response` | string |
+| `status` | integer |
 | `url` | string |
 
 ### webpage.CheckReport
@@ -2628,6 +3050,25 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `history` | 数组 of `webservice.ConnView` |
 | `matched` | integer |
 | `total` | integer |
+
+### webservice.ECHKey
+
+| 字段 | 类型 |
+| --- | --- |
+| `config` | string |
+| `created` | string |
+| `id` | integer |
+| `privateKey` | string |
+| `publicName` | string |
+
+### webservice.ECHSettings
+
+| 字段 | 类型 |
+| --- | --- |
+| `configList` | string |
+| `enable` | boolean |
+| `keys` | 数组 of `webservice.ECHKey` |
+| `publicName` | string |
 
 ### webservice.ErrorPage
 
@@ -2762,6 +3203,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `accessScheme` | string |
 | `autoFirewall` | boolean |
 | `default` | `webservice.Site` |
+| `ech` | `webservice.ECHSettings` |
 | `enable` | boolean |
 | `http3` | boolean |
 | `httpPort` | integer |
@@ -2776,6 +3218,38 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `remark` | string |
 | `sites` | 数组 of `webservice.Site` |
 | `tls` | boolean |
+
+### webservice.ListenerView
+
+| 字段 | 类型 |
+| --- | --- |
+| `acceptProxyProtocol` | boolean |
+| `accessPort` | integer |
+| `accessScheme` | string |
+| `autoFirewall` | boolean |
+| `default` | `webservice.Site` |
+| `ech` | `webservice.ECHSettings` |
+| `enable` | boolean |
+| `error` | string |
+| `firewall` | string |
+| `firewallFailed` | boolean |
+| `http3` | boolean |
+| `httpPort` | integer |
+| `httpPortMode` | string |
+| `key` | string |
+| `listenIp` | string |
+| `minTls` | string |
+| `name` | string |
+| `network` | string |
+| `plainHttp` | string |
+| `port` | integer |
+| `remark` | string |
+| `running` | boolean |
+| `siteCerts` | 映射 of 数组 of `webservice.SiteCert` |
+| `sites` | 数组 of `webservice.Site` |
+| `stats` | 映射 of 映射 of integer |
+| `tls` | boolean |
+| `upstreams` | 映射 of 数组 of `webservice.UpstreamStatus` |
 
 ### webservice.Location
 
@@ -2862,15 +3336,19 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `enable` | boolean |
 | `engines` | 数组 of `webservice.PanelEngine` |
 | `favicon` | string |
+| `foldNet` | boolean |
 | `footer` | string |
 | `footerUrl` | string |
 | `gap` | integer |
 | `group` | string |
 | `groupCount` | boolean |
 | `hideAppName` | boolean |
+| `hideBrand` | boolean |
 | `hideFooter` | boolean |
+| `hideGo` | boolean |
 | `hideLock` | boolean |
 | `hideSkin` | boolean |
+| `homeIcon` | string |
 | `icon` | string |
 | `iconSize` | integer |
 | `key` | string |
@@ -2898,6 +3376,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 字段 | 类型 |
 | --- | --- |
+| `authOnly` | boolean |
 | `name` | string |
 | `url` | string |
 
@@ -2940,6 +3419,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `hideName` | boolean |
 | `icon` | string |
 | `lanUrl` | string |
+| `mdns` | boolean |
 | `name` | string |
 | `sameTab` | boolean |
 | `size` | string |
@@ -3072,6 +3552,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `authUsers` | 数组 of `webservice.AuthUser` |
 | `autoBanSeconds` | integer |
 | `enable` | boolean |
+| `lanCidrs` | 数组 of string |
 | `oauthCallbackBase` | string |
 | `oauthProviders` | 数组 of `thirdauth.Provider` |
 | `oidc` | `webservice.OIDCSettings` |
@@ -3134,6 +3615,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `knock` | string |
 | `knockGrant` | `webservice.KnockGrant` |
 | `knockLan` | boolean |
+| `knockLanCidrs` | 数组 of string |
 | `lbPolicy` | string |
 | `listDir` | boolean |
 | `locations` | 数组 of `webservice.Location` |
@@ -3157,6 +3639,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `sendProxyProtocol` | boolean |
 | `shareLinks` | 数组 of `webservice.ShareLink` |
 | `sharedUsers` | boolean |
+| `spaFallback` | boolean |
 | `statusCode` | integer |
 | `targets` | 数组 of string |
 | `text` | string |
@@ -3205,6 +3688,14 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `changed` | integer |
 | `moved` | 数组 of `webservice.SiteMoved` |
 | `unchanged` | integer |
+
+### webservice.SiteCert
+
+| 字段 | 类型 |
+| --- | --- |
+| `domain` | string |
+| `name` | string |
+| `notAfter` | 时间 (RFC 3339) |
 
 ### webservice.SiteMoveTarget
 
@@ -3600,6 +4091,86 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `timeout` | integer |
 | `username` | string |
 
+### wireguard.Instance
+
+| 字段 | 类型 |
+| --- | --- |
+| `addresses` | string |
+| `autoFirewall` | boolean |
+| `driver` | string |
+| `enable` | boolean |
+| `forward` | boolean |
+| `group` | string |
+| `ifName` | string |
+| `key` | string |
+| `listenPort` | integer |
+| `masquerade` | boolean |
+| `mtu` | integer |
+| `name` | string |
+| `peers` | 数组 of `wireguard.Peer` |
+| `privateKey` | string |
+| `publicEndpoint` | string |
+| `remark` | string |
+
+### wireguard.KeyPair
+
+| 字段 | 类型 |
+| --- | --- |
+| `privateKey` | string |
+| `publicKey` | string |
+
+### wireguard.Peer
+
+| 字段 | 类型 |
+| --- | --- |
+| `allowedIPs` | string |
+| `clientAllowedIPs` | string |
+| `clientDNS` | string |
+| `enable` | boolean |
+| `endpoint` | string |
+| `keepalive` | integer |
+| `name` | string |
+| `presharedKey` | string |
+| `privateKey` | string |
+| `publicKey` | string |
+| `remark` | string |
+
+### wireguard.PeerConfigView
+
+| 字段 | 类型 |
+| --- | --- |
+| `config` | string |
+| `name` | string |
+
+### wireguard.PeerStatus
+
+| 字段 | 类型 |
+| --- | --- |
+| `endpoint` | string |
+| `lastHandshake` | 时间 (RFC 3339) |
+| `name` | string |
+| `online` | boolean |
+| `publicKey` | string |
+| `rx` | integer |
+| `tx` | integer |
+
+### wireguard.StatusView
+
+| 字段 | 类型 |
+| --- | --- |
+| `enable` | boolean |
+| `error` | string |
+| `iface` | string |
+| `key` | string |
+| `kind` | string |
+| `listenPort` | integer |
+| `name` | string |
+| `notes` | 数组 of string |
+| `online` | integer |
+| `peers` | 数组 of `wireguard.PeerStatus` |
+| `publicKey` | string |
+| `status` | string |
+
 ### wol.AgentInfo
 
 | 字段 | 类型 |
@@ -3636,6 +4207,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `bemfaTopic` | string |
 | `broadcastIps` | 数组 of string |
 | `checkAddr` | string |
+| `checkMode` | string |
 | `enable` | boolean |
 | `group` | string |
 | `key` | string |

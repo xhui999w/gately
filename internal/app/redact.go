@@ -31,11 +31,16 @@ var secretKeys = map[string]bool{
 	// frps 面板密码、OVH 的 Consumer Key、终端两步验证密钥、OIDC 签名私钥、证书私钥、双层部署的认证标记密钥
 	"authkey": true, "setupkey": true, "networksecret": true, "enckey": true, "hmackey": true, "eabhmac": true,
 	"dashboardpwd": true, "consumerkey": true, "twofakey": true, "signingkey": true, "keypem": true, "authmarkerkey": true,
+	// Bark 推送加密密钥
+	"cipherkey": true,
+	// WireGuard 对端预共享密钥
+	"presharedkey": true,
 }
 
 // opaqueKeys 是内容由用户自由填写、常夹带密钥的字段名（小写），只读身份一律看不到内容：
-// 命令与脚本（如 curl -H 'Authorization: …'、mysql -p…）。
-var opaqueKeys = map[string]bool{"command": true, "script": true, "shutdowncommand": true}
+// 命令与脚本（如 curl -H 'Authorization: …'、mysql -p…），以及托管程序的附加配置
+// （frp 的 auth.oidc.clientSecret、ntfy 的 smtp-sender-pass、File Browser 的 OIDC 密钥等）。
+var opaqueKeys = map[string]bool{"command": true, "script": true, "shutdowncommand": true, "extraconfig": true}
 
 // isRequestBody 判断对象 m 中的 body 字段是否为 HTTP 请求体模板（Webhook、网络唤醒的 HTTP 关机等，
 // 常含接口密钥，如 {"token":"…"} 或表单 key=…）：同一对象里有 method 或 headers 字段时即是。

@@ -3,6 +3,7 @@ package protoroute
 import (
 	"fmt"
 	"net"
+	"net/textproto"
 	"slices"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/wangwanjie/gately/internal/iplist"
 	"github.com/wangwanjie/gately/internal/knockgate"
 	"github.com/wangwanjie/gately/internal/l4proxy"
+	"github.com/wangwanjie/gately/internal/proxyx"
 )
 
 // 支持的监听协议：只处理 TCP，tcp 为双栈，tcp4 仅 IPv4，tcp6 仅 IPv6。
@@ -42,6 +44,12 @@ type Rule struct {
 	TargetAddresses []string `json:"targetAddresses"`
 	TargetPorts     string   `json:"targetPorts"`
 	ProxyProtocol   string   `json:"proxyProtocol"`
+	// TargetWeb 为默认目标的另一种写法：本机 Web 服务监听的 key，连接经进程内通道直接交给它（见 internal/inproc），
+	// 不经回环套接字，也不需要 PROXY 协议，Web 服务看到的对端就是访客地址。与目标地址、目标端口、PROXY 协议互斥
+	TargetWeb string `json:"targetWeb,omitempty"`
+	// UpstreamProxy 为连接各路由与默认目标时使用的出站代理：留空直连；update 使用全局设置中的更新代理；
+	// 也可填 http://、https://、socks5://（socks5h://）开头的代理地址，可带 用户名:密码@，目标域名由代理解析
+	UpstreamProxy string `json:"upstreamProxy,omitempty"`
 	// SniffTimeout 是等待客户端发来可识别数据的秒数，可带小数（最短 0.1 秒），0 表示默认 5 秒。
 	// 超时仍未收到任何数据的连接交给「等待超时」路由，因此它也是 VNC 等服务端先发送数据的协议的连接延迟；
 	// 客户端先发送数据的协议通常在握手后几毫秒内就发出首包，有等待超时路由时可调到 0.3～1 秒
@@ -67,15 +75,29 @@ type Route struct {
 	// 或 *（匹配所有携带域名的连接），不区分大小写；留空匹配该协议的全部连接
 	Domains []string `json:"domains"`
 	// ALPN 仅 TLS 路由使用：客户端声明的 ALPN 含其中任一项时才匹配，例如 h2、http/1.1、acme-tls/1、postgresql；留空不限
-	ALPN            []string `json:"alpn"`
-	TargetAddresses []string `json:"targetAddresses"`
+	ALPN []string `json:"alpn"`
+	// Headers 仅 HTTP 路由使用：请求头条件，全部满足时才命中这条路由（例如 User-Agent 含 curl）；留空不限。
+	// 同一域名下带请求头条件的路由先于不带条件的路由，按路由表中的先后顺序依次判断，第一条全部满足的路由命中
+	Headers         []HeaderMatch `json:"headers,omitempty"`
+	TargetAddresses []string      `json:"targetAddresses"`
 	// TargetPort 为目标端口，0 表示与监听端口相同
 	TargetPort int `json:"targetPort"`
 	// ProxyProtocol 为发给该目标的 PROXY 协议版本（v1/v2），空为不发送
 	ProxyProtocol string `json:"proxyProtocol"`
+	// TargetWeb 为本机 Web 服务监听的 key：连接经进程内通道直接交给该监听（见 Rule.TargetWeb），
+	// 与目标地址、目标端口、PROXY 协议互斥
+	TargetWeb string `json:"targetWeb,omitempty"`
 	// Knock 为端口敲门规则 key：非空时只有持有该规则有效敲门授权的来源地址才能使用这条路由，其余连接直接断开。
 	// 敲门路由（协议 spa）不能设置
 	Knock string `json:"knock,omitempty"`
+}
+
+// HeaderMatch 是 HTTP 路由的一项请求头条件：请求头 Name 的值与 Value 匹配。
+// Value 不区分大小写，其中的 * 匹配任意长度的任意字符（含空），没有 * 时要求整体相等；单独的 * 表示只要带有该请求头。
+// 请求头由客户端自行填写，只适合区分客户端类型，不能当作身份认证。
+type HeaderMatch struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 // Settings 是模块级配置。
@@ -163,6 +185,10 @@ func (r *Rule) Validate() error {
 	if r.ListenAddress != "" && net.ParseIP(r.ListenAddress) == nil {
 		return fmt.Errorf("监听地址 %q 不是有效 IP", r.ListenAddress)
 	}
+	r.TargetWeb = strings.TrimSpace(r.TargetWeb)
+	if r.TargetWeb != "" && (len(l4proxy.CleanTargets(r.TargetAddresses)) > 0 || strings.TrimSpace(r.TargetPorts) != "" || r.ProxyProtocol != "") {
+		return fmt.Errorf("默认目标选择本机 Web 监听时，不能再填写目标地址、目标端口或 PROXY 协议")
+	}
 	// 目标地址写成「主机:端口」时把端口拆到目标端口；与已填的目标端口冲突时拒绝
 	targets, port, err := l4proxy.SplitTargets(r.TargetAddresses)
 	if err != nil {
@@ -178,13 +204,17 @@ func (r *Rule) Validate() error {
 	if err := l4proxy.ValidateProxyProtocol(r.ProxyProtocol); err != nil {
 		return err
 	}
+	var perr error
+	if r.UpstreamProxy, perr = proxyx.Prepare(r.UpstreamProxy); perr != nil {
+		return perr
+	}
 	if r.SniffTimeout != 0 && (r.SniffTimeout < minSniffTimeout || r.SniffTimeout > maxSniffTimeout) {
 		return fmt.Errorf("识别超时需为 0（使用默认 5 秒）或 %g～%d 秒", minSniffTimeout, maxSniffTimeout)
 	}
 	if r.MaxConnections < 0 || r.MaxConnsPerSource < 0 {
 		return fmt.Errorf("连接数不能为负数")
 	}
-	if len(r.Routes) == 0 && len(r.TargetAddresses) == 0 {
+	if len(r.Routes) == 0 && len(r.TargetAddresses) == 0 && r.TargetWeb == "" {
 		return fmt.Errorf("至少添加一条路由或填写默认目标")
 	}
 	if err := r.Access.Normalize(); err != nil {
@@ -199,6 +229,8 @@ func (r *Rule) validateRoutes() error {
 	type owners struct {
 		generic string
 		alpn    map[string]string
+		// headers 为带请求头条件的路由：条件集合相同的路由永远只有先出现的一条会命中
+		headers map[string]string
 	}
 	domainOwner := map[string]*owners{}
 	protoOwner := map[string]string{}
@@ -224,6 +256,14 @@ func (r *Rule) validateRoutes() error {
 		if err != nil {
 			return fmt.Errorf("%s: %v", label, err)
 		}
+		headers, err := cleanHeaders(rt.Headers)
+		if err != nil {
+			return fmt.Errorf("%s: %v", label, err)
+		}
+		if rt.Protocol != ProtoHTTP && len(headers) > 0 {
+			return fmt.Errorf("%s: 只有 HTTP 路由可以填写请求头条件", label)
+		}
+		rt.Headers = headers
 		if !protocolUsesDomains(rt.Protocol) && len(domains) > 0 {
 			return fmt.Errorf("%s: 只有 TLS、HTTP 与 Minecraft 路由可以填写域名", label)
 		}
@@ -243,8 +283,16 @@ func (r *Rule) validateRoutes() error {
 			for _, d := range keys {
 				o := domainOwner[rt.Protocol+" "+d]
 				if o == nil {
-					o = &owners{alpn: map[string]string{}}
+					o = &owners{alpn: map[string]string{}, headers: map[string]string{}}
 					domainOwner[rt.Protocol+" "+d] = o
+				}
+				if len(headers) > 0 {
+					hk := headersKey(headers)
+					if prev, ok := o.headers[hk]; ok {
+						return headerConflictError(d, prev, label)
+					}
+					o.headers[hk] = label
+					continue
 				}
 				if len(alpn) == 0 {
 					if o.generic != "" {
@@ -275,6 +323,16 @@ func (r *Rule) validateRoutes() error {
 			}
 			if rt.Knock != "" {
 				return fmt.Errorf("%s: 敲门路由本身不能要求敲门", label)
+			}
+			rt.TargetAddresses = []string{}
+			// 敲门路由不转发，接口误带的本机 Web 监听同样清空，不留在配置里
+			rt.TargetWeb = ""
+			continue
+		}
+		rt.TargetWeb = strings.TrimSpace(rt.TargetWeb)
+		if rt.TargetWeb != "" {
+			if len(l4proxy.CleanTargets(rt.TargetAddresses)) > 0 || rt.TargetPort != 0 || rt.ProxyProtocol != "" {
+				return fmt.Errorf("%s: 选择本机 Web 监听时，不能再填写目标地址、目标端口或 PROXY 协议", label)
 			}
 			rt.TargetAddresses = []string{}
 			continue
@@ -400,6 +458,90 @@ func cleanRouteDomains(in []string) ([]string, error) {
 		out = append(out, d)
 	}
 	return out, nil
+}
+
+// 请求头条件的上限：每条路由的条件数、值的长度与 * 的个数，保证每个连接的匹配开销有界
+const (
+	maxRouteHeaders       = 4
+	maxHeaderPatternLen   = 128
+	maxHeaderPatternStars = 4
+)
+
+// cleanHeaders 规范化并校验路由的请求头条件：名称为 RFC 7230 的 token（统一成 User-Agent 这样的写法），
+// 值不能为空，丢弃重复项。Host 请使用域名匹配，这里不接受。
+func cleanHeaders(in []HeaderMatch) ([]HeaderMatch, error) {
+	var out []HeaderMatch
+	seen := map[string]bool{}
+	for _, h := range in {
+		name := strings.TrimSpace(h.Name)
+		value := strings.TrimSpace(h.Value)
+		if name == "" && value == "" {
+			continue
+		}
+		if name == "" || len(name) > 64 || !validHeaderName(name) {
+			return nil, fmt.Errorf("请求头名称 %q 格式无效", name)
+		}
+		name = textproto.CanonicalMIMEHeaderKey(name)
+		if strings.EqualFold(name, "host") {
+			return nil, fmt.Errorf("Host 请使用域名匹配，不能作为请求头条件")
+		}
+		if value == "" {
+			return nil, fmt.Errorf("请求头 %s 的匹配值不能为空，只要求带有该请求头时填 *", name)
+		}
+		if len(value) > maxHeaderPatternLen {
+			return nil, fmt.Errorf("请求头 %s 的匹配值最长 %d 个字符", name, maxHeaderPatternLen)
+		}
+		if strings.Count(value, "*") > maxHeaderPatternStars {
+			return nil, fmt.Errorf("请求头 %s 的匹配值最多包含 %d 个 *", name, maxHeaderPatternStars)
+		}
+		for i := 0; i < len(value); i++ {
+			if c := value[i]; c < 0x20 || c == 0x7f {
+				return nil, fmt.Errorf("请求头 %s 的匹配值含有控制字符", name)
+			}
+		}
+		k := strings.ToLower(name) + ":" + strings.ToLower(value)
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, HeaderMatch{Name: name, Value: value})
+	}
+	if len(out) > maxRouteHeaders {
+		return nil, fmt.Errorf("每条路由最多 %d 个请求头条件", maxRouteHeaders)
+	}
+	return out, nil
+}
+
+// validHeaderName 判断是否为合法的请求头名称（token：字母、数字与 !#$%&'*+-.^_`|~）。
+func validHeaderName(s string) bool {
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		case strings.IndexByte("!#$%&'*+-.^_`|~", c) >= 0:
+		default:
+			return false
+		}
+	}
+	return s != ""
+}
+
+// headersKey 返回请求头条件集合的标识，与书写顺序、大小写无关。
+func headersKey(hs []HeaderMatch) string {
+	keys := make([]string, 0, len(hs))
+	for _, h := range hs {
+		keys = append(keys, strings.ToLower(h.Name)+":"+strings.ToLower(h.Value))
+	}
+	slices.Sort(keys)
+	return strings.Join(keys, "\n")
+}
+
+// headerConflictError 描述两条路由的域名与请求头条件完全相同的冲突。
+func headerConflictError(domain, prev, label string) error {
+	if domain == "" {
+		return fmt.Errorf("%s 与 %s 的请求头条件相同且都未填写域名，后一条永远不会命中", prev, label)
+	}
+	return fmt.Errorf("域名 %s 下 %s 与 %s 的请求头条件相同，后一条永远不会命中", domain, prev, label)
 }
 
 // cleanALPN 去掉 ALPN 两侧的空白并丢弃空项与重复项。ALPN 区分大小写，按原样比较。

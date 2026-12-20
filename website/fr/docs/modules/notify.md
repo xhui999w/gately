@@ -1,6 +1,6 @@
 # Centre de notifications
 
-Le Centre de notifications s'abonne au bus d'événements interne de Gately et, selon vos règles, envoie des événements tels que les changements DDNS, l'expiration des certificats, les blocages WAF et les défaillances de processus vers Webhook, Telegram, Bark, ntfy, Gotify, Pushover, Discord, Slack, ServerChan, PushPlus, WeCom, DingTalk, Feishu et e-mail. L'interface d'administration se trouve dans le groupe « Système » de la barre latérale → « Notifications ».
+Le Centre de notifications s'abonne au bus d'événements interne de Gately et, selon vos règles, envoie des événements tels que les changements DDNS, l'expiration des certificats, les blocages WAF et les défaillances de processus vers Webhook, Telegram, Bark, ntfy, Gotify, Pushover, Discord, Slack, ServerChan, PushPlus, WPush, WeCom, DingTalk, Feishu et e-mail. L'interface d'administration se trouve dans le groupe « Système » de la barre latérale → « Notifications ».
 
 ## Fonctionnement
 
@@ -28,7 +28,7 @@ Le contenu des notifications et les journaux utilisent la langue du serveur déf
 
 ## Nom du serveur {#server-name}
 
-Chaque notification indique le nom du serveur qui l'a envoyée : le titre prend la forme `[Gately · fnOS-B760] Certificat bientôt expiré` et le corps contient la ligne « Serveur : fnOS-B760 », ce qui permet de distinguer les notifications de plusieurs serveurs arrivant dans la même boîte ou le même groupe. Le nom se règle dans **Nom du serveur** sous **Paramètres de notification** dans l'en-tête de la page ; s'il est vide, le nom d'hôte de la machine est utilisé (celui de l'hôte lorsque Docker utilise le réseau host), et le titre reste `[Gately]` si aucun nom d'hôte n'est disponible. Le nom compte au plus 64 caractères et ne peut pas contenir de caractères de contrôle comme des retours à la ligne.
+Chaque notification indique le nom du serveur qui l'a envoyée : le titre prend la forme `[Gately · fnOS-B760] Certificat bientôt expiré` et le corps contient la ligne « Serveur : fnOS-B760 », ce qui permet de distinguer les notifications de plusieurs serveurs arrivant dans la même boîte ou le même groupe. Le nom est le nom de serveur global de Gately : il se modifie avec le bouton crayon à côté du nom du serveur en haut de la page Vue d'ensemble, et les notifications, les e-mails et les sauvegardes l'utilisent ; s'il est vide, le nom d'hôte de la machine est utilisé (celui de l'hôte lorsque Docker utilise le réseau host), et le titre reste `[Gately]` si aucun nom d'hôte n'est disponible. Le nom compte au plus 64 caractères et ne peut pas contenir de caractères de contrôle comme des retours à la ligne.
 
 ## Canaux
 
@@ -38,7 +38,7 @@ Cliquez sur « Ajouter un canal », choisissez un type et renseignez les champs.
 | --- | --- | --- |
 | Webhook | URL de la requête | Méthode de requête (POST par défaut à la création dans l'interface ; GET, POST, PUT ou PATCH ; GET si elle est créée via l'API sans être renseignée), en-têtes (un `Key: Value` par ligne), corps (avec GET, il n'est ni affiché ni envoyé). Le contenu de succès attendu, le délai (secondes, 20 par défaut) et l'option d'ignorer la vérification du certificat ne se définissent que via l'API (`webhook.successContent`, `webhook.timeout`, `webhook.insecureSkipVerify`) et l'interface ne les affiche pas |
 | Telegram | Bot Token, Chat ID | URL de l'API (laissez vide pour utiliser `https://api.telegram.org`) |
-| Bark | Device Key | URL du serveur (laissez vide pour utiliser `https://api.day.app`) |
+| Bark | Device Key | URL du serveur (laissez vide pour utiliser `https://api.day.app`), chiffrement des notifications (GCM, CBC ou ECB avec une clé de chiffrement, voir plus bas) |
 | WeCom | URL du bot | Aucun |
 | DingTalk | URL du bot | Secret de signature (à renseigner lorsque le bot a la « signature » activée) |
 | Feishu | URL du bot | Secret de signature (à renseigner lorsque le bot a la « vérification de signature » activée) |
@@ -50,6 +50,7 @@ Cliquez sur « Ajouter un canal », choisissez un type et renseignez les champs.
 | Slack | URL du webhook | Aucun |
 | ServerChan | SendKey | Aucun |
 | PushPlus | Token | Aucun |
+| WPush | API Key | Canaux de réception (vide = wechat ; plusieurs possibles comme app, dingtalk, feishu) |
 
 Les champs d'URL nécessitent une adresse complète commençant par `http://` ou `https://`.
 
@@ -78,7 +79,7 @@ Les champs supplémentaires portés par un événement (comme `ip` et `container
 | SSL/TLS | `tls` | 465 |
 | Aucun | `none` | 25 |
 
-Un port à 0 utilise le port par défaut du chiffrement choisi. Vous pouvez saisir plusieurs destinataires séparés par des virgules. Les e-mails sont envoyés en texte brut UTF-8. L'authentification PLAIN est utilisée lorsque le serveur prend en charge AUTH et qu'un nom d'utilisateur est défini ; lorsque l'expéditeur est vide, le nom d'utilisateur est utilisé.
+Un port à 0 utilise le port par défaut du chiffrement choisi. Vous pouvez saisir plusieurs destinataires séparés par des virgules. Les e-mails sont envoyés en texte brut UTF-8. L'authentification PLAIN est utilisée lorsque le serveur prend en charge AUTH et qu'un nom d'utilisateur est défini ; lorsque l'expéditeur est vide, le nom d'utilisateur est utilisé. Vous pouvez aussi définir un nom d'expéditeur (par exemple Gately) ; la boîte de réception affiche alors « `Gately <adresse de l'expéditeur>` », ce qui permet de repérer facilement les e-mails de notification.
 
 Avec STARTTLS ou SSL/TLS, le certificat du serveur est vérifié par défaut. Si un serveur de messagerie auto-hébergé utilise un certificat auto-signé, ou si le nom du certificat ne correspond pas à l'adresse saisie (par exemple un certificat valable uniquement pour `localhost`), cochez « Ignorer la vérification du certificat » (`insecureSkipVerify`). La connexion peut alors être interceptée par un intermédiaire ; corrigez le certificat si possible.
 
@@ -87,6 +88,16 @@ Avec STARTTLS ou SSL/TLS, le certificat du serveur est vérifié par défaut. Si
 - DingTalk : une fois un secret de signature défini, les requêtes portent automatiquement `timestamp` et `sign`.
 - Feishu : une fois un secret de signature défini, le corps de la requête porte automatiquement `timestamp` et `sign`.
 - WeCom, DingTalk, Feishu et Bark vérifient le code de retour métier dans la réponse. Un HTTP 200 accompagné d'un échec métier est également enregistré comme un envoi en échec.
+
+### Chiffrement des notifications Bark {#bark-encryption}
+
+Lorsque vous choisissez « Chiffrement des notifications » GCM, CBC ou ECB sur un canal et saisissez une clé de chiffrement, Gately chiffre d'abord toute la notification (titre, corps et groupe) puis n'envoie que `ciphertext` et `iv` : le titre et le corps ne transitent jamais en clair par le serveur Bark ni par un proxy inverse intermédiaire.
+
+- Le mode et la clé de « Chiffrement des notifications » dans l'application Bark doivent correspondre exactement, sinon le téléphone ne pourra pas déchiffrer la notification.
+- La clé se mesure en octets et sa longueur détermine l'algorithme : 16 octets pour AES-128, 24 pour AES-192, 32 pour AES-256. L'indication sous le champ affiche l'algorithme utilisé.
+- Chaque notification utilise un IV aléatoire (12 caractères en GCM, 16 en CBC, aucun en ECB) ; le bourrage est PKCS7 (inutile en GCM). Privilégiez GCM : ECB produit le même chiffré pour un contenu identique.
+- La clé de chiffrement est masquée comme la Device Key ; cliquez sur l'icône en forme d'œil pour l'afficher. Enregistrer sans toucher au champ conserve la valeur enregistrée, et repasser à « Désactivé » efface aussi la clé enregistrée.
+- Les champs de l'API sont `cipherMode` (`GCM`, `CBC`, `ECB` ; vide = sans chiffrement) et `cipherKey`.
 
 ### Proxy {#proxy}
 
@@ -98,6 +109,34 @@ Lorsque le service de notification n'est pas joignable directement et ne l'est q
 - Avec « Sans proxy », les canaux HTTP respectent les variables d'environnement comme `HTTPS_PROXY` et `NO_PROXY` et l'e-mail se connecte directement, comme auparavant ; « Direct » ignore en plus les variables d'environnement.
 - L'e-mail accepte aussi un proxy : avec un proxy `http(s)://`, un tunnel est établi par la méthode CONNECT jusqu'au port du serveur de messagerie (le proxy doit autoriser la connexion à ce port ; les proxys courants comme Clash l'autorisent par défaut), et avec un proxy `socks5://`, c'est le proxy qui résout le nom du serveur. STARTTLS / SSL et l'authentification se déroulent ensuite dans le tunnel, si bien que le proxy ne voit pas le contenu des e-mails.
 - Si la connexion au proxy échoue, le journal des envois et le message du test affichent « Échec de la connexion via le proxy … », le mot de passe du proxy étant remplacé par `xxxxx`.
+
+## Serveur push ntfy {#ntfy}
+
+Se configure dans **Serveur push ntfy**, groupe Automatisation. Gately héberge [ntfy](https://ntfy.sh), un service push auto-hébergé : installez l'application ntfy sur votre téléphone, abonnez-vous à un sujet et recevez les messages du Centre de notifications, sans serveur tiers.
+
+Le programme n'est pas intégré à Gately. La carte **Installation en ligne** en bas de page télécharge ntfy depuis GitHub vers `bin/ntfy` dans le dossier de configuration, avec mise à jour, version précise, proxy de téléchargement dédié, retour arrière et désinstallation ; le serveur redémarre après une mise à jour ou un retour arrière. Voir [Installation en ligne, mise à jour et retour arrière](/fr/docs/modules/tunnels#install). Vous pouvez aussi placer le programme vous-même et indiquer son chemin. La version macOS de ntfy ne contient que le client, pas le serveur : elle ne peut pas être hébergée sur macOS.
+
+| Champ | Défaut | Description |
+| --- | --- | --- |
+| `enable` | désactivé | Activé, Gately lance et supervise le processus ntfy |
+| `listenIp` / `port` | vide / 2586 | Adresse et port d'écoute ; utilisez `127.0.0.1` pour `listenIp` si l'accès se fait uniquement via le proxy inverse du service Web |
+| `baseUrl` | vide | URL externe utilisée par les clients pour joindre ntfy, par exemple `https://ntfy.example.com`. Requise pour les pièces jointes et pour les notifications iOS et navigateur |
+| `behindProxy` | désactivé | Fait confiance à `X-Forwarded-For` ; à activer derrière un proxy inverse |
+| `adminUser` / `adminPassword` | `admin` / généré | Compte administrateur. Le mot de passe compte au moins 8 caractères, est généré s'il est vide à l'enregistrement et synchronisé avec ntfy à chaque démarrage |
+
+- ntfy refuse l'accès anonyme par défaut (`auth-default-access: deny-all`) : publier et s'abonner exigent un compte ou un jeton d'accès. Gately génère un jeton d'accès pour l'administrateur ; sa valeur s'affiche dans **Jeton d'accès**.
+- Dans la carte **Canal du Centre de notifications**, saisissez un sujet puis cliquez sur **Ajouter comme canal de notification** pour créer dans le Centre de notifications un canal ntfy pointant vers le ntfy local avec le jeton d'accès ci-dessus. Dans l'application ntfy du téléphone, ajoutez votre propre serveur (URL externe et compte administrateur) et abonnez-vous au même sujet pour recevoir les messages.
+- Le fichier de configuration, la base d'utilisateurs et le cache des messages sont dans `ntfy/` du dossier de configuration, le fichier de configuration est en mode 0600 ; le mot de passe administrateur est écrit sous forme de hachage bcrypt, jamais en clair. **Rétablir les valeurs par défaut** dans l'en-tête supprime ce dossier ; voir [Rétablir les valeurs par défaut](/fr/docs/modules/tunnels#reset).
+- Pour un accès depuis l'extérieur, ajoutez un site en proxy inverse dans le [service Web](/fr/docs/modules/web) vers `http://127.0.0.1:2586`, protégez-le par HTTPS et activez **Derrière un proxy inverse**. Le WebSocket et les abonnements longs de ntfy demandent des délais de lecture et d'écriture du site suffisamment longs.
+- **Configuration supplémentaire** : la **Configuration supplémentaire** accepte les paramètres absents du formulaire, au format YAML du `server.yml` de ntfy. À l'enregistrement, elle est fusionnée dans la configuration générée, et un paramètre de même nom prend la valeur de la configuration supplémentaire, par exemple la limitation de débit des visiteurs et les notifications par e-mail :
+
+  ```yaml
+  visitor-request-limit-burst: 120
+  smtp-sender-addr: smtp.example.com:587
+  smtp-sender-from: ntfy@example.com
+  ```
+
+  L'adresse d'écoute, l'adresse externe, les réglages du proxy inverse, les chemins des fichiers de données, le compte administrateur (`auth-users`) et les jetons d'accès (`auth-tokens`) sont gérés par le formulaire ou par Gately et ne peuvent pas être écrits ici. Les paramètres disponibles figurent dans la [documentation de configuration de ntfy](https://docs.ntfy.sh/config/). La configuration supplémentaire peut contenir des secrets (comme `smtp-sender-pass`) ; les comptes et jetons en lecture seule n'en voient pas le contenu.
 
 ## Règles
 
@@ -174,3 +213,5 @@ Lors de la création d'une règle, cliquez sur un modèle pour préremplir les �
 Le bouton « Tester » sur la carte d'un canal envoie directement à ce canal un message intitulé « Notification de test ». Il contourne les règles et fonctionne même si le canal n'est pas activé. En cas de succès, « Notification de test envoyée » s'affiche ; en cas d'échec, l'erreur précise s'affiche. Les résultats des tests apparaissent aussi dans « Envois récents », avec « Test » dans la colonne de la règle.
 
 L'API correspondante est `POST /api/notify/channels/{key}/test`, qui peut être appelée avec le scope `notify:write` d'un [jeton d'API](/fr/docs/reference/api).
+
+La boîte d'édition du canal webhook propose aussi **Envoyer un test** : elle envoie une notification de test avec ce qui est saisi maintenant (sans enregistrer d'abord) ; la fenêtre de résultat liste les valeurs de `{title}` et des autres variables, la requête réellement envoyée et la réponse, et signale les noms de variables du modèle qui n'existent pas. Ce test n'est pas ajouté aux livraisons récentes. Le point d'accès est `POST /api/notify/channels/test-webhook` (sessions connectées uniquement ; les jetons d'API reçoivent 403).

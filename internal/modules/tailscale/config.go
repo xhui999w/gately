@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/wangwanjie/gately/internal/crud"
+	"github.com/wangwanjie/gately/internal/fwopen"
 )
 
 // Settings 是模块级（程序级）设置，所有实例共用。
@@ -51,6 +52,9 @@ type Options struct {
 	DaemonExtraArgs string `json:"daemonExtraArgs"`
 	// DaemonEnv 是传给 tailscaled 的环境变量，每行一个 KEY=VALUE，例如 TS_DEBUG_FIREWALL_MODE=nftables
 	DaemonEnv string `json:"daemonEnv"`
+	// AutoFirewall 为 true 时，托管的内核模式实例在本机防火墙放行 tailscale0 网卡的入站与转发，
+	// 以及固定的 WireGuard 端口；tailscaled 自己的规则写在单独的表里，拦不住 OpenWrt fw4 等防火墙的丢弃
+	AutoFirewall bool `json:"autoFirewall"`
 }
 
 // Instance 是一个 tailscaled 实例：独立的状态目录、控制套接字与进程，可分别加入不同的 tailnet。
@@ -61,7 +65,10 @@ type Instance struct {
 	Group  string `json:"group"`
 	Enable bool   `json:"enable"`
 	Options
-	Remark string `json:"remark"`
+	// Serves 是 Serve / Funnel 规则：把节点的 HTTPS 端口反向代理到本机或内网服务，可选对公网开放。
+	// 通过 /instances/{key}/serve 维护，修改实例时沿用原有规则
+	Serves []ServeRule `json:"serves"`
+	Remark string      `json:"remark"`
 	// LegacyStateDir 表示实例由 0.6.4 及更早版本的单实例配置迁移而来：stateDir 留空时沿用升级前的默认目录
 	// <配置目录>/tailscale，节点身份不变。由服务端维护，修改时保留原值，复制时清除
 	LegacyStateDir bool `json:"legacyStateDir,omitempty"`
@@ -69,7 +76,7 @@ type Instance struct {
 
 // DefaultOptions 是新实例的默认参数：托管 tailscaled 并使用用户态网络。
 func DefaultOptions() Options {
-	return Options{ManageDaemon: true, Userspace: true}
+	return Options{ManageDaemon: true, Userspace: true, AutoFirewall: true}
 }
 
 // fileConfig 是 tailscale.json 的内容。
@@ -143,6 +150,11 @@ func (in *Instance) Validate() error {
 	if in.Name == "" {
 		return errors.New("名称不能为空")
 	}
+	serves, err := validateServes(in.Serves)
+	if err != nil {
+		return err
+	}
+	in.Serves = serves
 	return in.Options.Validate()
 }
 
@@ -242,6 +254,46 @@ func (in *Instance) socket(configDir string) string {
 // kernel 表示实例由 Gately 托管 tailscaled 且使用内核 TUN 网络。
 func (in *Instance) kernel() bool {
 	return in.ManageDaemon && !in.Userspace
+}
+
+// defaultTun 是 tailscaled 内核模式默认的网卡名。
+const defaultTun = "tailscale0"
+
+// tunName 返回内核模式实例的网卡名：额外参数里用 --tun 改过时取改后的名字，否则为 tailscale0；
+// 用户态网络与外部守护进程返回空。
+func (in *Instance) tunName() string {
+	if !in.kernel() {
+		return ""
+	}
+	name := defaultTun
+	f := strings.Fields(in.DaemonExtraArgs)
+	for i, a := range f {
+		a = "--" + strings.TrimLeft(a, "-")
+		switch {
+		case strings.HasPrefix(a, "--tun="):
+			name = strings.TrimPrefix(a, "--tun=")
+		case a == "--tun" && i+1 < len(f):
+			name = f[i+1]
+		}
+	}
+	if name == "userspace-networking" {
+		return ""
+	}
+	return name
+}
+
+// firewallPorts 返回自动放行需要的网卡与端口：内核模式的网卡，固定了 WireGuard 端口时放行该 UDP 端口
+// （端口为 0 时由 tailscaled 自选，直连靠打洞时的出站连接，无需放行）。
+func (in *Instance) firewallPorts() []fwopen.Port {
+	tun := in.tunName()
+	if tun == "" {
+		return nil
+	}
+	out := fwopen.ForIface(tun)
+	if in.Port > 0 {
+		out = append(out, fwopen.Port{Proto: "udp", Port: in.Port})
+	}
+	return out
 }
 
 // DaemonArgs 生成 tailscaled 的命令行参数。

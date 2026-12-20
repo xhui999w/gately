@@ -110,8 +110,12 @@ func TestAdminThirdLogin(t *testing.T) {
 	if code, body := doJSON(t, b, "GET", srv.URL+"/api/session", nil); code != 200 {
 		t.Fatalf("第三方登录后应有会话 %d %s", code, body)
 	}
-	// state 不可重放
-	if resp := callback(b, "VanJay", state); !strings.HasPrefix(resp.Header.Get("Location"), "/#/login?oauthError=") {
+	// 已登录的浏览器重复请求同一回调（#190）：回到首页，不提示「登录状态已使用」
+	if resp := callback(b, "VanJay", state); resp.Header.Get("Location") != "/" {
+		t.Fatalf("已登录浏览器重复回调应回到首页: %s", resp.Header.Get("Location"))
+	}
+	// 没有会话的浏览器重放 state 仍然失败
+	if resp := callback(newBrowser(), "VanJay", state); !strings.HasPrefix(resp.Header.Get("Location"), "/#/login?oauthError=") {
 		t.Fatalf("重放 state 应失败: %s", resp.Header.Get("Location"))
 	}
 	// 同一用户名但数字 ID 不同的账号被拒绝，并提示完整标识
@@ -228,5 +232,34 @@ func TestImportLuckyThirdParty(t *testing.T) {
 	// 引用的身份找不到且没有站点用户：停用，避免去掉认证后暴露
 	if v.Sites[1].Enable || v.Sites[1].WebAuth {
 		t.Fatalf("无可用认证的站点应停用: %+v", v.Sites[1])
+	}
+}
+
+// TestThirdLoginIdentityClaimSettings 身份标识字段经设置接口保存、读回，非法取值返回 400，空值按 auto 保存。
+func TestThirdLoginIdentityClaimSettings(t *testing.T) {
+	_, srv, admin := loginApp(t)
+	_, body := doJSON(t, admin, "GET", srv.URL+"/api/system/settings", nil)
+	var s settingsView
+	_ = json.Unmarshal(body, &s)
+	s.ThirdLogin = thirdauth.LoginConfig{
+		Enable: true, CallbackBase: srv.URL,
+		Providers: []thirdauth.Provider{{Key: "sso", Name: "SSO", Type: "oidc", ClientID: "id", ClientSecret: "sec", Issuer: "https://idp.example.com", IdentityClaim: " Sub "}},
+		Allowed:   []string{"sso:abc"},
+	}
+	if code, body := doJSON(t, admin, "PUT", srv.URL+"/api/system/settings", s); code != 200 {
+		t.Fatalf("保存失败 %d %s", code, body)
+	}
+	_, body = doJSON(t, admin, "GET", srv.URL+"/api/system/settings", nil)
+	_ = json.Unmarshal(body, &s)
+	if got := s.ThirdLogin.Providers[0].IdentityClaim; got != "sub" {
+		t.Fatalf("身份标识字段应规范化并读回: %q", got)
+	}
+	// 回写读回的设置（Secret 为脱敏占位）不改变字段
+	if code, body := doJSON(t, admin, "PUT", srv.URL+"/api/system/settings", s); code != 200 {
+		t.Fatalf("回写失败 %d %s", code, body)
+	}
+	s.ThirdLogin.Providers[0].IdentityClaim = "name"
+	if code, _ := doJSON(t, admin, "PUT", srv.URL+"/api/system/settings", s); code != 400 {
+		t.Fatalf("非法字段应返回 400: %d", code)
 	}
 }

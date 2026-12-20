@@ -111,6 +111,8 @@ type updateCache struct {
 	// Advisories 为 Gately 已公开的全部安全公告
 	Advisories []securityAdvisory `json:"advisories,omitempty"`
 	Notified   updateNotified     `json:"notified"`
+	// fromWeb 表示本次结果来自发布页回退（API 限额用完），只有最新版本号，不保存
+	fromWeb bool
 }
 
 // updateView 是返回给界面的检查结果。
@@ -172,6 +174,15 @@ type ghAdvisory struct {
 	} `json:"vulnerabilities"`
 }
 
+// githubLimitError 表示 GitHub API 返回 403/429，多为匿名访问的每小时次数用完。
+type githubLimitError struct {
+	status string
+}
+
+func (e *githubLimitError) Error() string {
+	return "GitHub 返回 " + e.status + "（多为匿名访问次数用完，稍后再试，或配置更新代理）"
+}
+
 // getGitHubJSON 以匿名 GET 读取 GitHub API，响应超过 limit 字节视为异常。
 func getGitHubJSON(ctx context.Context, client *http.Client, rawURL string, limit int64, v any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
@@ -184,6 +195,9 @@ func getGitHubJSON(ctx context.Context, client *http.Client, rawURL string, limi
 		return fmt.Errorf("无法访问 GitHub: %v", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
+		return &githubLimitError{status: resp.Status}
+	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("GitHub 返回 %s", resp.Status)
 	}
@@ -541,7 +555,18 @@ func (a *App) saveUpdateCache(c updateCache) {
 func fetchUpdateInfo(ctx context.Context, client *http.Client) (c updateCache, advErr, err error) {
 	var rels []ghRelease
 	if err := getGitHubJSON(ctx, client, releasesAPI, maxReleasesBody, &rels); err != nil {
-		return c, nil, err
+		var limit *githubLimitError
+		if !errors.As(err, &limit) {
+			return c, nil, err
+		}
+		// API 限额用完：改读发布页取得最新版本号，更新说明与安全公告本次留空
+		rel, webErr := fetchLatestReleaseWeb(ctx, client)
+		if webErr != nil {
+			return c, nil, err
+		}
+		c.Latest = &releaseBrief{Version: rel.TagName, URL: releaseURL(rel.TagName, rel.HTMLURL)}
+		c.fromWeb = true
+		return c, err, nil
 	}
 	latest, notes, security := parseReleases(rels)
 	if latest == nil {
@@ -595,7 +620,16 @@ func (a *App) checkSelf(ctx context.Context, minGap time.Duration) (updateView, 
 		}
 	} else {
 		next.CheckedAt, next.Error, next.FailedAt = time.Now(), "", time.Time{}
-		next.Latest, next.Notes, next.SecurityReleases = fetched.Latest, fetched.Notes, fetched.SecurityReleases
+		if fetched.fromWeb {
+			// 发布页回退只有最新版本号：沿用上次的安全版本列表（清空会让安全升级标记消失，API 恢复后又当作新版本重复通知），
+			// 最新版本没变时沿用上次的更新说明
+			if prev.Latest == nil || prev.Latest.Version != fetched.Latest.Version {
+				next.Notes = ""
+			}
+			next.Latest = fetched.Latest
+		} else {
+			next.Latest, next.Notes, next.SecurityReleases = fetched.Latest, fetched.Notes, fetched.SecurityReleases
+		}
 		if advErr != nil {
 			// 安全公告读取失败时沿用上次的公告列表
 			a.sysLogs.Add(logbuf.LevelWarn, "update", "读取安全公告失败: "+advErr.Error())

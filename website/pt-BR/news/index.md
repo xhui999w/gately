@@ -7,6 +7,26 @@ description: Anúncios e notas de cada versão do Gately.
 
 Abaixo estão os anúncios das versões principais. Veja as [GitHub Releases](https://github.com/wangwanjie/gately/releases) para as mudanças completas e os downloads de cada versão.
 
+## [v0.7.7](/pt-BR/news/v0.7.7)
+
+14 de dezembro de 2026 · As instâncias do Tailscale podem gerenciar regras de Serve / Funnel; o DDNS pode obter o endereço IPv6 de um dispositivo da LAN nas concessões DHCPv6 no OpenWrt; o serviço Web ganha faixas de LAN globais; o Wake-on-LAN passa a aceitar verificação de disponibilidade por ICMP; as páginas de Docker e armazenamento ficam mais práticas; corrige problemas de segurança como o número ilimitado de sessões UDP do STUN, além da falha do nft no Docker 29, callbacks duplicados do login de terceiros e mais.
+
+## [v0.7.6](/pt-BR/news/v0.7.6)
+
+9 de dezembro de 2026 · Novo endpoint de verificação de integridade e guia de alta disponibilidade ativo-passivo; EasyTier e Tailscale abrem o firewall automaticamente, com suporte a firewalld; WebDAV, FTP e links do painel de navegação podem ser descobertos na rede local; o frp mostra o estado de proxies e conexões; webhooks e scripts podem ser testados antes de salvar; a pontuação de segurança permite ignorar lembretes de reforço; corrige alarmes falsos da autoverificação de DDNS com curinga, X-Forwarded-Port atrás de várias camadas de proxy reverso e mais.
+
+## [v0.7.5](/pt-BR/news/v0.7.5)
+
+7 de dezembro de 2026 · Novas formas de instalação com Homebrew e apt (Debian / Ubuntu); a interface de administração pode ser instalada como aplicativo (PWA); frp, File Browser, ntfy e cloudflared aceitam configuração adicional; projetos do Docker Compose podem usar um diretório próprio; o painel de navegação ganha opções de exibição para visitantes e mecanismos de busca visíveis após o login; as notificações por e-mail aceitam um nome de remetente; corrige o WAF drop que retornava 200, o aplicativo exibido como parado após reiniciar o fnOS e mais.
+
+## [v0.7.4](/pt-BR/news/v0.7.4)
+
+4 de dezembro de 2026 · Novas montagens rclone que montam um disco WebDAV como disco local; o serviço Web ganha SNI criptografado (ECH) e fallback para aplicativo de página única; o roteamento por protocolo pode rotear por cabeçalho de requisição e entregar conexões direto a um ouvinte web local; o redirecionamento de portas e o roteamento por protocolo podem conectar aos destinos por meio de um proxy; certificados podem ser obtidos periodicamente de uma URL upstream; criptografia de notificações do Bark; o login OIDC permite escolher o campo de identidade; corrige a caixa de progresso da atualização online que ficava travada.
+
+## [v0.7.2](/pt-BR/news/v0.7.2)
+
+3 de dezembro de 2026 · Hospedagem do serviço push ntfy; nome de servidor global e nomes de arquivo de backup com identificador do servidor, para que vários servidores compartilhem um diretório de backup; implantação de certificados em pontos de montagem de armazenamento; proxy de rede do Docker; preferências de tema sincronizadas entre computador e celular; o painel de navegação pode ser adicionado à tela inicial do celular; pacotes do OpenWrt atualizam online; corrige o 403 da interface de administração após importar um backup do Lucky.
+
 ## [v0.7.0](/pt-BR/news/v0.7.0)
 
 1 de dezembro de 2026 · A barra lateral da interface de administração foi reagrupada por finalidade e ganhou uma página de Diagnóstico; estatísticas de tráfego das placas de rede na visão geral; proxy de saída para sites web, robots.txt e favicon próprios por site, variáveis em texto fixo e cabeçalhos de requisição; backup por e-mail; banner de progresso de atualizações do Docker e uso de disco refeito; webhooks STUN global e próprio valem ao mesmo tempo; chave de aviso de falha por tarefa agendada; a busca global leva direto às configurações.

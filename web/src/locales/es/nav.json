@@ -54,6 +54,10 @@
       "title": "EasyTier",
       "desc": "Unirse a una red EasyTier (P2P primero, relés propios)"
     },
+    "wireguard": {
+      "title": "WireGuard",
+      "desc": "Cree interfaces WireGuard para conectar servidores, routers y redes internas"
+    },
     "frp": {
       "title": "frp",
       "desc": "Traversal NAT con frpc / frps"
@@ -110,6 +114,10 @@
       "title": "File Browser",
       "desc": "Gestor de archivos web con vistas previas y uso compartido"
     },
+    "rclone": {
+      "title": "Montajes rclone",
+      "desc": "Monta unidades WebDAV como discos o carpetas locales"
+    },
     "fileusers": {
       "title": "Usuarios compartidos de archivos",
       "desc": "Usuarios compartidos por WebDAV, FTP y SMB"
@@ -146,6 +154,10 @@
     "notify": {
       "title": "Notificaciones",
       "desc": "Envía eventos a Telegram, correo, WeCom y más"
+    },
+    "ntfy": {
+      "title": "Servidor push ntfy",
+      "desc": "ntfy propio con instalación en un clic"
     },
     "perf": {
       "title": "Rendimiento",

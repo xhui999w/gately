@@ -48,9 +48,27 @@ Rotas TLS também podem listar valores ALPN: a rota só corresponde quando o cli
 
 Estas conexões vão para o destino padrão: nenhuma rota corresponde; os dados não pertencem a nenhum dos protocolos acima (por exemplo, protocolos sem assinatura como Shadowsocks, VMess ou BitTorrent criptografado, e protocolos cujo primeiro pacote é só um campo de comprimento e se confunde facilmente com outros, como MongoDB ou DNS over TCP); o ClientHello não pode ser interpretado; ou o cliente não envia nada e não há rota Tempo de espera. Sem destino padrão, essas conexões são encerradas e contadas como "encerradas". Um cliente que se desconecta antes de a detecção terminar é descartado.
 
+## Roteamento por cabeçalho de requisição {#headers}
+
+Além de domínios, uma rota HTTP aceita **condições de cabeçalho**, por exemplo para enviar curl e navegadores a backends diferentes conforme o `User-Agent`. Nas condições de cabeçalho da rota, escreva uma linha `Nome: valor` por condição; a rota só corresponde se **todas** as suas linhas corresponderem. Na API é o campo `headers` da rota: `[{"name": "User-Agent", "value": "*curl*"}]`.
+
+- Os valores não diferenciam maiúsculas de minúsculas; `*` corresponde a quaisquer caracteres, um valor sem `*` deve ser idêntico e um `*` sozinho significa que o cabeçalho só precisa existir. Se um cabeçalho aparece várias vezes, basta que uma ocorrência corresponda.
+- No mesmo domínio, as rotas com condições de cabeçalho são avaliadas antes das sem condições, na ordem da lista; vence a primeira cujas condições todas correspondem. Se nenhuma corresponder, usa-se a rota sem condições desse domínio e depois os domínios mais amplos.
+- Uma rota aceita no máximo 4 condições; um valor tem no máximo 128 caracteres e 4 `*`. Para o Host use o campo de domínios. Duas rotas ativas com o mesmo domínio e as mesmas condições são rejeitadas, pois a segunda nunca corresponderia.
+- Somente o HTTP sem criptografia expõe cabeçalhos; no HTTPS criptografado esta camada vê apenas o domínio (SNI) e o ALPN. HTTP/2 em texto claro (h2c) não tem cabeçalhos HTTP/1 e só pode usar rotas sem condições de cabeçalho.
+- O cliente define os cabeçalhos, então servem para distinguir tipos de cliente, não como autenticação.
+- Uma regra com condições de cabeçalho lê todo o cabeçalho da requisição (até 32 KB) dentro do tempo limite de identificação antes de rotear; sem condições de cabeçalho, o roteamento ocorre assim que o Host é lido.
+- O roteamento é decidido por conexão: só a primeira requisição da conexão é avaliada, e as requisições seguintes na mesma conexão keep-alive seguem para o mesmo destino. São usadas no máximo as 4 primeiras ocorrências de um cabeçalho, cada valor é cortado em 256 caracteres e um bloco de cabeçalhos acima de 32 KB é avaliado pelo que foi lido. O cliente pode montar os cabeçalhos como quiser para contornar as condições, então o roteamento por cabeçalho não serve para bloquear robôs nem como medida de segurança; para isso use o controle de acesso ou o WAF do serviço Web.
+
 ## Desativar temporariamente uma rota
 
 Cada rota tem um interruptor à esquerda, e as linhas de rota no cartão da regra também podem ser alternadas diretamente. Uma rota desativada mantém toda a configuração, mas deixa de corresponder; as conexões que cairiam nela passam para rotas mais amplas ou para o destino padrão conforme as regras acima. Rotas desativadas ficam fora da verificação de conflitos de domínio, ALPN e protocolo, então você pode manter uma rota ativa e várias alternativas desativadas para o mesmo domínio ou protocolo e trocar de backend só pelos interruptores. Rotas desativadas continuam sendo validadas. A troca é uma atualização a quente: a escuta não é interrompida e as contagens de acertos são mantidas e continuam ao reativar. Na API, é o campo `disabled` da rota, ativada por padrão.
+
+## Conectar aos destinos por meio de um proxy {#upstream-proxy}
+
+Quando um destino só é acessível por um proxy, informe o endereço do proxy no campo "Conectar aos destinos por meio de um proxy" da regra: aceita endereços `http://`, `https://` e `socks5://` (`socks5h://`), com `usuário:senha@` opcional; deixe vazio para conectar diretamente; digite `update` para usar o proxy de atualização das Configurações. A configuração vale para todas as rotas da regra e para o destino padrão. Proxies HTTP e HTTPS usam um túnel CONNECT e o proxy resolve os nomes de domínio. A senha no endereço do proxy aparece mascarada na interface e na API, e enviar a máscara sem alterações mantém a senha salva.
+
+Se o proxy estiver inacessível ou recusar a conexão, a conexão do visitante é encerrada e o motivo é registrado no log.
 
 ## Observações
 
@@ -92,6 +110,8 @@ vira uma única regra do Gately:
 | Destino padrão | `127.0.0.1`, porta de destino `8443`, PROXY v2 |
 
 Defina o endereço de escuta como o endereço público do servidor para evitar conflito com backends que escutam em `127.0.0.1:443`. Para servir sites com o próprio Gately, adicione um listener de [Serviços Web](/pt-BR/docs/modules/web) em `127.0.0.1:8443` com "Aceitar protocolo PROXY" ativado e `127.0.0.0/8` nas origens PROXY confiáveis. Pare o haproxy antes de ativar a regra, pois apenas um programa pode escutar na porta.
+
+Não é preciso uma porta extra: escolha «Listener web local» como destino de uma rota ou do destino padrão e a conexão é entregue a esse listener web dentro do processo. Ela não passa por um socket de loopback, o serviço web não precisa de uma porta `8443` separada, nenhum protocolo PROXY é configurado e o site vê o IP real do visitante. Com essa opção, endereços de destino, portas e protocolo PROXY não são informados, e a conexão é encerrada se o listener não estiver em execução. Vale para HTTPS e HTTP sobre TCP; o tráfego UDP do HTTP/3 ainda precisa de uma regra própria.
 
 ## Exemplo: substituindo o sslh
 

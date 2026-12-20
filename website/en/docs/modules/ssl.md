@@ -13,7 +13,7 @@ When several certificates cover the same domain, the one that expires last is us
 - Upload an existing certificate, or read it from files;
 - **fnOS system certificates**: use a certificate requested or imported in fnOS and follow its renewals;
 - Map to a directory: after a certificate changes, the files are written to the specified directory and a script runs, so other services can reload;
-- Auto deploy: after a certificate changes, copy it to several local directories, push it to other hosts over SSH and run a command, or restart the Docker containers that use it.
+- Auto deploy: after a certificate changes, copy it to several local directories, push it to other hosts over SSH and run a command, write it to a storage mount (such as WebDAV), or restart the Docker containers that use it.
 
 ## fnOS system certificates {#fnos}
 
@@ -23,6 +23,12 @@ When Gately runs on fnOS, choose "fnOS system certificate" as the certificate so
 - **Docker**: mount both paths read-only at the same paths in the container, for example add `/usr/trim/etc/network_cert_all.conf:/usr/trim/etc/network_cert_all.conf:ro` and `/usr/trim/var/trim_connect/ssls:/usr/trim/var/trim_connect/ssls:ro` to `volumes` in compose. The certificate files belong to root with mode 0660, so the container must run as root (the default for the official image).
 
 The option is hidden when Gately is not on fnOS or the files are not mounted. If the certificate is deleted in fnOS, Gately keeps the last loaded certificate and shows the error in its status.
+
+## Fetch from URL {#url}
+
+For downstream devices that pull certificates from an upstream server that issues them centrally: choose **Fetch from URL** as the source and enter the download URLs of the certificate and private key. Gately downloads them every 30 minutes and replaces the local certificate only when the key matches and the certificate has not expired; certificate mapping and automatic deployment then run as usual. While the upstream is offline the existing certificate stays in use and the status shows the error. The upstream can be another Gately (URLs like `https://upstream/api/ssl/certs/<cert-key>/download?type=pem` and `?type=key`, with the header `Authorization: Bearer <API token>`; the download includes the private key, so the token needs write access to the certificate module), WebDAV, or an OpenList download link (signature parameters go in the URL). Put one header per line; they are hidden after saving. A separate outbound proxy can be set for the download.
+
+Request headers and passwords in the URL are sent only to the host you entered: they are dropped when a redirect goes to another host, and redirects from https down to http are not followed. With headers or a password, `http://` is allowed only for LAN addresses (loopback and private IPs, and LAN names such as `.lan` or `.local`); public hosts need `https://`. After changing the scheme or host of a download URL, enter the headers again.
 
 ## DNS-01 validation
 
@@ -68,6 +74,8 @@ After you switch the profile of an issued certificate between default and short-
 
 Once a certificate is enabled, Gately writes `.crt`, `.key`, `.pem` and `_issuerCertificate.crt` into the mapping directory and runs the change script.
 
+**Run test** below the mapping directory runs the script once with the same environment variables used after the certificate files are updated (`$certName`, `$certDir`, `$certFile`, `$keyFile` and their upper-case `GATELY_` forms) and shows the exit code and output, without saving first; while the certificate files haven't been written to the directory yet, `$certFile` and `$keyFile` are marked as samples. The script really runs, so it asks for confirmation first.
+
 ## Auto deploy
 
 Under the certificate's "Auto deploy" you can add several deployment targets, which run automatically after the certificate is issued, renewed or updated:
@@ -75,6 +83,7 @@ Under the certificate's "Auto deploy" you can add several deployment targets, wh
 - **Copy to local directory**: write the certificate to a directory on this machine, then run the "Run after copying" command locally. You can add several directories, each with a different command. If the certificate files in a directory are deleted or changed, the next check copies them again. When Gately runs in Docker, the directory and command are inside the container;
 - **Upload to SSH host**: pick an existing SSH connection from [Web Terminal](/en/docs/modules/terminal) to reuse its address, authentication and proxy. The certificate files (`<remark>.crt`, `.key`, `.pem` and `_issuerCertificate.crt`, the same as certificate mapping, so the remark is required) are written to the remote directory, then the "Run after upload" command runs on the remote host, for example `systemctl reload nginx`. The command can use `$certName`, `$certDir`, `$certFile` and `$keyFile`. Files are first written to temporary files with their permissions set and then renamed into place; the private key gets permission 0600;
 - **Restart local containers**: after the certificate changes, the selected Docker containers are restarted in turn. Use this for containers that mount the mapping directory and need a restart to load the new certificate.
+- **Write to a storage mount**: write the certificate to a mount in Storage (local directory, WebDAV, etc.). The directory is relative to the mount and is created if missing. Use it to sync certificates between several Gately instances: deploy to a WebDAV share from the instance that obtains the certificate and read it from the same storage on the others. The private key is written to the storage in plain text, so make sure the storage and the accounts that can reach it are trusted, and use WebDAV over HTTPS.
 
 "Copy to local directory" and "Upload to SSH host" accept file names for the certificate (full chain) and the private key, such as `fullchain.pem` and `privkey.pem`. With both set, only those two files are written and the remark may be empty; left empty, the certificate mapping file names are used. `$certFile` and `$keyFile` in the command point to the files actually written.
 

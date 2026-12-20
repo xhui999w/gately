@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -38,8 +39,9 @@ import (
 // 先用编进程序的公钥验证 checksums.txt 的 minisign 签名（checksums.txt.minisig），再核对其中的 SHA-256，试运行新二进制确认能在本机执行并读出版本号，
 // 再原地替换可执行文件并以相同参数重启。旧版本保留为同目录下的 <文件名>.old，便于手动回滚。
 // Docker 镜像与飞牛 fnOS 安装包分别由镜像更新与应用中心负责升级，不提供在线升级。
-// OpenWrt 的 ipk / apk 安装包同样不原地替换可执行文件（会让包管理器记录的版本与实际运行的版本不一致），
-// 而是下载发布页对应架构的安装包，核对签名与 SHA-256 后交给 opkg / apk 安装，由安装包自带的脚本重启服务。
+// OpenWrt 的 ipk / apk 安装包与 Debian / Ubuntu 的 deb 安装包同样不原地替换可执行文件（会让包管理器记录的版本与实际运行的版本不一致），
+// 而是下载发布页对应架构的安装包，核对签名与 SHA-256 后交给 opkg / apk / dpkg 安装：
+// OpenWrt 由安装包自带的脚本重启服务；deb 的安装脚本在在线升级时不重启服务（systemd 停止服务会连同正在执行的 dpkg 一起结束），由本进程装完后重启。
 
 // 不支持在线升级的原因，前端据此显示对应的升级方式
 const (
@@ -48,8 +50,10 @@ const (
 	upgradeReasonFnOS     = "fnos"     // 飞牛 fnOS 安装包
 	upgradeReasonOpkg     = "opkg"     // OpenWrt 24.10 及以前的 ipk 安装包（系统里找不到 opkg 命令时才作为不可升级的原因）
 	upgradeReasonApk      = "apk"      // OpenWrt 25.12 起的 apk 安装包（系统里找不到 apk 命令时才作为不可升级的原因）
+	upgradeReasonDpkg     = "dpkg"     // Debian / Ubuntu 的 deb 安装包（apt 仓库或发布页下载；系统里找不到 dpkg 命令时才作为不可升级的原因）
 	upgradeReasonReadonly = "readonly" // 可执行文件所在目录不可写
 	upgradeReasonCustom   = "custom"   // 定制构建（去掉了部分模块或语言），在线升级下载的发布页完整包会装回全部功能
+	upgradeReasonHomebrew = "homebrew" // 通过 Homebrew 安装（macOS / Linux），由 brew upgrade 升级
 	// upgradeReasonPackage 仅用于拒绝上传升级包：安装包部署只能经包管理器升级
 	upgradeReasonPackage = "package"
 )
@@ -74,10 +78,11 @@ var (
 	// containerMarkers 存在任一文件即视为运行在 Docker / Podman 容器中。
 	// 这两个文件由容器运行时在创建容器时生成，PVE 用 OCI 镜像创建的 LXC 中不存在，仍可在线升级
 	containerMarkers = []string{"/.dockerenv", "/run/.containerenv"}
-	// OpenWrt 安装包把程序装到 packagedExecutable，并分别在 opkg 的包信息目录与 apk 的已安装数据库中留下记录
+	// OpenWrt 与 deb 安装包把程序装到 packagedExecutable，并分别在 opkg 的包信息目录、apk 的已安装数据库与 dpkg 的包信息目录中留下记录
 	packagedExecutable = "/usr/bin/gately"
 	opkgControlFile    = "/usr/lib/opkg/info/gately.control"
 	apkInstalledDB     = "/lib/apk/db/installed"
+	dpkgListFile       = "/var/lib/dpkg/info/gately.list"
 	// upgradeTrustedKeys 为验证发布签名的受信公钥
 	upgradeTrustedKeys = releasesig.TrustedKeys()
 )
@@ -89,9 +94,11 @@ var upgradeReasonText = map[string]string{
 	upgradeReasonFnOS:     "飞牛 fnOS 安装包请在应用中心手动安装新版 .fpk",
 	upgradeReasonOpkg:     "通过 OpenWrt 安装包安装，但系统中找不到 opkg 命令，请下载新版 .ipk 后手动安装升级",
 	upgradeReasonApk:      "通过 OpenWrt 安装包安装，但系统中找不到 apk 命令，请下载新版 .apk 后手动安装升级",
-	upgradeReasonPackage:  "通过 OpenWrt 安装包安装，不支持上传升级包替换程序，请在线升级，或下载新版安装包后用 opkg install / apk add --allow-untrusted 升级",
+	upgradeReasonDpkg:     "通过 deb 安装包安装，但系统中找不到 dpkg 命令，请用 apt 升级",
+	upgradeReasonPackage:  "通过安装包（OpenWrt ipk / apk 或 deb）安装，不支持上传升级包替换程序，请在线升级或使用包管理器升级（apt upgrade、opkg install、apk add --allow-untrusted）",
 	upgradeReasonReadonly: "程序所在目录不可写，无法在线升级",
 	upgradeReasonCustom:   "这是定制构建，在线升级会装回完整版本；请到 https://build.gately.cn 用相同选项生成新版本后上传升级包",
+	upgradeReasonHomebrew: "通过 Homebrew 安装，请运行 brew upgrade gately 升级，再用 brew services restart gately 重启",
 }
 
 // upgradeSupport 描述当前部署方式能否在线升级。
@@ -102,7 +109,7 @@ type upgradeSupport struct {
 	Executable string `json:"executable,omitempty"`
 	// Custom 为定制构建：可以上传升级包，但不提供在线下载升级
 	Custom bool `json:"custom,omitempty"`
-	// Package 为 OpenWrt 安装包部署所用的包管理器（opkg / apk）：在线升级下载安装包并交给它安装，不支持上传升级包
+	// Package 为安装包部署所用的包管理器（opkg / apk / dpkg）：在线升级下载安装包并交给它安装，不支持上传升级包
 	Package string `json:"package,omitempty"`
 }
 
@@ -115,6 +122,16 @@ func (a *App) upgradeSupport() upgradeSupport {
 
 // deployUpgradeSupport 按部署方式判断能否替换可执行文件。
 func (a *App) deployUpgradeSupport() upgradeSupport {
+	// Homebrew 安装的程序位于 <前缀>/Cellar/gately/<版本>/ 下，原地替换会让 brew 记录的版本与实际不一致，
+	// macOS 与 Linux 都交给 brew upgrade；放在系统判断之前，macOS 上也能给出 brew 的升级方式
+	if exe, err := upgradeExecutable(); err == nil {
+		if real, err := filepath.EvalSymlinks(exe); err == nil {
+			exe = real
+		}
+		if homebrewInstalled(exe) {
+			return upgradeSupport{Reason: upgradeReasonHomebrew, Executable: exe}
+		}
+	}
 	if upgradeGOOS != "linux" {
 		return upgradeSupport{Reason: upgradeReasonOS}
 	}
@@ -135,7 +152,7 @@ func (a *App) deployUpgradeSupport() upgradeSupport {
 	if a.opts.GatewaySocket != "" || os.Getenv("TRIM_APPDEST") != "" || strings.HasPrefix(exe, "/var/apps/") {
 		return upgradeSupport{Reason: upgradeReasonFnOS, Executable: exe}
 	}
-	if mgr := openwrtPackageReason(exe); mgr != "" {
+	if mgr := packageManagerReason(exe); mgr != "" {
 		// 安装包部署经包管理器在线升级；系统里找不到包管理器命令时无法升级，提示手动安装
 		if _, err := upgradeLookPath(mgr); err != nil {
 			return upgradeSupport{Reason: mgr, Executable: exe}
@@ -148,9 +165,9 @@ func (a *App) deployUpgradeSupport() upgradeSupport {
 	return upgradeSupport{Supported: true, Executable: exe}
 }
 
-// openwrtPackageReason 判断程序是否由 OpenWrt 的 ipk / apk 安装包安装，是则返回对应的升级原因。
+// packageManagerReason 判断程序是否由 OpenWrt 的 ipk / apk 安装包或 deb 安装包安装，是则返回对应的包管理器。
 // 只认安装包的程序路径，同一台设备上另行手动部署到其他目录的程序仍可在线升级。
-func openwrtPackageReason(exe string) string {
+func packageManagerReason(exe string) string {
 	if exe != packagedExecutable {
 		return ""
 	}
@@ -160,7 +177,15 @@ func openwrtPackageReason(exe string) string {
 	if apkInstalled("gately") {
 		return upgradeReasonApk
 	}
+	if fileExists(dpkgListFile) {
+		return upgradeReasonDpkg
+	}
 	return ""
+}
+
+// homebrewInstalled 判断可执行文件是否位于 Homebrew 的 Cellar 中（<前缀>/Cellar/gately/<版本>/bin/gately）。
+func homebrewInstalled(exe string) bool {
+	return strings.Contains(filepath.ToSlash(exe), "/Cellar/gately/")
 }
 
 // apkInstalled 在 apk 的已安装数据库中查找软件包：每个包是以空行分隔的一段，包名写在 "P:" 行。
@@ -253,6 +278,14 @@ func fetchLatestRelease(ctx context.Context, client *http.Client) (*releaseInfo,
 		return nil, fmt.Errorf("无法访问 GitHub: %v", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
+		// 匿名访问 API 每小时限额很低，共用出口 IP 时容易用完而返回 403/429；改读网页上的发布页，不受 API 限额影响
+		rel, webErr := fetchLatestReleaseWeb(ctx, client)
+		if webErr != nil {
+			return nil, fmt.Errorf("GitHub API 返回 %s（多为匿名访问次数用完），改读发布页也失败: %v", resp.Status, webErr)
+		}
+		return rel, nil
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("GitHub 返回 %s", resp.Status)
 	}
@@ -261,6 +294,73 @@ func fetchLatestRelease(ctx context.Context, client *http.Client) (*releaseInfo,
 		return nil, fmt.Errorf("解析版本信息失败: %v", err)
 	}
 	return &rel, nil
+}
+
+// releaseWebBase 是发布页地址，API 限额用完时用它确定最新版本并列出附件。
+var releaseWebBase = "https://github.com/wangwanjie/gately"
+
+// releaseAssetHrefRe 匹配发布页附件列表中的下载链接，捕获文件名。
+var releaseAssetHrefRe = regexp.MustCompile(`href="[^"]*/releases/download/[^"/]+/([^"/?]+)"`)
+
+// fetchLatestReleaseWeb 不经过 API，读取 releases/latest 的跳转得到最新标签，
+// 再读 expanded_assets 页面得到附件列表。附件大小未知（记为 0），下载进度改用响应头的长度。
+func fetchLatestReleaseWeb(ctx context.Context, client *http.Client) (*releaseInfo, error) {
+	// 复制客户端并禁止自动跳转，以便读取 Location 中的标签
+	noRedirect := *client
+	noRedirect.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, releaseWebBase+"/releases/latest", nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := noRedirect.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("无法访问 GitHub: %v", err)
+	}
+	resp.Body.Close()
+	loc := resp.Header.Get("Location")
+	i := strings.LastIndex(loc, "/releases/tag/")
+	if resp.StatusCode < 300 || resp.StatusCode >= 400 || i < 0 {
+		return nil, fmt.Errorf("GitHub 返回 %s", resp.Status)
+	}
+	tag, err := url.PathUnescape(loc[i+len("/releases/tag/"):])
+	if err != nil || tag == "" {
+		return nil, errors.New("无法从发布页识别最新版本")
+	}
+	rel := &releaseInfo{TagName: tag, HTMLURL: releaseWebBase + "/releases/tag/" + url.PathEscape(tag)}
+	areq, err := http.NewRequestWithContext(ctx, http.MethodGet, releaseWebBase+"/releases/expanded_assets/"+url.PathEscape(tag), nil)
+	if err != nil {
+		return nil, err
+	}
+	aresp, err := client.Do(areq)
+	if err != nil {
+		return nil, fmt.Errorf("无法访问 GitHub: %v", err)
+	}
+	defer aresp.Body.Close()
+	if aresp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("GitHub 返回 %s", aresp.Status)
+	}
+	page, err := io.ReadAll(io.LimitReader(aresp.Body, 4<<20))
+	if err != nil {
+		return nil, fmt.Errorf("无法访问 GitHub: %v", err)
+	}
+	seen := map[string]bool{}
+	for _, m := range releaseAssetHrefRe.FindAllStringSubmatch(string(page), -1) {
+		name, err := url.PathUnescape(m[1])
+		if err != nil || seen[name] {
+			continue
+		}
+		seen[name] = true
+		rel.Assets = append(rel.Assets, releaseAsset{
+			Name: name,
+			URL:  releaseWebBase + "/releases/download/" + url.PathEscape(tag) + "/" + url.PathEscape(name),
+		})
+	}
+	if len(rel.Assets) == 0 {
+		return nil, errors.New("发布页中没有找到附件")
+	}
+	return rel, nil
 }
 
 // progressReader 在读取时累计字节数并回调，用于报告下载进度。
@@ -626,8 +726,13 @@ func (a *App) downloadAndInstall(ctx context.Context, exe, pkgMgr string) (strin
 		return "", fmt.Errorf("当前版本 %s 已是最新，无需升级", version.Version)
 	}
 	name := fmt.Sprintf("gately_%s_%s_%s.tar.gz", rel.TagName, upgradeGOOS, upgradeGOARCH)
-	if pkgMgr != "" {
-		// 安装包名为 gately_<标签>_openwrt_<Go 架构>.ipk / .apk，opkg 用 ipk，apk 用 apk
+	switch pkgMgr {
+	case "":
+	case upgradeReasonDpkg:
+		// deb 安装包与 Linux 压缩包同名：gately_<标签>_linux_<Go 架构>.deb
+		name = fmt.Sprintf("gately_%s_%s_%s.deb", rel.TagName, upgradeGOOS, upgradeGOARCH)
+	default:
+		// OpenWrt 安装包名为 gately_<标签>_openwrt_<Go 架构>.ipk / .apk，opkg 用 ipk，apk 用 apk
 		name = fmt.Sprintf("gately_%s_openwrt_%s.%s", rel.TagName, upgradeGOARCH, packageExt(pkgMgr))
 	}
 	pkg, sums := rel.asset(name), rel.asset("checksums.txt")
@@ -687,8 +792,11 @@ func (a *App) downloadAndInstall(ctx context.Context, exe, pkgMgr string) (strin
 
 // packageExt 返回包管理器使用的安装包扩展名。
 func packageExt(mgr string) string {
-	if mgr == upgradeReasonApk {
+	switch mgr {
+	case upgradeReasonApk:
 		return "apk"
+	case upgradeReasonDpkg:
+		return "deb"
 	}
 	return "ipk"
 }
@@ -723,7 +831,7 @@ func installPackage(mgr string, data []byte) error {
 	return nil
 }
 
-// runPackageInstallerCmd 运行 opkg / apk 安装本地安装包。命令放进新会话，由 sh 在安装结束后删除安装包；
+// runPackageInstallerCmd 运行 opkg / apk / dpkg 安装本地安装包。命令放进新会话，由 sh 在安装结束后删除安装包；
 // 输出写入临时日志文件而不是管道，进程被安装脚本停止后也不会因管道断开而中断安装。
 func runPackageInstallerCmd(mgr, path string) (string, error) {
 	logFile, err := os.CreateTemp("", "gately-upgrade-*.log")
@@ -733,14 +841,20 @@ func runPackageInstallerCmd(mgr, path string) (string, error) {
 	}
 	defer os.Remove(logFile.Name())
 	args := []string{"install", path}
-	if mgr == upgradeReasonApk {
+	switch mgr {
+	case upgradeReasonApk:
 		args = []string{"add", "--allow-untrusted", path}
+	case upgradeReasonDpkg:
+		// 只装这一个包，不需要依赖解析；配置文件冲突时保留本机的版本，避免交互提问卡住
+		args = []string{"--force-confold", "-i", path}
 	}
 	// 位置参数：$1 为安装包路径，$2 为日志路径，其后是包管理器命令与参数；装完（无论成败）删除安装包，成功时再删除日志
 	// （成功时安装脚本会停掉本进程，只有这个独立的 sh 还能清理；失败时日志留给本进程读出后删除）
 	cmd := exec.Command("sh", append([]string{"-c", `p=$1; l=$2; shift 2; "$@"; rc=$?; rm -f "$p"; [ $rc -eq 0 ] && rm -f "$l"; exit $rc`, "sh", path, logFile.Name(), mgr}, args...)...)
 	cmd.Stdout, cmd.Stderr = logFile, logFile
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	// GATELY_SELF_UPGRADE 告诉 deb 的安装脚本由 Gately 自己重启（见 deploy/debian/postinst）；DEBIAN_FRONTEND 避免 dpkg 交互提问
+	cmd.Env = append(os.Environ(), "GATELY_SELF_UPGRADE=1", "DEBIAN_FRONTEND=noninteractive")
+	detachSession(cmd)
 	runErr := cmd.Run()
 	logFile.Close()
 	tail, _ := os.ReadFile(logFile.Name())

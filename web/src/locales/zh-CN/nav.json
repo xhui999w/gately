@@ -54,6 +54,10 @@
       "title": "EasyTier",
       "desc": "加入 EasyTier 组网（P2P 优先，支持自建中继）"
     },
+    "wireguard": {
+      "title": "WireGuard",
+      "desc": "创建 WireGuard 网卡，连接服务器、路由器与内网"
+    },
     "frp": {
       "title": "frp",
       "desc": "frpc / frps 内网穿透"
@@ -110,6 +114,10 @@
       "title": "File Browser",
       "desc": "网页文件管理器，支持预览与分享"
     },
+    "rclone": {
+      "title": "rclone 挂载",
+      "desc": "把 WebDAV 网盘挂载为本机磁盘或目录"
+    },
     "fileusers": {
       "title": "文件共享用户",
       "desc": "WebDAV、FTP、SMB 共用的用户"
@@ -146,6 +154,10 @@
     "notify": {
       "title": "通知中心",
       "desc": "事件推送到 Telegram、邮件、企业微信等"
+    },
+    "ntfy": {
+      "title": "ntfy 推送服务",
+      "desc": "自建 ntfy，一键安装"
     },
     "perf": {
       "title": "性能监控",

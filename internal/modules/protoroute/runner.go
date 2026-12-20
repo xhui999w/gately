@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/wangwanjie/gately/internal/hops"
+	"github.com/wangwanjie/gately/internal/inproc"
 	"github.com/wangwanjie/gately/internal/iplist"
 	"github.com/wangwanjie/gately/internal/knockgate"
 	"github.com/wangwanjie/gately/internal/l4proxy"
@@ -82,6 +83,21 @@ type runner struct {
 	listenErrors []string
 	// listening 为监听成功的端口（协议 -> 端口），自动放行防火墙只放行这些端口
 	listening map[string][]int
+	// noWebWarnAt 为上一次以 Warn 记录「目标 Web 监听未运行」的时间（UnixNano），
+	// 引用的监听被停用或删除后每个访客连接都会遇到，限频避免扫描流量刷屏
+	noWebWarnAt atomic.Int64
+}
+
+// noWebWarnInterval 为「目标 Web 监听未运行」以 Warn 记录的最小间隔，其余记为 Debug。
+const noWebWarnInterval = time.Minute
+
+// warnNoWeb 判断本次「目标 Web 监听未运行」是否应以 Warn 记录（每个规则每分钟至多一次）。
+func (r *runner) warnNoWeb(now time.Time) bool {
+	last := r.noWebWarnAt.Load()
+	if last != 0 && now.UnixNano()-last < int64(noWebWarnInterval) {
+		return false
+	}
+	return r.noWebWarnAt.CompareAndSwap(last, now.UnixNano())
 }
 
 func newRunner(rule Rule, settings Settings, log *logbuf.Logger) *runner {
@@ -229,7 +245,7 @@ func (r *runner) handle(ctx context.Context, rt *runtime, client net.Conn, pair 
 	r.stats.TotalConns.Add(1)
 	defer r.stats.ActiveConns.Add(-1)
 
-	peeked, res, err := sniffConnWith(client, rt.sniffTimeout(), spa)
+	peeked, res, err := sniffConnHeaders(client, rt.sniffTimeout(), spa, rt.router.wantHeaders)
 	if err != nil {
 		// 客户端在识别完成前断开
 		return
@@ -257,20 +273,40 @@ func (r *runner) handle(ctx context.Context, rt *runtime, client net.Conn, pair 
 	} else if port == 0 {
 		port = pair.Listen
 	}
-	conn, err := t.picker.DialContext(ctx, "tcp", port, time.Duration(rt.settings.DialTimeout)*time.Second)
+	dialTimeout := time.Duration(rt.settings.DialTimeout) * time.Second
+	var conn net.Conn
+	if t.web != "" {
+		// 本机 Web 监听：经进程内通道直接交付，Web 服务看到的对端就是访客地址
+		dctx, cancel := context.WithTimeout(ctx, dialTimeout)
+		conn, err = inproc.Dial(dctx, t.web, client.RemoteAddr(), client.LocalAddr())
+		cancel()
+	} else {
+		conn, err = t.picker.DialContext(ctx, "tcp", port, dialTimeout)
+	}
 	if err != nil {
+		if t.web != "" && errors.Is(err, inproc.ErrNoListener) && !r.warnNoWeb(time.Now()) {
+			rt.log.Debugf("%s %s 连接目标失败: %v", client.RemoteAddr(), describeSniff(res), err)
+			return
+		}
 		rt.log.Warnf("%s %s 连接目标失败: %v", client.RemoteAddr(), describeSniff(res), err)
 		return
 	}
 	defer conn.Close()
-	// 目标在本机时登记这一跳，管理界面经此规则访问时能识别出访问路径
+	// 目标在本机（含本机 Web 监听的进程内连接）时登记这一跳，管理界面经此规则访问时能识别出访问路径
 	defer hops.Track(client, conn, hops.Hop{Module: "protoroute", Rule: rt.rule.Key, Route: t.name})()
+	if t.web != "" {
+		// 内存连接是同步的：Web 监听迟迟不读时写入预读数据会一直阻塞，限定在连接超时内
+		_ = conn.SetWriteDeadline(time.Now().Add(dialTimeout))
+	}
 	if err := l4proxy.WritePrefix(conn, client, t.proxyProtocol, peeked); err != nil {
 		rt.log.Warnf("%s 写入目标失败: %v", client.RemoteAddr(), err)
 		return
 	}
 	rt.log.Debugf("%s %s -> %s", client.RemoteAddr(), describeSniff(res), conn.RemoteAddr())
 
+	if t.web != "" {
+		_ = conn.SetWriteDeadline(time.Time{})
+	}
 	// 预读的数据已直接写给目标，这里传入原始连接，Linux 上 io.Copy 可走 splice 零拷贝
 	in, out := netpipe.Join(ctx, client, conn)
 	r.stats.BytesIn.Add(in + int64(len(peeked)))
@@ -321,7 +357,12 @@ func describeSniff(res sniffResult) string {
 	switch res.Proto {
 	case ProtoTLS:
 		return fmt.Sprintf("%s SNI %q ALPN %v", proto, res.Host, res.ALPN)
-	case ProtoHTTP, ProtoMinecraft:
+	case ProtoHTTP:
+		if ua := res.Headers["user-agent"]; len(ua) > 0 {
+			return fmt.Sprintf("%s Host %q User-Agent %q", proto, res.Host, ua[0])
+		}
+		return fmt.Sprintf("%s Host %q", proto, res.Host)
+	case ProtoMinecraft:
 		return fmt.Sprintf("%s Host %q", proto, res.Host)
 	}
 	return proto

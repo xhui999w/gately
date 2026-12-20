@@ -24,6 +24,12 @@ Läuft Gately auf fnOS, wählen Sie als Zertifikatsquelle „fnOS-Systemzertifik
 
 Die Option wird ausgeblendet, wenn Gately nicht auf fnOS läuft oder die Dateien nicht eingebunden sind. Wird das Zertifikat in fnOS gelöscht, behält Gately das zuletzt geladene Zertifikat und zeigt den Fehler im Status an.
 
+## Von URL abrufen {#url}
+
+Gedacht für nachgelagerte Geräte, die Zertifikate von einem Upstream-Server beziehen, der sie zentral ausstellt: Wählen Sie als Quelle **Von URL abrufen** und tragen Sie die Download-URLs von Zertifikat und privatem Schlüssel ein. Gately lädt sie alle 30 Minuten herunter und ersetzt das lokale Zertifikat nur, wenn der Schlüssel passt und das Zertifikat nicht abgelaufen ist; Zertifikatszuordnung und automatische Bereitstellung laufen danach wie gewohnt. Solange der Upstream offline ist, bleibt das vorhandene Zertifikat im Einsatz und der Status zeigt den Fehler. Der Upstream kann ein anderes Gately sein (URLs wie `https://upstream/api/ssl/certs/<Schlüssel>/download?type=pem` und `?type=key`, mit dem Header `Authorization: Bearer <API-Token>`; da der Download den privaten Schlüssel enthält, braucht das Token Schreibzugriff auf das Zertifikatsmodul), WebDAV oder ein OpenList-Download-Link (Signaturparameter stehen in der URL). Ein Header pro Zeile; nach dem Speichern werden sie ausgeblendet. Für den Download lässt sich ein eigener ausgehender Proxy festlegen.
+
+Anfrage-Header und Passwörter in der URL gehen nur an den eingetragenen Host: Bei einer Weiterleitung auf einen anderen Host werden die Header entfernt, Weiterleitungen von https auf http werden nicht befolgt. Mit Headern oder Passwort ist `http://` nur für LAN-Adressen erlaubt (Loopback- und private IPs sowie LAN-Namen wie `.lan` oder `.local`); öffentliche Hosts brauchen `https://`. Nach einer Änderung von Schema oder Host einer Download-URL müssen die Header erneut eingegeben werden.
+
 ## DNS-01-Validierung
 
 Wählen Sie im Zertifikat unter „Validierungsmethode“ DNS-01 und einen DNS-Anbieter. Bei der Ausstellung legt Gately den TXT-Eintrag `_acme-challenge` über die API des Anbieters an und löscht ihn nach der Validierung wieder.
@@ -68,6 +74,8 @@ Wird das Profil eines bereits ausgestellten Zertifikats zwischen Standard und ku
 
 Ist ein Zertifikat aktiviert, schreibt Gately `.crt`, `.key`, `.pem` und `_issuerCertificate.crt` in das Zuordnungsverzeichnis und führt das Änderungsskript aus.
 
+**Test ausführen** unter dem Ablageverzeichnis führt das Skript einmal mit denselben Umgebungsvariablen wie nach einer Aktualisierung der Zertifikatsdateien aus (`$certName`, `$certDir`, `$certFile`, `$keyFile` und ihre großgeschriebenen `GATELY_`-Formen) und zeigt Exit-Code und Ausgabe, ohne vorher zu speichern; solange die Zertifikatsdateien noch nicht im Verzeichnis liegen, sind `$certFile` und `$keyFile` als Beispiel markiert. Das Skript läuft wirklich, deshalb wird vorher nachgefragt.
+
 ## Automatische Bereitstellung
 
 Unter „Automatische Bereitstellung“ eines Zertifikats lassen sich mehrere Bereitstellungsziele hinzufügen, die nach Ausstellung, Verlängerung oder Aktualisierung des Zertifikats automatisch ausgeführt werden:
@@ -75,6 +83,7 @@ Unter „Automatische Bereitstellung“ eines Zertifikats lassen sich mehrere Be
 - **In lokales Verzeichnis kopieren**: Schreibt das Zertifikat in ein Verzeichnis auf diesem Rechner und führt danach lokal den Befehl unter „Nach dem Kopieren ausführen“ aus. Mehrere Verzeichnisse mit jeweils eigenem Befehl sind möglich. Werden die Zertifikatsdateien in einem Verzeichnis gelöscht oder geändert, kopiert die nächste Prüfung sie erneut. Läuft Gately in Docker, liegen Verzeichnis und Befehl im Container;
 - **Auf SSH-Host hochladen**: Wählen Sie eine vorhandene SSH-Verbindung aus dem [Web-Terminal](/de/docs/modules/terminal); deren Adresse, Authentifizierung und Proxy werden übernommen. Die Zertifikatsdateien (`<Notiz>.crt`, `.key`, `.pem`, `_issuerCertificate.crt`, wie bei der Zertifikatszuordnung, daher darf die Notiz nicht leer sein) werden in das entfernte Verzeichnis geschrieben, danach führt der entfernte Host den Befehl aus „Nach dem Hochladen ausführen“ aus, etwa `systemctl reload nginx`. Im Befehl stehen `$certName`, `$certDir`, `$certFile` und `$keyFile` zur Verfügung. Jede Datei wird zuerst als temporäre Datei mit den passenden Rechten geschrieben und dann per Umbenennen ersetzt; der private Schlüssel erhält die Rechte 0600;
 - **Lokale Container neu starten**: Nach einer Zertifikatsänderung werden die ausgewählten Docker-Container nacheinander neu gestartet. Das eignet sich für Dienste, deren Container das Zuordnungsverzeichnis einbinden und für ein neues Zertifikat neu starten müssen.
+- **In einen Speicher-Einhängepunkt schreiben**: schreibt das Zertifikat in einen Einhängepunkt unter Speicher (lokales Verzeichnis, WebDAV usw.). Das Verzeichnis ist relativ zum Einhängepunkt und wird bei Bedarf angelegt. Geeignet, um Zertifikate zwischen mehreren Gately-Instanzen abzugleichen: Von der Instanz, die das Zertifikat bezieht, auf WebDAV bereitstellen und auf den anderen aus demselben Speicher lesen. Der private Schlüssel wird im Klartext geschrieben – Speicher und zugreifende Konten müssen vertrauenswürdig sein; WebDAV über HTTPS verwenden.
 
 „In lokales Verzeichnis kopieren“ und „Auf SSH-Host hochladen“ akzeptieren Dateinamen für Zertifikat (vollständige Kette) und privaten Schlüssel, etwa `fullchain.pem` und `privkey.pem`. Sind beide angegeben, werden nur diese zwei Dateien geschrieben und die Notiz darf leer sein; leer bleiben die Dateinamen der Zertifikatszuordnung. `$certFile` und `$keyFile` im Befehl zeigen auf die tatsächlich geschriebenen Dateien.
 

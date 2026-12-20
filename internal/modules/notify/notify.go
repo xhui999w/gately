@@ -7,21 +7,21 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"path"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/wangwanjie/gately/internal/config"
 	"github.com/wangwanjie/gately/internal/crud"
 	"github.com/wangwanjie/gately/internal/events"
+	"github.com/wangwanjie/gately/internal/hooktest"
 	"github.com/wangwanjie/gately/internal/httpx"
 	"github.com/wangwanjie/gately/internal/logbuf"
 	"github.com/wangwanjie/gately/internal/module"
 	"github.com/wangwanjie/gately/internal/proxyx"
+	"github.com/wangwanjie/gately/internal/servername"
 	"github.com/wangwanjie/gately/internal/webhook"
 )
 
@@ -35,7 +35,7 @@ const historySize = 200
 //
 //	webhook   Webhook
 //	telegram  Secret=Bot Token，Target=Chat ID，URL 可选（自建 API 地址）
-//	bark      Secret=设备 Key，URL 可选（自建服务地址）
+//	bark      Secret=设备 Key，URL 可选（自建服务地址），CipherMode/CipherKey 可选（推送加密：CBC/ECB/GCM，密钥 16/24/32 字节）
 //	wecom     URL=机器人地址
 //	dingtalk  URL=机器人地址，Secret=加签密钥（可选）
 //	feishu    URL=机器人地址，Secret=签名校验密钥（可选）
@@ -44,6 +44,7 @@ const historySize = 200
 //	pushover  Secret=应用令牌，Target=用户 Key，URL 可选
 //	discord / slack  URL=Webhook 地址
 //	serverchan / pushplus  Secret=SendKey / token，URL 可选
+//	wpush     Secret=API Key，Target=接收渠道（逗号分隔，可选，默认 wechat），URL 可选
 //	smtp      Host/Port/Security/User/Secret=密码/From，Target=收件人（逗号分隔）
 type Channel struct {
 	Key  string `json:"key"`
@@ -61,12 +62,18 @@ type Channel struct {
 	Security string `json:"security"`
 	User     string `json:"user"`
 	From     string `json:"from"`
+	// FromName 为邮件的发件人显示名称（如 Gately），留空只显示发件人邮箱
+	FromName string `json:"fromName,omitempty"`
 	// InsecureSkipVerify 为 SMTP 使用 TLS/STARTTLS 时不校验服务器证书，用于自签名或证书域名与服务器地址不符的自建邮件服务
 	InsecureSkipVerify bool           `json:"insecureSkipVerify,omitempty"`
 	Webhook            webhook.Config `json:"webhook"`
 	// Proxy 为该渠道使用的代理，留空跟随通知设置中的全局代理；取值见 Settings.Proxy，另外 direct 表示该渠道直连
 	Proxy  string `json:"proxy,omitempty"`
 	Remark string `json:"remark"`
+	// CipherMode 为 Bark 推送加密模式（CBC、ECB、GCM），留空不加密；CipherKey 为加密密钥，长度 16/24/32 字节
+	// 决定 AES-128/192/256，须与 Bark 客户端「推送加密」里的设置一致。只对 Bark 渠道有效
+	CipherMode string `json:"cipherMode,omitempty"`
+	CipherKey  string `json:"cipherKey,omitempty"`
 }
 
 // Settings 是通知中心的全局设置。
@@ -74,27 +81,14 @@ type Settings struct {
 	// Proxy 为各渠道默认使用的代理：留空时 HTTP 渠道遵循 HTTPS_PROXY 等环境变量、邮件直连；
 	// update 为复用全局设置中的更新代理；也可以填写 http://、https://、socks5:// 开头的代理地址
 	Proxy string `json:"proxy"`
-	// ServerName 为通知中显示的服务器名称，用于区分多台服务器发出的通知；留空使用主机名
-	ServerName string `json:"serverName"`
 	// Retries 为推送失败后的重试次数，0 为不重试，未设置时为 defaultRetries
 	Retries *int `json:"retries,omitempty"`
 	// BackfillHours 为重试用尽后等待补推的最长时间（小时）：期间渠道恢复即补发，0 为不补推，未设置时为 defaultBackfillHours
 	BackfillHours *int `json:"backfillHours,omitempty"`
 }
 
-// maxServerNameLen 为服务器名称的最大字符数
-const maxServerNameLen = 64
-
 // Validate 校验并规范化全局设置。
 func (s *Settings) Validate() error {
-	s.ServerName = strings.TrimSpace(s.ServerName)
-	if utf8.RuneCountInString(s.ServerName) > maxServerNameLen {
-		return fmt.Errorf("服务器名称不能超过 %d 个字符", maxServerNameLen)
-	}
-	// 名称会写进邮件标题等头部，拒绝换行等控制字符，防止头部注入
-	if strings.IndexFunc(s.ServerName, unicode.IsControl) >= 0 {
-		return errors.New("服务器名称不能包含控制字符")
-	}
 	if s.Retries != nil && (*s.Retries < 0 || *s.Retries > maxRetries) {
 		return fmt.Errorf("重试次数应在 0~%d 之间", maxRetries)
 	}
@@ -107,21 +101,6 @@ func (s *Settings) Validate() error {
 		s.Proxy = ""
 	}
 	return proxyx.Validate(s.Proxy)
-}
-
-// hostname 返回本机主机名；测试可替换。
-var hostname = os.Hostname
-
-// serverName 返回通知中显示的服务器名称：设置了名称时用设置值，否则用主机名，都取不到时为空。
-func serverName(s Settings) string {
-	if s.ServerName != "" {
-		return s.ServerName
-	}
-	h, err := hostname()
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(h)
 }
 
 // effectiveProxy 返回渠道实际使用的代理设置：渠道未设置时跟随全局设置。
@@ -175,8 +154,10 @@ type fileConfig struct {
 // channelView 在输出时隐藏密钥，仅告知是否已设置。
 type channelView struct {
 	Channel
-	Secret    string `json:"secret"`
-	HasSecret bool   `json:"hasSecret"`
+	Secret       string `json:"secret"`
+	HasSecret    bool   `json:"hasSecret"`
+	CipherKey    string `json:"cipherKey,omitempty"`
+	HasCipherKey bool   `json:"hasCipherKey,omitempty"`
 }
 
 // fillDefaults 为留空（零值）的参数补默认值，不做校验、不会失败。保存时由 Validate 开头调用；
@@ -212,6 +193,10 @@ func (c *Channel) Validate() error {
 	}
 	// 渠道的代理统一由 Proxy 决定，Webhook 自身的代理字段不再单独生效
 	c.Webhook.Proxy = ""
+	// 推送加密只属于 Bark，其他类型残留的值不保留
+	if c.Kind != KindBark {
+		c.CipherMode, c.CipherKey = "", ""
+	}
 	switch c.Kind {
 	case KindWebhook:
 		c.Webhook.Enable = true
@@ -224,6 +209,10 @@ func (c *Channel) Validate() error {
 	case KindBark:
 		if c.Secret == "" {
 			return errors.New("Bark 需要填写设备 Key")
+		}
+		c.CipherMode = strings.ToUpper(strings.TrimSpace(c.CipherMode))
+		if err := validateBarkCipher(c.CipherMode, c.CipherKey); err != nil {
+			return err
 		}
 		return validateOptionalURL(c.URL)
 	case KindWeCom, KindDingTalk, KindFeishu, KindDiscord, KindSlack:
@@ -253,6 +242,15 @@ func (c *Channel) Validate() error {
 			return errors.New("PushPlus 需要填写 token")
 		}
 		return validateOptionalURL(c.URL)
+	case KindWPush:
+		if c.Secret == "" {
+			return errors.New("WPush 需要填写 API Key")
+		}
+		c.Target = normalizeWPushChannels(c.Target)
+		if c.Target != "" && !wpushChannelsRe.MatchString(c.Target) {
+			return errors.New("WPush 接收渠道只能填写渠道代码，多个用逗号分隔，例如 wechat,app")
+		}
+		return validateOptionalURL(c.URL)
 	case KindSMTP:
 		c.Host = strings.TrimSpace(c.Host)
 		if c.Host == "" || c.Target == "" {
@@ -280,6 +278,21 @@ func validateRequiredURL(s string) error {
 		return errors.New("地址无效，需要 http(s):// 开头的完整地址")
 	}
 	return nil
+}
+
+// wpushChannelsRe 匹配 WPush 接收渠道：渠道代码（小写字母、数字、下划线）用逗号分隔。
+var wpushChannelsRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}(,[a-z][a-z0-9_]{0,31}){0,15}$`)
+
+// normalizeWPushChannels 去掉渠道代码两侧的空白与空项、转为小写，并兼容中文逗号。
+func normalizeWPushChannels(s string) string {
+	parts := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return r == ',' || r == '，' })
+	out := parts[:0]
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, ",")
 }
 
 func validateOptionalURL(s string) error {
@@ -501,7 +514,7 @@ func (m *Module) process(e events.Event, async bool) {
 		return
 	}
 	m.mu.Lock()
-	server := serverName(m.cfg.Settings)
+	server := servername.Get()
 	m.mu.Unlock()
 	msg := NewMessage(e, server)
 	for _, d := range m.plan(e) {
@@ -524,13 +537,13 @@ func (m *Module) sendOnce(ch Channel, msg Message) error {
 // 放在请求地址里，连接失败时 *url.Error 会带出完整地址；错误信息会进入模块日志、投递记录、待补推队列
 // （GET /pending 与 notify/pending.json），只读账号与只有读权限的令牌也能看到。
 func redactSecretErr(ch Channel, err error) error {
-	if err == nil || ch.Secret == "" {
+	if err == nil || ch.Secret == "" && ch.CipherKey == "" {
 		return err
 	}
 	text := err.Error()
 	out := text
-	// 地址中的密钥可能经过路径或查询参数转义
-	for _, s := range []string{ch.Secret, url.PathEscape(ch.Secret), url.QueryEscape(ch.Secret)} {
+	// 地址中的密钥可能经过路径或查询参数转义；Bark 加密密钥一并替换
+	for _, s := range []string{ch.Secret, url.PathEscape(ch.Secret), url.QueryEscape(ch.Secret), ch.CipherKey} {
 		if s != "" {
 			out = strings.ReplaceAll(out, s, "***")
 		}
@@ -611,13 +624,24 @@ func (m *Module) Routes(r module.Router) {
 			if updated.Secret == "" {
 				updated.Secret = old.Secret
 			}
+			// 加密密钥只有在仍启用加密时才沿用旧值，关闭加密（模式留空）后清除。
+			// 先规范化模式再判断，只含空白的模式按关闭处理，不会沿用旧密钥后又因模式为空被校验拒绝
+			updated.CipherMode = strings.ToUpper(strings.TrimSpace(updated.CipherMode))
+			if updated.CipherKey == "" && updated.CipherMode != "" {
+				updated.CipherKey = old.CipherKey
+			}
 		},
 		// 复制时只有占位符表示沿用模板的密钥；留空表示副本不要密钥，避免改了目标地址后把模板的密钥发过去
-		Copy: func(src, dst *Channel) { crud.KeepSecret(src.Secret, &dst.Secret) },
-		View: func(c *Channel) any {
-			return channelView{Channel: *c, HasSecret: c.Secret != ""}
+		Copy: func(src, dst *Channel) {
+			crud.KeepSecret(src.Secret, &dst.Secret)
+			crud.KeepSecret(src.CipherKey, &dst.CipherKey)
 		},
-		Secrets: func(c *Channel) map[string]string { return map[string]string{"secret": c.Secret} },
+		View: func(c *Channel) any {
+			return channelView{Channel: *c, HasSecret: c.Secret != "", HasCipherKey: c.CipherKey != ""}
+		},
+		Secrets: func(c *Channel) map[string]string {
+			return map[string]string{"secret": c.Secret, "cipherKey": c.CipherKey}
+		},
 	}
 	channels.Register(r, "/channels")
 	rules := &crud.Collection[Rule]{
@@ -635,29 +659,24 @@ func (m *Module) Routes(r module.Router) {
 	r.HandleFunc("GET /event-types", m.handleEventTypes)
 	r.HandleFunc("GET /history", m.handleHistory)
 	r.HandleFunc("POST /channels/{key}/test", m.handleTest)
-	module.DocOf(r, "GET /settings", module.Doc{Summary: "读取通知设置", Resp: settingsView{}})
+	module.DocOf(r, "GET /settings", module.Doc{Summary: "读取通知设置", Resp: Settings{}})
 	module.DocOf(r, "PUT /settings", module.Doc{Summary: "保存通知设置", Req: Settings{}, Resp: Settings{}})
 	module.DocOf(r, "GET /event-types", module.Doc{Summary: "可订阅的事件类型", Resp: []events.TypeInfo{}})
 	module.DocOf(r, "GET /history", module.Doc{Summary: "最近的投递记录", Resp: []Record{}})
 	module.DocOf(r, "POST /channels/{key}/test", module.Doc{Summary: "向渠道发送测试通知"})
+	r.HandleFunc("POST /channels/test-webhook", m.handleTestWebhook)
+	module.DocOf(r, "POST /channels/test-webhook", module.Doc{Summary: "用（可以尚未保存的）Webhook 渠道配置发送一条测试通知，返回变量取值、渲染后的请求与响应", Req: &testWebhookReq{}, Resp: &hooktest.Result{}})
 	r.HandleFunc("GET /pending", m.handlePending)
 	r.HandleFunc("DELETE /pending", m.handleClearPending)
 	module.DocOf(r, "GET /pending", module.Doc{Summary: "等待补推的通知", Resp: []pendingView{}})
 	module.DocOf(r, "DELETE /pending", module.Doc{Summary: "清空等待补推的通知"})
 }
 
-// settingsView 是读取通知设置的响应：附带本机主机名，供界面提示服务器名称留空时的取值。
-type settingsView struct {
-	Settings
-	Hostname string `json:"hostname"`
-}
-
 func (m *Module) handleGetSettings(w http.ResponseWriter, _ *http.Request) {
 	m.mu.Lock()
 	s := m.cfg.Settings
 	m.mu.Unlock()
-	h, _ := hostname()
-	httpx.OK(w, settingsView{Settings: s, Hostname: h})
+	httpx.OK(w, s)
 }
 
 func (m *Module) handlePutSettings(w http.ResponseWriter, r *http.Request) {
@@ -709,20 +728,13 @@ func (m *Module) handleTest(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-	server := serverName(m.cfg.Settings)
+	server := servername.Get()
 	m.mu.Unlock()
 	if ch == nil {
 		httpx.Error(w, http.StatusNotFound, "渠道不存在")
 		return
 	}
-	msg := NewMessage(events.Event{
-		Type:    events.NotifyTest,
-		Source:  "通知中心",
-		Level:   events.LevelInfo,
-		Title:   "测试通知",
-		Message: "这是一条来自 Gately 的测试通知。",
-		Time:    m.now(),
-	}, server)
+	msg := m.testMessage(server)
 	// 测试通知只发一次、不排队补推，立即把结果告诉用户
 	err := m.sendOnce(*ch, msg)
 	rec := Record{Time: m.now(), Type: msg.Event.Type, Title: msg.Title, Rule: "测试", Channel: ch.Name, OK: err == nil, Attempts: 1}

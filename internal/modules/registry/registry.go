@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"sort"
 
@@ -42,6 +43,9 @@ type wiring struct {
 	restart      func(ctx context.Context, names []string) error
 	containers   func(ctx context.Context) ([]string, error)
 	followDocker func(ctx context.Context, container string, onLine func(string)) error
+	// 以下由存储挂载模块提供：证书部署把文件写入存储挂载点、列出挂载点
+	storagePut    func(mount, dir, name string, data []byte, mode os.FileMode) error
+	storageMounts func() []ssl.StorageMount
 }
 
 // part 是一个模块的装配方式。
@@ -97,6 +101,13 @@ func New() (mods []module.Module, certs *ssl.Module) {
 	}
 	if d.Containers == nil {
 		d.Containers = func(context.Context) ([]string, error) { return nil, errNotBuilt("Docker 管理") }
+	}
+	d.PutFile, d.StorageMounts = w.storagePut, w.storageMounts
+	if d.PutFile == nil {
+		d.PutFile = func(string, string, string, []byte, os.FileMode) error { return errNotBuilt("存储挂载") }
+	}
+	if d.StorageMounts == nil {
+		d.StorageMounts = func() []ssl.StorageMount { return []ssl.StorageMount{} }
 	}
 	w.certs.SetDeployers(d)
 	w.web = webservice.New(w.certs, w.waf)

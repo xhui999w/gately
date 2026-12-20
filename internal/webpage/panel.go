@@ -30,6 +30,9 @@ type PanelView struct {
 	TabTitle    string
 	Favicon     PanelIcon
 	Description string
+	// HomeVer 非空时页面声明主屏幕图标（apple-touch-icon 与 manifest），值为图标内容指纹，用作地址的版本参数；
+	// 图标文件由 Web 服务在 /__gately_panel/ 下输出
+	HomeVer string
 	// Footer 为页脚文字（为空时显示 Gately 标志与名称），FooterURL 为文字的链接，HideFooter 为不显示页脚
 	Footer     string
 	FooterURL  string
@@ -83,10 +86,12 @@ type PanelLayout struct {
 	IconSize, Columns, MobileColumns, Gap, MaxWidth int
 	// HideAppName 为 App 图标样式下不在图标下方显示名称（宽块中的名称照常显示）
 	HideAppName bool
+	// HideBrand、HideGo、FoldNet 为页头的默认外观：隐藏标题与图标、隐藏搜索按钮、收起内外网切换，访客可在页面设置中另选
+	HideBrand, HideGo, FoldNet bool
 }
 
 // layoutCSS 把布局写成页面样式与 <html> 的类名：app 为 App 图标样式，lc 为设置了宽屏每行数量，lm 为设置了手机每行数量，
-// an 为 App 图标样式下不显示名称（访客在页面上切换到图标样式时同样生效）。
+// an 为 App 图标样式下不显示名称（访客在页面上切换到图标样式时同样生效），nb、ng、nf 为页头默认隐藏标题与图标、隐藏搜索按钮、收起内外网切换。
 // 写入样式的只有收紧到范围内的整数；手机每行数量要写进 repeat() 的次数，只能由服务端按样式分别输出。
 func layoutCSS(l PanelLayout) (css string, classes []string) {
 	clamp := func(v, lo, hi int) int {
@@ -102,6 +107,15 @@ func layoutCSS(l PanelLayout) (css string, classes []string) {
 	}
 	if l.HideAppName {
 		classes = append(classes, "an")
+	}
+	if l.HideBrand {
+		classes = append(classes, "nb")
+	}
+	if l.HideGo {
+		classes = append(classes, "ng")
+	}
+	if l.FoldNet {
+		classes = append(classes, "nf")
 	}
 	var vars []string
 	if icon > 0 {
@@ -214,6 +228,9 @@ var panelTexts = map[string]string{
 	"reset":         "恢复默认",
 	"frequent":      "常用",
 	"showFreq":      "显示常用链接",
+	"hideBrand":     "隐藏标题和图标",
+	"hideGo":        "隐藏搜索按钮",
+	"foldNet":       "收起内外网切换",
 	"imageFail":     "无法使用这张图片",
 	"foldHint":      "展开或收起分组",
 	"confirmLogout": "确定要退出登录吗？",
@@ -276,6 +293,12 @@ body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var
 .net a:hover{color:var(--text);background:var(--input)}
 .net .on{color:var(--brand);background:var(--soft);font-weight:600}
 .net .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+html.nb .brand{display:none}
+html.nb .top .sbox{margin-left:0;margin-right:auto}
+html.ng .go{display:none!important}
+html.ng .search.web input,html.ng .sbox .search.web input{padding-right:34px}
+html.nf .net:not(.open):not(:hover):not(:focus-within) a{display:none}
+html.nf .net .on{cursor:pointer}
 .grp{margin:0 0 26px}
 .grp h2{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.02em}
 .grp h2 .n{min-width:20px;padding:0 6px;border-radius:999px;background:var(--input);border:1px solid var(--line);color:var(--faint);font-size:11px;font-weight:500;text-align:center}
@@ -324,6 +347,7 @@ const panelSrc = `<!doctype html>
 <title>{{.TabTitle}}</title>
 {{if .MetaDesc}}<meta name="description" content="{{.MetaDesc}}">{{end}}
 <link rel="icon" href="{{.Favicon}}">
+{{if .HomeVer}}<link rel="apple-touch-icon" href="/__gately_panel/touch.png?v={{.HomeVer}}"><link rel="manifest" href="/__gately_panel/manifest.webmanifest?v={{.HomeVer}}">{{end}}
 <style nonce="{{.Nonce}}">{{.SkinCSS}}` + panelCSS + panelUICSS + panelLayoutStyleCSS + panelSkinCSS + `{{range $i, $c := .Colors}}.c{{$i}}{--c:{{$c}}}{{end}}{{.BgCSS}}{{.LayoutCSS}}</style>
 {{if not .Preview}}<script type="application/json" id="ui-data">{{.UIData}}</script><script type="application/json" id="skin-data">{{.Skins}}</script><script nonce="{{.Nonce}}">` + panelSkinJS + panelLayoutHeadJS + `</script>{{end}}</head>
 <body><div class="bg{{if .Background}} has{{end}}" aria-hidden="true">{{if .Background}}<img src="{{.Background}}" alt="" decoding="async" referrerpolicy="no-referrer">{{end}}</div>
@@ -397,9 +421,9 @@ type panelGroupData struct {
 }
 
 // PanelCSP 返回面板页面的内容安全策略：只运行本页带 nonce 的样式与脚本，图片可来自任意 http/https 地址与 data:，
-// 不能提交表单、改写 base，也只允许被同源页面嵌入。
+// 不能提交表单、改写 base，也只允许被同源页面嵌入；manifest 只能来自本站（主屏幕图标，见 webservice/panel_home.go）。
 func PanelCSP(nonce string) string {
-	return "default-src 'none'; style-src 'nonce-" + nonce + "'; script-src 'nonce-" + nonce + "'; img-src data: https: http:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+	return "default-src 'none'; style-src 'nonce-" + nonce + "'; script-src 'nonce-" + nonce + "'; img-src data: https: http:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 }
 
 // panelPreviewCSP 用于管理界面预览：放在 srcdoc iframe 中，用 meta 标签声明，禁止脚本，允许页面内联样式与图标图片。
@@ -602,10 +626,13 @@ func RenderPanel(r *http.Request, v PanelView) ([]byte, string) {
 		Logout  string            `json:"logout"`
 		// Direct 为多地址链接点击直接打开默认地址，右键或长按弹出地址选择
 		Direct bool `json:"direct"`
-		// Layout 为面板设置的链接样式（card 或 app）与图标大小（0 为默认），访客在页面设置中可以另选
+		// Layout 为面板设置的链接样式（card 或 app）、图标大小（0 为默认）与页头默认外观，访客在页面设置中可以另选
 		Layout struct {
-			Style string `json:"style"`
-			Icon  int    `json:"icon"`
+			Style     string `json:"style"`
+			Icon      int    `json:"icon"`
+			HideBrand bool   `json:"hideBrand,omitempty"`
+			HideGo    bool   `json:"hideGo,omitempty"`
+			FoldNet   bool   `json:"foldNet,omitempty"`
 		} `json:"layout"`
 	}{Logout: v.LogoutURL, Direct: v.AltDirect, T: Localize(lang, panelTexts), Engines: []uiEngine{}, Def: v.DefaultEngine, Lang: lang, Bg: map[string]any{"has": v.Background != "", "dim": dim, "blur": blur}}
 	engineName := Localize(lang, panelTexts)["local"]
@@ -631,6 +658,7 @@ func RenderPanel(r *http.Request, v PanelView) ([]byte, string) {
 	if v.Layout.IconSize >= 24 && v.Layout.IconSize <= 128 {
 		ui.Layout.Icon = v.Layout.IconSize
 	}
+	ui.Layout.HideBrand, ui.Layout.HideGo, ui.Layout.FoldNet = v.Layout.HideBrand, v.Layout.HideGo, v.Layout.FoldNet
 	layout, rootClass := layoutCSS(v.Layout)
 	if v.Background != "" {
 		rootClass = append([]string{"hasbg"}, rootClass...)
@@ -641,7 +669,7 @@ func RenderPanel(r *http.Request, v PanelView) ([]byte, string) {
 		"Langs": langs, "ChevronIcon": template.HTML(panelChevronIcon), "GoIcon": template.HTML(panelGoIcon), "LangIcon": template.HTML(panelLangIcon), "HideFooter": v.HideFooter, "Footer": v.Footer, "FooterLink": template.URL(v.FooterURL), "UserInitial": iconInitial(v.User), "User": v.User, "GearIcon": template.HTML(panelGearIcon),
 		"LoginURL": v.LoginURL, "LogoutURL": v.LogoutURL, "Hidden": v.Hidden, "LockIcon": template.HTML(panelLockIcon),
 		"Lang": lang, "T": Localize(lang, panelTexts), "Nonce": nonce,
-		"Title": v.Title, "TabTitle": tabTitle, "MetaDesc": v.Description, "Subtitle": v.Subtitle, "Icon": head, "Favicon": favicon, "GridIcon": template.HTML(panelGridIcon),
+		"Title": v.Title, "TabTitle": tabTitle, "MetaDesc": v.Description, "Subtitle": v.Subtitle, "Icon": head, "Favicon": favicon, "HomeVer": v.HomeVer, "GridIcon": template.HTML(panelGridIcon),
 		"Theme": theme, "Groups": groups,
 		"SkinCSS": template.CSS(skinCSS(skin)), "Skins": skinScriptData(lang, skin, theme, v.HideSkin), "HideSkin": v.HideSkin, "AltDirect": v.AltDirect, "SkinT": skinLangTexts(lang).UI, "SkinIcon": template.HTML(skinIconPalette), "Empty": total == 0, "Colors": colors,
 		"LAN": v.LAN, "Switchable": v.Switchable, "Forced": v.Forced, "Preview": v.Preview,

@@ -1,13 +1,18 @@
-// Package fwopen 在系统防火墙中自动放行 Gately 自身监听的端口（STUN 穿透、Web 服务监听、端口转发与协议分流使用）。
+// Package fwopen 在系统防火墙中自动放行 Gately 自身监听的端口（STUN 穿透、Web 服务监听、端口转发与协议分流使用），
+// 以及组网虚拟网卡（EasyTier、Tailscale 与内置 WireGuard 使用）；飞牛 fnOS 上还写入它的系统防火墙配置，见 fnos.go。
 //
 // 做法是在宿主机已有防火墙的 input 链最前面插入带标记注释的放行规则：
-//   - nftables：所有 filter 类型、挂在 input 钩子上的 ip / inet 基础链（OpenWrt fw4、firewalld 等），
+//   - nftables：所有 filter 类型、挂在 input 钩子上的 ip / inet 基础链（OpenWrt fw4 等），
 //     不同表的基础链各自独立判定，必须插在会丢弃流量的那条链里才有效，所以不能只写 Gately 自己的表；
 //   - nftables 的 ip6 表与不限定地址族的 inet 表同样处理，IPv6 端口也能放行；
-//   - iptables / ip6tables：filter 表的 INPUT 链（OpenWrt fw3、ufw 等）。iptables-nft 的表交给对应命令处理。
+//   - iptables / ip6tables：filter 表的 INPUT 链（OpenWrt fw3、ufw 等）。iptables-nft 的表交给对应命令处理；
+//   - firewalld：它的 nftables 表不允许其他程序写入，改用 firewall-cmd 做运行时放行（富规则与 trusted 区域），见 firewalld.go。
 //
 // 每条规则只放行一个端口或一段连续端口，可限定地址族与目标地址（监听绑定了具体 IP 时），
 // 不会放开整个区域或其他端口。
+//
+// 虚拟网卡的放行写在 input 链（来自该网卡、发往本机的流量）与 forward 基础链（经该网卡进出的转发流量）中，
+// 只匹配网卡名，相当于把这块网卡加入一个入站、转发都允许的区域；没有 forward 链的专用链模式只放行入站。
 //
 // 防火墙重载（如 fw4 reload）会清掉插入的规则，管理器每 30 秒对账一次并补回；
 // 不再需要的端口按注释标记删除，进程重启后遗留的规则也会在下次对账时清理。
@@ -22,6 +27,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -50,6 +56,7 @@ func SetInstance(dir string) {
 	instMu.Lock()
 	instance = hex.EncodeToString(sum[:4])
 	instMu.Unlock()
+	setFirewalldStateDir(dir)
 }
 
 // setupOnce 保证实例标识与启动清理只做一次：多个模块都会调用 Setup。
@@ -95,6 +102,31 @@ type Port struct {
 	Family string
 	// Addr 非空时只放行发往该地址的连接（监听绑定了具体 IP 时使用），不含端口与 IPv6 区域标识
 	Addr string
+	// Iface 非空时表示放行一块网卡而不是端口（Proto、端口与 Addr 不使用）：
+	// Out 为 false 时放行来自该网卡的入站与转发流量，为 true 时放行转发到该网卡的流量
+	Iface string
+	Out   bool
+	// Src 只用于出站登记：为空时只放行已建立连接的回包（ct established,related），
+	// 非空时为一段来源网段（CIDR），放行从该网段发起、转发到网卡的新连接。
+	// 出站不限来源时，路由器 WAN 侧发往组网网段的连接也会被转发，因此只放行内网私有地址发起的连接
+	Src string
+}
+
+// ifaceRe 为可以写入规则的网卡名（Linux 网卡名最长 15 个字符）。
+var ifaceRe = regexp.MustCompile(`^[A-Za-z0-9_.\-]{1,15}$`)
+
+// lanSources 是允许经本机转发到组网网卡的内网来源：RFC 1918 私有地址与 IPv6 ULA。
+// 不含运营商级 NAT 的 100.64.0.0/10：路由器 WAN 侧位于运营商 NAT 后面时，同一运营商的其他用户也是这个网段
+var lanSources = []Port{{Src: "10.0.0.0/8", Family: "4"}, {Src: "172.16.0.0/12", Family: "4"}, {Src: "192.168.0.0/16", Family: "4"}, {Src: "fc00::/7", Family: "6"}}
+
+// ForIface 返回放行一块网卡需要的登记：来自该网卡的入站与转发；转发到该网卡的已建立连接的回包；
+// 内网私有地址发起、转发到该网卡的新连接（局域网设备经本机访问组网中的其他节点与其宣告的网段）。
+func ForIface(name string) []Port {
+	out := []Port{{Iface: name}, {Iface: name, Out: true}}
+	for _, s := range lanSources {
+		out = append(out, Port{Iface: name, Out: true, Src: s.Src, Family: s.Family})
+	}
+	return out
 }
 
 // last 返回区间的最后一个端口。
@@ -114,6 +146,9 @@ func (p Port) portText() string {
 }
 
 func (p Port) String() string {
+	if p.Iface != "" {
+		return fmt.Sprintf("网卡 %s", p.Iface)
+	}
 	s := strings.ToUpper(p.Proto) + " "
 	switch {
 	case p.Addr != "" && strings.Contains(p.Addr, ":"):
@@ -142,6 +177,18 @@ func (p Port) v6() bool {
 
 // key 是端口在注释中的标识：协议 + 地址族 + 端口（区间）+ 目标地址摘要，不含冒号，便于从注释中拆出 owner。
 func (p Port) key() string {
+	if p.Iface != "" {
+		k := "if" + p.Family + "-" + p.Iface
+		// 出站登记不再使用旧版的 -out（不限来源），旧规则的注释对不上任何登记，对账时删除并按新规则补回
+		switch {
+		case p.Out && p.Src != "":
+			sum := sha256.Sum256([]byte(p.Src))
+			k += "-src-" + hex.EncodeToString(sum[:4])
+		case p.Out:
+			k += "-ret"
+		}
+		return k
+	}
 	k := p.Proto + p.Family + "-" + p.portText()
 	if p.Addr != "" {
 		sum := sha256.Sum256([]byte(p.Addr))
@@ -152,17 +199,29 @@ func (p Port) key() string {
 
 // target 是一条可插入规则的防火墙链。
 type target struct {
-	// Kind 为 nft、iptables 或 ip6tables
+	// Kind 为 nft、iptables、ip6tables、firewalld（Chain 为区域名，Hook 为 iface 时是放行网卡的 trusted 区域）或 firewalld-missing
 	Kind   string
 	Family string
 	Table  string
 	Chain  string
+	// Hook 为 forward 时是转发链，空或 input 为入站链
+	Hook string
 	// Policy 为链的默认策略（小写），Busy 表示链中有 Gately 以外的规则；两者都不会丢弃流量时无需放行
 	Policy string
 	Busy   bool
+	// InsertAt 为 iptables 链中插入放行规则的位置（从 1 开始），0 表示第一条；FORWARD 链中排在 Docker / ufw 的用户限制跳转之后
+	InsertAt int
 }
 
 func (t target) String() string {
+	switch t.Kind {
+	case fwdKind:
+		return fmt.Sprintf("firewalld 区域 %s", t.Chain)
+	case fwdMissing:
+		return "firewalld"
+	case fnosKind:
+		return "飞牛系统防火墙"
+	}
 	if t.Kind == "iptables" || t.Kind == "ip6tables" {
 		return t.Kind + " " + t.Chain
 	}
@@ -170,7 +229,28 @@ func (t target) String() string {
 }
 
 // accepts 判断端口是否需要写入这条链：只处理 IPv4 的链（ip 表、iptables）跳过只放行 IPv6 的端口，反之亦然。
+// 端口只写入入站链；网卡的入站登记写入入站链与转发链，出站登记只写入转发链。
 func (t target) accepts(p Port) bool {
+	switch t.Kind {
+	case fwdKind:
+		// firewalld：网卡只加入 trusted 区域一次（入站登记），端口写入其他区域
+		if t.Hook == "iface" {
+			return p.Iface != "" && !p.Out
+		}
+		return p.Iface == ""
+	case fwdMissing:
+		return !p.Out
+	case fnosKind:
+		// 虚拟网卡的流量不经过网卡上的 XDP 程序，只写入端口
+		return p.Iface == ""
+	}
+	if t.Hook == "forward" {
+		if p.Iface == "" {
+			return false
+		}
+	} else if p.Iface != "" && p.Out {
+		return false
+	}
 	switch {
 	case t.Kind == "ip6tables" || t.Family == "ip6":
 		return p.v6()
@@ -180,7 +260,7 @@ func (t target) accepts(p Port) bool {
 	return true
 }
 
-// needed 判断这条链是否可能丢弃入站流量。
+// needed 判断这条链是否可能丢弃流量。
 func (t target) needed() bool {
 	return t.Policy == "drop" || t.Busy
 }
@@ -197,6 +277,11 @@ type backend interface {
 	targets(ctx context.Context) ([]target, map[string][]existing, error)
 	add(ctx context.Context, t target, comment string, p Port) error
 	del(ctx context.Context, t target, e existing) error
+}
+
+// flusher 由需要在一轮对账结束后统一提交修改的后端实现（飞牛系统防火墙改配置文件后重新加载）。
+type flusher interface {
+	flush(ctx context.Context) error
 }
 
 // errUnsupported 由不支持的平台返回。
@@ -341,6 +426,34 @@ func normalize(in []Port) []Port {
 	seen := map[Port]bool{}
 	var out []Port
 	for _, p := range in {
+		if p.Iface != "" {
+			if !ifaceRe.MatchString(p.Iface) {
+				continue
+			}
+			p = Port{Iface: p.Iface, Out: p.Out, Family: p.Family, Src: p.Src}
+			if p.Family != "4" && p.Family != "6" {
+				p.Family = ""
+			}
+			if p.Src != "" {
+				// 来源网段只用于出站登记，必须是合法的 CIDR，地址族以网段为准
+				_, n, err := net.ParseCIDR(p.Src)
+				if err != nil || !p.Out {
+					continue
+				}
+				p.Src, p.Family = n.String(), "6"
+				if n.IP.To4() != nil {
+					p.Family = "4"
+				}
+			}
+			if !seen[p] {
+				seen[p] = true
+				out = append(out, p)
+			}
+			continue
+		}
+		if p.Out {
+			continue
+		}
 		p.Proto = strings.ToLower(p.Proto)
 		if p.Port <= 0 || p.Port > 65535 || (p.Proto != "tcp" && p.Proto != "udp") {
 			continue
@@ -472,6 +585,13 @@ func (m *manager) reconcile(ctx context.Context, periodic bool) {
 			}
 		}
 	}
+	if f, ok := m.be.(flusher); ok {
+		if ferr := f.flush(ctx); ferr != nil {
+			for _, r := range results {
+				r.fail = append(r.fail, ferr.Error())
+			}
+		}
+	}
 	m.publish(results, periodic)
 }
 
@@ -517,7 +637,10 @@ func (m *manager) publish(results map[string]*ownerResult, periodic bool) {
 func describe(r *ownerResult) (string, bool) {
 	var ports []string
 	for _, p := range r.ports {
-		ports = append(ports, p.String())
+		// 同一网卡的入站与出站登记只列一次
+		if s := p.String(); !slices.Contains(ports, s) {
+			ports = append(ports, s)
+		}
 	}
 	portText := strings.Join(ports, "、")
 	if len(r.fail) > 0 {

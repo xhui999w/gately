@@ -24,6 +24,7 @@ import (
 	"github.com/wangwanjie/gately/internal/config"
 	"github.com/wangwanjie/gately/internal/crud"
 	"github.com/wangwanjie/gately/internal/dnsprovider"
+	"github.com/wangwanjie/gately/internal/hooktest"
 	"github.com/wangwanjie/gately/internal/httpx"
 	"github.com/wangwanjie/gately/internal/logbuf"
 	"github.com/wangwanjie/gately/internal/module"
@@ -70,6 +71,9 @@ type Module struct {
 	// obtainSem 保证同一时间只有一个 ACME 签发流程
 	obtainSem chan struct{}
 	wg        sync.WaitGroup
+	// fetching 记录正在下载的 URL 来源证书，refetch 记录下载期间又被触发、结束后需要再拉一次的证书，均由 mu 保护
+	fetching map[string]bool
+	refetch  map[string]bool
 
 	// tlsMu 保护握手时使用的证书索引，与 mu 分离避免握手被配置操作阻塞
 	tlsMu    sync.RWMutex
@@ -84,7 +88,8 @@ type Module struct {
 
 // New 创建模块实例。
 func New() *Module {
-	return &Module{states: map[string]*CertState{}, obtainSem: make(chan struct{}, 1)}
+	return &Module{states: map[string]*CertState{}, obtainSem: make(chan struct{}, 1),
+		fetching: map[string]bool{}, refetch: map[string]bool{}}
 }
 
 // ID 实现 module.Module。
@@ -109,6 +114,11 @@ func (m *Module) Init(env module.Env) error {
 	for i := range m.cfg.Certs {
 		if m.cfg.Certs[i].Source == SourceACME {
 			m.cfg.Certs[i].ACME.fillDefaults(m.cfg.Settings)
+		}
+		// 旧版本可能保存了混有私钥块的证书内容（上传或下载的合并 PEM），加载时只保留证书块，
+		// 视图、下载、映射文件与部署都不会再带出私钥
+		if c := &m.cfg.Certs[i]; c.CertPEM != "" {
+			c.CertPEM = string(certOnlyPEM([]byte(c.CertPEM)))
 		}
 	}
 	m.rebuildTLSLocked()
@@ -273,6 +283,9 @@ func (m *Module) checkAll(force bool) {
 		case SourceFile, SourceFnOS:
 			m.reloadFileLocked(c)
 			m.warnExpiringLocked(c, now)
+		case SourceURL:
+			// 上游长期离线时本地证书不会更新，同样需要到期提醒
+			m.warnExpiringLocked(c, now)
 		case SourceACME:
 			st := m.stateLocked(c.Key)
 			if st.Obtaining || (!force && now.Before(st.NextRetry)) {
@@ -291,6 +304,8 @@ func (m *Module) checkAll(force bool) {
 	for _, key := range due {
 		m.obtainNow(key)
 	}
+	// 下载最后进行，避免上游响应慢时拖延 ACME 签发
+	m.refreshURLCerts()
 }
 
 // triggerLocked 在后台为证书执行一次签发。
@@ -435,6 +450,8 @@ func (m *Module) reloadFileLocked(c *Cert) {
 		return
 	}
 	st.LastError = ""
+	// 证书文件可能与私钥合并，只保留证书块
+	certPEM = certOnlyPEM(certPEM)
 	if string(certPEM) == c.CertPEM && string(keyPEM) == c.KeyPEM {
 		return
 	}
@@ -509,12 +526,7 @@ func (m *Module) applyMappingLocked(c *Cert, runScript bool) {
 	}
 	log.Infof("证书文件已更新: %s", c.Mapping.Dir)
 	if runScript && strings.TrimSpace(c.Mapping.Script) != "" {
-		vars := map[string]string{
-			"certName": c.fileBase(),
-			"certDir":  c.Mapping.Dir,
-			"certFile": filepath.Join(c.Mapping.Dir, c.fileBase()+".crt"),
-			"keyFile":  filepath.Join(c.Mapping.Dir, c.fileBase()+".key"),
-		}
+		vars := mappingVars(c)
 		content := c.Mapping.Script
 		// 脚本在后台执行，避免持锁阻塞
 		go func() {
@@ -662,6 +674,8 @@ type CertView struct {
 func (m *Module) viewLocked(c *Cert) any {
 	v := CertView{Cert: *c, State: *m.stateLocked(c.Key)}
 	v.KeyPEM = crud.Mask(c.KeyPEM)
+	v.URLHeaders = crud.Mask(c.URLHeaders)
+	v.CertURL, v.KeyURL = maskURL(c.CertURL), maskURL(c.KeyURL)
 	v.ACME.Credentials.Secret = crud.Mask(c.ACME.Credentials.Secret)
 	v.ACME.EABHMAC = crud.Mask(c.ACME.EABHMAC)
 	if c.CertPEM != "" {
@@ -676,6 +690,7 @@ func (m *Module) viewLocked(c *Cert) any {
 func copyCert(src, dst *Cert) {
 	crud.KeepSecret(src.ACME.Credentials.Secret, &dst.ACME.Credentials.Secret)
 	crud.KeepSecret(src.ACME.EABHMAC, &dst.ACME.EABHMAC)
+	keepURLSecrets(src, dst)
 	if dst.Source == SourceUpload {
 		crud.KeepSecret(src.KeyPEM, &dst.KeyPEM)
 	} else {
@@ -717,6 +732,19 @@ func (m *Module) changedLocked(key string) {
 	case SourceFile, SourceFnOS:
 		m.reloadFileLocked(c)
 		m.scheduleDeploysLocked(c)
+	case SourceURL:
+		// 先让已有证书按新配置生效（映射目录、部署目标），内容不变或上游离线时也不用等下一次拉取
+		m.applyMappingLocked(c, true)
+		m.scheduleDeploysLocked(c)
+		// 拉取计入 wg，Stop 等它结束，模块停止后不再写配置；模块已停止时不再发起
+		if m.ctx != nil && m.ctx.Err() != nil {
+			return
+		}
+		m.wg.Add(1)
+		go func() {
+			defer m.wg.Done()
+			m.refreshURLCert(key)
+		}()
 	case SourceACME:
 		st := m.stateLocked(key)
 		st.NextRetry = time.Time{}
@@ -743,6 +771,11 @@ func (m *Module) Routes(r module.Router) {
 		},
 		Merge: func(old, updated *Cert) {
 			crud.KeepSecret(old.KeyPEM, &updated.KeyPEM)
+			keepURLSecrets(old, updated)
+			// URL 来源的证书内容由系统拉取，编辑配置时保留已有证书
+			if updated.Source == SourceURL && old.Source == SourceURL {
+				updated.CertPEM, updated.KeyPEM, updated.UpdatedAt = old.CertPEM, old.KeyPEM, old.UpdatedAt
+			}
 			crud.KeepSecret(old.ACME.Credentials.Secret, &updated.ACME.Credentials.Secret)
 			crud.KeepSecret(old.ACME.EABHMAC, &updated.ACME.EABHMAC)
 			// ACME 证书内容由系统维护，编辑配置时保留已签发的证书
@@ -768,6 +801,8 @@ func (m *Module) Routes(r module.Router) {
 	r.HandleFunc("POST /certs/{key}/renew", m.handleRenew)
 	r.HandleFunc("GET /certs/{key}/download", m.handleDownload)
 	r.HandleFunc("POST /certs/{key}/deploy", m.handleDeploy)
+	r.HandleFunc("POST /test-script", m.handleTestScript)
+	module.DocOf(r, "POST /test-script", module.Doc{Summary: "用（可以尚未保存的）映射设置测试执行一次证书变化脚本，返回变量取值、退出码与输出", Req: &testScriptReq{}, Resp: &hooktest.Result{}})
 	r.HandleFunc("GET /deploy-targets", m.handleDeployTargets)
 	r.HandleFunc("GET /fnos-certs", m.handleFnOSCerts)
 	r.HandleFunc("GET /providers", func(w http.ResponseWriter, r *http.Request) {

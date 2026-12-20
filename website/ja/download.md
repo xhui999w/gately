@@ -1,6 +1,6 @@
 ---
 title: "ダウンロード"
-description: "Gately の最新バージョンのバイナリ、fnOS パッケージ、OpenWrt パッケージをダウンロードするか、Docker イメージでデプロイします。"
+description: "Gately の最新バージョンのバイナリ、Debian / Ubuntu、fnOS、OpenWrt 向けパッケージをダウンロードするか、Docker イメージでデプロイします。"
 ---
 
 # Gately のダウンロード
@@ -21,6 +21,16 @@ docker pull vanjayak/gately:latest
 
 デプロイ時のパラメーターの詳細は [インストールとデプロイ](/ja/docs/guide/install) を参照してください。
 
+## Debian / Ubuntu（apt） {#apt}
+
+Debian、Ubuntu とその派生ディストリビューション（amd64、arm64、armhf、riscv64）では、1 コマンドで apt リポジトリを追加してインストールでき、インストール後は systemd サービスとして動作します。
+
+```bash
+curl -fsSL https://gately.cn/apt/setup.sh | sudo sh
+```
+
+以降のアップグレードは `sudo apt update && sudo apt upgrade` で行います。リポジトリを手動で追加する手順は [インストールとデプロイ · Debian / Ubuntu](/ja/docs/guide/install#apt) を参照してください。下の一覧の Debian / Ubuntu グループでは `.deb` パッケージも配布しています。
+
 ## バイナリ
 
 使用するプラットフォーム向けのアーカイブをダウンロードして展開し、`./gately -c /etc/gately` を実行します。Linux（amd64 / arm64 / arm / mips / mipsle / riscv64）、macOS、Windows、FreeBSD に対応しています。
@@ -30,6 +40,17 @@ docker pull vanjayak/gately:latest
 ::: tip ダウンロードが遅い場合
 ネットワーク環境によっては GitHub へのアクセスが遅くなることがあります。NAS やソフトルーターのユーザーは、先にプロキシ経由で取得するか、Docker イメージを利用してください。
 :::
+
+## Homebrew {#homebrew}
+
+macOS と Linux では Homebrew でインストールし、`brew services` でログイン時に Gately を起動できます。
+
+```bash
+brew install vanjayak/tap/gately
+brew services start gately
+```
+
+以降のアップグレードは `brew upgrade gately` で行います。詳しくは[インストール · Homebrew](/ja/docs/guide/install#homebrew)を参照してください。
 
 ## fnOS ネイティブアプリ {#fnos}
 

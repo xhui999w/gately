@@ -4,6 +4,8 @@ export interface UpdateState {
   checked: string
   hasUpdate: boolean
   error?: string
+  // local：本地构建的镜像；pinned：引用里固定了摘要。两者都无法检查更新
+  skipped?: 'local' | 'pinned'
 }
 
 export interface ContainerView {
@@ -166,6 +168,7 @@ export interface DockerSettings {
   host: string
   mirrors: string[]
   registries: { server: string; username: string; password: string }[]
+  proxy: string
   autoCheckHours: number
 }
 

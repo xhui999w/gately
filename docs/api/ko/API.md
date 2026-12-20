@@ -38,6 +38,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `tailscale` | Tailscale 네트워킹 | `tailscale:read`、`tailscale:write` |
 | `netbird` | NetBird 네트워크 | `netbird:read`、`netbird:write` |
 | `easytier` | EasyTier 네트워크 | `easytier:read`、`easytier:write` |
+| `wireguard` | WireGuard 네트워크 | `wireguard:read`、`wireguard:write` |
 | `frp` | frp 내부망 터널링 | `frp:read`、`frp:write` |
 | `cloudflared` | Cloudflare 터널 | `cloudflared:read`、`cloudflared:write` |
 | `ssl` | SSL 인증서 | `ssl:read`、`ssl:write` |
@@ -54,7 +55,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `smb` | SMB 서비스 | `smb:read`、`smb:write` |
 | `filebrowser` | File Browser | `filebrowser:read`、`filebrowser:write` |
 | `storage` | 스토리지 마운트 | `storage:read`、`storage:write` |
+| `rclone` | rclone 마운트 | `rclone:read`、`rclone:write` |
 | `notify` | 알림 센터 | `notify:read`、`notify:write` |
+| `ntfy` | ntfy | `ntfy:read`、`ntfy:write` |
 | `perf` | 성능 모니터링 | `perf:read`、`perf:write` |
 | `nettools` | 네트워크 진단 | `nettools:read`、`nettools:write` |
 | `backup` | 설정 백업 | `backup:read`、`backup:write` |
@@ -133,7 +136,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | PUT | `/api/ddns/tasks/{key}/records-layout` | `ddns:write` | 작업 내 DNS 레코드의 순서와 그룹 조정 |
 | GET | `/api/ddns/providers` | `ddns:read` | 지원되는 DNS 서비스 제공자와 필요한 매개변수 목록 조회 |
 | GET | `/api/ddns/netinterfaces` | `ddns:read` | 이 장치의 네트워크 카드 및 주소 목록 조회 |
+| GET | `/api/ddns/dhcpv6-leases` | `ddns:read` | OpenWrt odhcpd의 현재 DHCPv6 임대 장치 목록(DUID별로 묶음) |
 | POST | `/api/ddns/iptest` | `ddns:write` | 공인 IP 가져오기 테스트 |
+| POST | `/api/ddns/test-webhook` | 로그인 세션 전용 | (저장 전이어도 되는) 작업 설정으로 Webhook을 한 번 테스트 호출하고 변수 값, 렌더링된 요청과 응답을 반환 |
 | GET | `/api/ddns/defaults` | `ddns:read` | DDNS 기본값 읽기 |
 | GET | `/api/ddns/settings` | `ddns:read` | DDNS 전역 설정 읽기 |
 | PUT | `/api/ddns/settings` | `ddns:write` | DDNS 전역 설정 저장 |
@@ -160,6 +165,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/stun/netinterfaces` | `stun:read` | 이 장치의 네트워크 카드 및 주소 목록 조회 |
 | GET | `/api/stun/settings` | `stun:read` | STUN 전역 설정 읽기 |
 | PUT | `/api/stun/settings` | `stun:write` | STUN 전역 설정 저장 |
+| POST | `/api/stun/test-hook` | 로그인 세션 전용 | (저장 전이어도 되는) 설정으로 Webhook을 한 번 호출하거나 스크립트를 한 번 실행하고 변수 값과 요청·응답 또는 스크립트 출력을 반환 |
 
 ## Tailscale 네트워킹
 
@@ -184,6 +190,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/tailscale/instances/{key}/status` | `tailscale:read` | Tailscale 인스턴스의 연결 상태 보기 |
 | POST | `/api/tailscale/instances/{key}/restart` | `tailscale:write` | Tailscale 인스턴스 다시 시작 |
 | POST | `/api/tailscale/instances/{key}/logout` | `tailscale:write` | Tailscale 인스턴스 로그아웃 |
+| GET | `/api/tailscale/instances/{key}/serve` | `tailscale:read` | 인스턴스의 Serve / Funnel 규칙과 적용 상태 보기 |
+| PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | 인스턴스의 Serve / Funnel 규칙을 저장하고 적용 |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Tailscale 프로그램 설정 읽기 |
 | PUT | `/api/tailscale/settings` | 로그인 세션 전용 | Tailscale 프로그램 설정 저장 |
 | GET | `/api/tailscale/install` | `tailscale:read` | 관리 프로그램의 설치 정보와 진행 상태 보기 |
@@ -259,6 +267,33 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | DELETE | `/api/easytier/install/backups/{id}` | `easytier:write` | 저장된 이전 버전 삭제 |
 | POST | `/api/easytier/reset` | `easytier:write` | 모듈 기본 설정 복원 |
 
+## WireGuard 네트워크
+
+| 메서드 | 경로 | 필요 권한 | 설명 |
+| --- | --- | --- | --- |
+| GET | `/api/wireguard/logs` | `wireguard:read` | 모듈 실행 로그 보기 |
+| GET | `/api/wireguard/logs/sources` | `wireguard:read` | 모듈 로그의 모든 소스 목록 |
+| GET | `/api/wireguard/logs/export` | `wireguard:read` | 모듈 로그 내보내기 |
+| DELETE | `/api/wireguard/logs` | `wireguard:write` | 모듈 실행 로그 비우기 |
+| GET | `/api/wireguard/instances` | `wireguard:read` | WireGuard 인터페이스 목록 조회 |
+| POST | `/api/wireguard/instances` | `wireguard:write` | WireGuard 인터페이스 추가 |
+| POST | `/api/wireguard/instances/{key}/copy` | `wireguard:write` | WireGuard 인터페이스 복제 |
+| PUT | `/api/wireguard/instances/{key}` | `wireguard:write` | WireGuard 인터페이스 수정 |
+| DELETE | `/api/wireguard/instances/{key}` | `wireguard:write` | WireGuard 인터페이스 삭제 |
+| PUT | `/api/wireguard/instances/{key}/enable` | `wireguard:write` | WireGuard 인터페이스 사용 설정/해제 |
+| PUT | `/api/wireguard/instances-order` | `wireguard:write` | WireGuard 인터페이스 순서 변경 |
+| PUT | `/api/wireguard/instances-enable` | `wireguard:write` | WireGuard 인터페이스 일괄 사용/사용 안 함 |
+| POST | `/api/wireguard/instances-delete` | `wireguard:write` | WireGuard 인터페이스 일괄 삭제 |
+| PUT | `/api/wireguard/instances-group` | `wireguard:write` | WireGuard 인터페이스 그룹 일괄 설정 |
+| GET | `/api/wireguard/instances/{key}/secrets` | `wireguard:write` | 비밀 값 평문 보기 |
+| GET | `/api/wireguard/status` | `wireguard:read` | 모든 WireGuard 인터페이스의 실행 상태 보기 |
+| GET | `/api/wireguard/instances/{key}/status` | `wireguard:read` | WireGuard 인터페이스의 실행 상태 보기 |
+| POST | `/api/wireguard/instances/{key}/restart` | `wireguard:write` | WireGuard 인터페이스 재생성 |
+| GET | `/api/wireguard/instances/{key}/peers/{peer}/config` | `wireguard:write` | 피어 설정 파일 내보내기 |
+| POST | `/api/wireguard/keypair` | `wireguard:write` | WireGuard 키 쌍 생성 |
+| POST | `/api/wireguard/psk` | `wireguard:write` | 사전 공유 키 생성 |
+| POST | `/api/wireguard/reset` | `wireguard:write` | 모듈 기본 설정 복원 |
+
 ## frp 내부망 터널링
 
 | 메서드 | 경로 | 필요 권한 | 설명 |
@@ -301,6 +336,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | PUT | `/api/frp/proxies-group` | `frp:write` | frp 프록시 그룹 일괄 설정 |
 | GET | `/api/frp/proxies/{key}/secrets` | `frp:write` | 비밀 값 평문 보기 |
 | POST | `/api/frp/import` | `frp:write` | 기존 frpc / frps 설정 가져오기 (구버전 ini와 신버전 toml 지원). apply가 false이면 미리보기만 수행 |
+| GET | `/api/frp/status` | `frp:read` | 활성화된 모든 인스턴스의 실행 상태 읽기 (frpc 프록시 상태와 frps 요약) |
+| GET | `/api/frp/servers/{key}/status` | `frp:read` | frps 인스턴스의 프록시, 클라이언트, 연결 출발지 읽기 |
 | GET | `/api/frp/install` | `frp:read` | 관리 프로그램의 설치 정보와 진행 상태 보기 |
 | POST | `/api/frp/install` | `frp:write` | 관리 프로그램 온라인 설치 또는 업데이트 |
 | POST | `/api/frp/install/check` | `frp:write` | 관리 프로그램 업데이트 확인 |
@@ -367,6 +404,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/ssl/certs/{key}/renew` | `ssl:write` | 인증서 즉시 발급 또는 갱신 |
 | GET | `/api/ssl/certs/{key}/download` | `ssl:write` | 인증서와 개인 키 다운로드 |
 | POST | `/api/ssl/certs/{key}/deploy` | `ssl:write` | 인증서 지금 배포 |
+| POST | `/api/ssl/test-script` | `ssl:write` | (저장 전이어도 되는) 매핑 설정으로 인증서 변경 스크립트를 한 번 테스트 실행하고 변수 값, 종료 코드와 출력을 반환 |
 | GET | `/api/ssl/deploy-targets` | `ssl:read` | 선택 가능한 배포 대상 목록 |
 | GET | `/api/ssl/fnos-certs` | `ssl:read` | fnOS 시스템 인증서 목록 |
 | GET | `/api/ssl/providers` | `ssl:read` | 지원되는 DNS 검증 서비스 제공자 목록 조회 |
@@ -450,6 +488,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/webservice/sites/batch` | `webservice:write` | 사이트 일괄 작업: 활성화·비활성화, 삭제, 도메인 추가·삭제·교체, 일부 옵션 변경, 다른 리스너로 이동. 모든 사이트가 검증을 통과해야 저장되며 하나라도 실패하면 아무것도 변경하지 않습니다 |
 | GET | `/api/webservice/cache` | `webservice:read` | 사이트 응답 캐시의 항목 수와 사용량(?listener=&site=) |
 | POST | `/api/webservice/cache/purge` | `webservice:write` | 사이트의 응답 캐시를 비웁니다. path를 비우면 전체, 지정하면 경로가 일치하는 항목만 비웁니다(캐시 규칙 경로와 같은 형식, * 지원) |
+| POST | `/api/webservice/listeners/{key}/ech/rotate` | `webservice:write` | 리스너의 ECH 키를 교체합니다. 새 키는 즉시 적용되고 이전 키는 계속 복호화에 사용됩니다. HTTPS 레코드에 게시할 새 설정이 ech.configList에 담긴 리스너 정보를 반환합니다 |
 | POST | `/api/webservice/import/nginx` | `webservice:write` | nginx 설정 가져오기 |
 | GET | `/api/webservice/settings` | `webservice:read` | Web 서비스 전역 설정 읽기 |
 | GET | `/api/webservice/settings/secrets/totp` | `webservice:write` | 공유 사용자의 TOTP 비밀 키 평문 보기(사용자 이름으로 색인) |
@@ -657,6 +696,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/cron/tasks-delete` | `cron:write` | 예약 작업 일괄 삭제 |
 | PUT | `/api/cron/tasks-group` | `cron:write` | 예약 작업 그룹 일괄 설정 |
 | POST | `/api/cron/tasks/{key}/run` | `cron:write` | 예약 작업 즉시 실행 |
+| POST | `/api/cron/test` | 로그인 세션 전용 | (저장 전이어도 되는) 작업 설정으로 한 번 테스트 실행(기록 안 함, 재시도 없음)하고 변수 값과 요청·응답 또는 명령 출력을 반환 |
 | POST | `/api/cron/parse` | `cron:write` | Cron 표현식 파싱 및 미리보기 |
 
 ## Docker 관리
@@ -831,6 +871,36 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/storage/files/{key}/rename` | `storage:write` | 스토리지 파일 이름 변경 또는 이동 |
 | DELETE | `/api/storage/files/{key}` | `storage:write` | 스토리지 파일 삭제 |
 
+## rclone 마운트
+
+| 메서드 | 경로 | 필요 권한 | 설명 |
+| --- | --- | --- | --- |
+| GET | `/api/rclone/logs` | `rclone:read` | 모듈 실행 로그 보기 |
+| GET | `/api/rclone/logs/sources` | `rclone:read` | 모듈 로그의 모든 소스 목록 |
+| GET | `/api/rclone/logs/export` | `rclone:read` | 모듈 로그 내보내기 |
+| DELETE | `/api/rclone/logs` | `rclone:write` | 모듈 실행 로그 비우기 |
+| GET | `/api/rclone/mounts` | `rclone:read` | 항목 목록 조회 |
+| POST | `/api/rclone/mounts` | `rclone:write` | 항목 추가 |
+| POST | `/api/rclone/mounts/{key}/copy` | `rclone:write` | 항목 복제 |
+| PUT | `/api/rclone/mounts/{key}` | `rclone:write` | 항목 수정 |
+| DELETE | `/api/rclone/mounts/{key}` | `rclone:write` | 항목 삭제 |
+| PUT | `/api/rclone/mounts/{key}/enable` | `rclone:write` | 항목 사용 설정/해제 |
+| PUT | `/api/rclone/mounts-order` | `rclone:write` | 항목 순서 변경 |
+| PUT | `/api/rclone/mounts-enable` | `rclone:write` | 항목 일괄 사용/사용 안 함 |
+| POST | `/api/rclone/mounts-delete` | `rclone:write` | 항목 일괄 삭제 |
+| PUT | `/api/rclone/mounts-group` | `rclone:write` | 항목 그룹 일괄 설정 |
+| GET | `/api/rclone/mounts/{key}/secrets` | `rclone:write` | 비밀 값 평문 보기 |
+| POST | `/api/rclone/mounts/{key}/restart` | `rclone:write` | rclone 마운트 지점 재시작 |
+| GET | `/api/rclone/settings` | `rclone:read` | rclone 프로그램 설정 읽기 |
+| PUT | `/api/rclone/settings` | `rclone:write` | rclone 프로그램 설정 저장 |
+| GET | `/api/rclone/install` | `rclone:read` | 관리 프로그램의 설치 정보와 진행 상태 보기 |
+| POST | `/api/rclone/install` | `rclone:write` | 관리 프로그램 온라인 설치 또는 업데이트 |
+| POST | `/api/rclone/install/check` | `rclone:write` | 관리 프로그램 업데이트 확인 |
+| POST | `/api/rclone/install/rollback` | `rclone:write` | 저장된 이전 버전으로 전환 |
+| DELETE | `/api/rclone/install` | `rclone:write` | 관리 프로그램 제거 |
+| DELETE | `/api/rclone/install/backups/{id}` | `rclone:write` | 저장된 이전 버전 삭제 |
+| POST | `/api/rclone/reset` | `rclone:write` | 모듈 기본 설정 복원 |
+
 ## 알림 센터
 
 | 메서드 | 경로 | 필요 권한 | 설명 |
@@ -865,8 +935,31 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/notify/event-types` | `notify:read` | 구독 가능한 이벤트 유형 |
 | GET | `/api/notify/history` | `notify:read` | 최근 전달 기록 |
 | POST | `/api/notify/channels/{key}/test` | `notify:write` | 채널로 테스트 알림 전송 |
+| POST | `/api/notify/channels/test-webhook` | 로그인 세션 전용 | (저장 전이어도 되는) Webhook 채널 설정으로 테스트 알림을 한 번 보내고 변수 값, 렌더링된 요청과 응답을 반환 |
 | GET | `/api/notify/pending` | `notify:read` | 재전송 대기 알림 |
 | DELETE | `/api/notify/pending` | `notify:write` | 재전송 대기 알림 비우기 |
+
+## ntfy
+
+| 메서드 | 경로 | 필요 권한 | 설명 |
+| --- | --- | --- | --- |
+| GET | `/api/ntfy/logs` | `ntfy:read` | 모듈 실행 로그 보기 |
+| GET | `/api/ntfy/logs/sources` | `ntfy:read` | 모듈 로그의 모든 소스 목록 |
+| GET | `/api/ntfy/logs/export` | `ntfy:read` | 모듈 로그 내보내기 |
+| DELETE | `/api/ntfy/logs` | `ntfy:write` | 모듈 실행 로그 비우기 |
+| GET | `/api/ntfy/server` | `ntfy:read` | ntfy 서버 설정과 실행 상태 조회 |
+| PUT | `/api/ntfy/server` | `ntfy:write` | ntfy 서버 설정을 저장하고 필요에 따라 시작·중지 |
+| GET | `/api/ntfy/server/secrets` | `ntfy:write` | 관리자 비밀번호와 액세스 토큰 평문 보기 |
+| POST | `/api/ntfy/restart` | `ntfy:write` | ntfy 서버 재시작 |
+| GET | `/api/ntfy/settings` | `ntfy:read` | ntfy 프로그램 설정 조회 |
+| PUT | `/api/ntfy/settings` | `ntfy:write` | ntfy 프로그램 설정 저장 |
+| GET | `/api/ntfy/install` | `ntfy:read` | 관리 프로그램의 설치 정보와 진행 상태 보기 |
+| POST | `/api/ntfy/install` | `ntfy:write` | 관리 프로그램 온라인 설치 또는 업데이트 |
+| POST | `/api/ntfy/install/check` | `ntfy:write` | 관리 프로그램 업데이트 확인 |
+| POST | `/api/ntfy/install/rollback` | `ntfy:write` | 저장된 이전 버전으로 전환 |
+| DELETE | `/api/ntfy/install` | `ntfy:write` | 관리 프로그램 제거 |
+| DELETE | `/api/ntfy/install/backups/{id}` | `ntfy:write` | 저장된 이전 버전 삭제 |
+| POST | `/api/ntfy/reset` | `ntfy:write` | 모듈 기본 설정 복원 |
 
 ## 성능 모니터링
 
@@ -947,9 +1040,12 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 메서드 | 경로 | 필요 권한 | 설명 |
 | --- | --- | --- | --- |
+| GET | `/api/health` | 로그인 없음 | 헬스 체크 |
 | GET | `/api/session` | 유효한 모든 토큰 | 현재 인증된 ID 보기 |
 | GET | `/api/status` | `status:read` | 시스템 및 각 모듈 상태 보기 |
+| PUT | `/api/system/server-name` | 로그인 세션 전용 | 서버 이름 설정 |
 | GET | `/api/system/security` | `system:read` | 관리 화면 보안 점수 확인 |
+| PUT | `/api/system/security/ack` | 로그인 세션 전용 | 보안 강화 알림 무시 또는 복원 |
 | GET | `/api/logs` | `logs:read` | 시스템 로그 보기 |
 | GET | `/api/logs/sources` | `logs:read` | 시스템 로그의 모든 소스 목록 |
 | GET | `/api/logs/export` | `logs:read` | 시스템 로그 내보내기 |
@@ -1021,6 +1117,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | PUT | `/api/account` | 로그인 세션 전용 | 관리자 사용자 이름과 비밀번호 수정 |
 | POST | `/api/account/sessions/revoke` | 로그인 세션 전용 | 모든 기기에서 로그아웃 |
 | PUT | `/api/account/ui-language` | 로그인 세션 전용 | 관리 화면 언어 기록 |
+| GET | `/api/account/ui-theme` | 로그인 세션 전용 | 관리 화면 테마 설정 조회 |
+| PUT | `/api/account/ui-theme` | 로그인 세션 전용 | 관리 화면 테마 설정 저장 |
 | POST | `/api/account/password-check` | 로그인 세션 전용 | 비밀번호 강도 사전 점검 |
 | GET | `/api/account/password-login` | 로그인 세션 전용 | 비밀번호 로그인이 꺼져 있는지 확인 |
 | PUT | `/api/account/password-login` | 로그인 세션 전용 | 관리자 비밀번호 로그인 끄기 또는 켜기 |
@@ -1038,6 +1136,12 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/account/totp/disable` | 로그인 세션 전용 | 2단계 인증 끄기 |
 
 ## 데이터 구조
+
+### app.healthResp
+
+| 필드 | 타입 |
+| --- | --- |
+| `status` | string |
 
 ### backup.LocalFile
 
@@ -1093,6 +1197,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 필드 | 타입 |
 | --- | --- |
+| `effectiveName` | string |
 | `enable` | boolean |
 | `hasPassword` | boolean |
 | `keep` | integer |
@@ -1118,6 +1223,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `apiToken` | string |
 | `edgeIpVersion` | string |
 | `enable` | boolean |
+| `extraArgs` | string |
 | `group` | string |
 | `key` | string |
 | `mode` | string |
@@ -1184,6 +1290,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `group` | string |
 | `key` | string |
 | `line` | string |
+| `proxied` | boolean |
 | `remark` | string |
 | `sub` | string |
 | `ttl` | integer |
@@ -1252,6 +1359,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 필드 | 타입 |
 | --- | --- |
+| `autoFirewall` | boolean |
 | `devName` | string |
 | `dhcp` | boolean |
 | `enable` | boolean |
@@ -1352,6 +1460,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `baseUrl` | string |
 | `disableWebDav` | boolean |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `key` | string |
 | `listenIp` | string |
@@ -1386,6 +1495,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | --- | --- |
 | `access` | `frp.ClientAccess` |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `key` | string |
 | `name` | string |
@@ -1408,10 +1518,23 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `httpsPort` | integer |
 | `subdomainHost` | string |
 
+### frp.ClientProxyStatus
+
+| 필드 | 타입 |
+| --- | --- |
+| `err` | string |
+| `localAddr` | string |
+| `name` | string |
+| `plugin` | string |
+| `remoteAddr` | string |
+| `status` | string |
+| `type` | string |
+
 ### frp.ClientSettings
 
 | 필드 | 타입 |
 | --- | --- |
+| `extraConfig` | string |
 | `protocol` | string |
 | `quicKeepalivePeriod` | integer |
 | `quicMaxIdleTimeout` | integer |
@@ -1420,6 +1543,23 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `serverPort` | integer |
 | `token` | string |
 | `user` | string |
+
+### frp.ClientStatus
+
+| 필드 | 타입 |
+| --- | --- |
+| `error` | string |
+| `proxies` | Array of `frp.ClientProxyStatus` |
+| `running` | boolean |
+
+### frp.ConnSource
+
+| 필드 | 타입 |
+| --- | --- |
+| `count` | integer |
+| `first` | 시간 (RFC 3339) |
+| `ip` | string |
+| `last` | 시간 (RFC 3339) |
 
 ### frp.ImportRequest
 
@@ -1465,6 +1605,17 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `useCompression` | boolean |
 | `useEncryption` | boolean |
 
+### frp.ProxyConnStats
+
+| 필드 | 타입 |
+| --- | --- |
+| `last` | 시간 (RFC 3339) |
+| `lastMinute` | integer |
+| `minutes` | Array of integer |
+| `recent` | integer |
+| `sources` | Array of `frp.ConnSource` |
+| `total` | integer |
+
 ### frp.Server
 
 | 필드 | 타입 |
@@ -1478,6 +1629,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `dashboardPwd` | string |
 | `dashboardUser` | string |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `ipDenyList` | Array of string |
 | `ipDenySets` | Array of string |
@@ -1498,6 +1650,39 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `vhostHttpPort` | integer |
 | `vhostHttpsPort` | integer |
 
+### frp.ServerClientStatus
+
+| 필드 | 타입 |
+| --- | --- |
+| `clientId` | string |
+| `clientIp` | string |
+| `disconnectedAt` | integer |
+| `firstConnectedAt` | integer |
+| `hostname` | string |
+| `lastConnectedAt` | integer |
+| `online` | boolean |
+| `runId` | string |
+| `user` | string |
+| `version` | string |
+
+### frp.ServerProxyStatus
+
+| 필드 | 타입 |
+| --- | --- |
+| `clientVersion` | string |
+| `conns` | `frp.ProxyConnStats` |
+| `curConns` | integer |
+| `domains` | Array of string |
+| `lastCloseTime` | string |
+| `lastStartTime` | string |
+| `name` | string |
+| `remotePort` | integer |
+| `status` | string |
+| `todayTrafficIn` | integer |
+| `todayTrafficOut` | integer |
+| `type` | string |
+| `user` | string |
+
 ### frp.ServerSettings
 
 | 필드 | 타입 |
@@ -1510,6 +1695,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `dashboardPort` | integer |
 | `dashboardPwd` | string |
 | `dashboardUser` | string |
+| `extraConfig` | string |
 | `ipDenyList` | Array of string |
 | `ipDenySets` | Array of string |
 | `ipList` | Array of string |
@@ -1526,6 +1712,36 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `vhostHttpPort` | integer |
 | `vhostHttpsPort` | integer |
 
+### frp.ServerStatus
+
+| 필드 | 타입 |
+| --- | --- |
+| `clientList` | Array of `frp.ServerClientStatus` |
+| `clients` | integer |
+| `clientsSupported` | boolean |
+| `curConns` | integer |
+| `error` | string |
+| `proxies` | integer |
+| `proxyList` | Array of `frp.ServerProxyStatus` |
+| `running` | boolean |
+| `timelineStart` | integer |
+| `totalTrafficIn` | integer |
+| `totalTrafficOut` | integer |
+| `version` | string |
+
+### frp.ServerSummary
+
+| 필드 | 타입 |
+| --- | --- |
+| `clients` | integer |
+| `curConns` | integer |
+| `error` | string |
+| `proxies` | integer |
+| `running` | boolean |
+| `totalTrafficIn` | integer |
+| `totalTrafficOut` | integer |
+| `version` | string |
+
 ### frp.Settings
 
 | 필드 | 타입 |
@@ -1540,6 +1756,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `frpc` | `frp.BinaryView` |
 | `frps` | `frp.BinaryView` |
 | `settings` | `frp.Settings` |
+
+### frp.StatusView
+
+| 필드 | 타입 |
+| --- | --- |
+| `clients` | Map of `frp.ClientStatus` |
+| `servers` | Map of `frp.ServerSummary` |
 
 ### geoip.Info
 
@@ -1677,11 +1900,39 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `lines` | string |
 | `source` | string |
 
+### hooktest.Result
+
+| 필드 | 타입 |
+| --- | --- |
+| `missingStunRules` | Array of string |
+| `script` | `script.Trial` |
+| `vars` | Array of `hooktest.Var` |
+| `webhook` | `webhook.Trial` |
+
+### hooktest.Var
+
+| 필드 | 타입 |
+| --- | --- |
+| `name` | string |
+| `sample` | boolean |
+| `value` | string |
+
+### ipsource.DHCPv6Device
+
+| 필드 | 타입 |
+| --- | --- |
+| `address` | string |
+| `addrs` | Array of string |
+| `duid` | string |
+| `hostname` | string |
+| `interface` | string |
+
 ### ipsource.Source
 
 | 필드 | 타입 |
 | --- | --- |
 | `command` | string |
+| `duid` | string |
 | `enable` | boolean |
 | `interface` | string |
 | `regex` | string |
@@ -1937,8 +2188,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 필드 | 타입 |
 | --- | --- |
+| `cipherKey` | string |
+| `cipherMode` | string |
 | `enable` | boolean |
 | `from` | string |
+| `fromName` | string |
 | `group` | string |
 | `host` | string |
 | `insecureSkipVerify` | boolean |
@@ -1990,7 +2244,6 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `backfillHours` | integer |
 | `proxy` | string |
 | `retries` | integer |
-| `serverName` | string |
 
 ### notify.pendingView
 
@@ -2006,15 +2259,27 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `title` | string |
 | `type` | string |
 
-### notify.settingsView
+### notify.testWebhookReq
 
 | 필드 | 타입 |
 | --- | --- |
-| `backfillHours` | integer |
-| `hostname` | string |
 | `proxy` | string |
-| `retries` | integer |
-| `serverName` | string |
+| `webhook` | `webhook.Config` |
+
+### ntfy.Server
+
+| 필드 | 타입 |
+| --- | --- |
+| `adminPassword` | string |
+| `adminUser` | string |
+| `baseUrl` | string |
+| `behindProxy` | boolean |
+| `enable` | boolean |
+| `extraConfig` | string |
+| `listenIp` | string |
+| `port` | integer |
+| `remark` | string |
+| `token` | string |
 
 ### perf.AlertState
 
@@ -2159,6 +2424,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `targetAddresses` | Array of string |
 | `targetPorts` | string |
 | `udpSessionTimeout` | integer |
+| `upstreamProxy` | string |
 
 ### proc.State
 
@@ -2171,6 +2437,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `running` | boolean |
 | `since` | 시간 (RFC 3339) |
 
+### protoroute.HeaderMatch
+
+| 필드 | 타입 |
+| --- | --- |
+| `name` | string |
+| `value` | string |
+
 ### protoroute.Route
 
 | 필드 | 타입 |
@@ -2178,12 +2451,14 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `alpn` | Array of string |
 | `disabled` | boolean |
 | `domains` | Array of string |
+| `headers` | Array of `protoroute.HeaderMatch` |
 | `knock` | string |
 | `name` | string |
 | `protocol` | string |
 | `proxyProtocol` | string |
 | `targetAddresses` | Array of string |
 | `targetPort` | integer |
+| `targetWeb` | string |
 
 ### protoroute.Rule
 
@@ -2211,6 +2486,64 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `sniffTimeout` | number |
 | `targetAddresses` | Array of string |
 | `targetPorts` | string |
+| `targetWeb` | string |
+| `upstreamProxy` | string |
+
+### rclone.Mount
+
+| 필드 | 타입 |
+| --- | --- |
+| `enable` | boolean |
+| `extraArgs` | string |
+| `group` | string |
+| `key` | string |
+| `mountMode` | string |
+| `mountPoint` | string |
+| `name` | string |
+| `options` | `rclone.Options` |
+| `password` | string |
+| `preset` | string |
+| `readOnly` | boolean |
+| `remark` | string |
+| `rootPath` | string |
+| `skipVerify` | boolean |
+| `type` | string |
+| `url` | string |
+| `username` | string |
+| `vendor` | string |
+
+### rclone.Options
+
+| 필드 | 타입 |
+| --- | --- |
+| `allowNonEmpty` | boolean |
+| `allowOther` | boolean |
+| `attrTimeout` | string |
+| `bufferSize` | string |
+| `dirCacheTime` | string |
+| `gid` | string |
+| `networkMode` | boolean |
+| `noModTime` | boolean |
+| `readAhead` | string |
+| `readChunkSize` | string |
+| `uid` | string |
+| `umask` | string |
+| `vfsCacheMaxAge` | string |
+| `vfsCacheMaxSize` | string |
+| `vfsCacheMode` | string |
+| `volName` | string |
+
+### script.Trial
+
+| 필드 | 타입 |
+| --- | --- |
+| `durationMs` | integer |
+| `error` | string |
+| `exitCode` | integer |
+| `ok` | boolean |
+| `output` | string |
+| `timedOut` | boolean |
+| `truncated` | boolean |
 
 ### ssl.ACMEConfig
 
@@ -2243,6 +2576,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `acme` | `ssl.ACMEConfig` |
 | `certFile` | string |
 | `certPem` | string |
+| `certUrl` | string |
 | `deploys` | Array of `ssl.Deploy` |
 | `enable` | boolean |
 | `fnosDomain` | string |
@@ -2252,10 +2586,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `key` | string |
 | `keyFile` | string |
 | `keyPem` | string |
+| `keyUrl` | string |
 | `mapping` | `ssl.Mapping` |
 | `remark` | string |
 | `source` | string |
 | `updatedAt` | 시간 (RFC 3339) |
+| `urlHeaders` | string |
+| `urlProxy` | string |
 
 ### ssl.Deploy
 
@@ -2280,6 +2617,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `dir` | string |
 | `enable` | boolean |
 | `script` | string |
+
+### ssl.testScriptReq
+
+| 필드 | 타입 |
+| --- | --- |
+| `mapping` | `ssl.Mapping` |
+| `remark` | string |
 
 ### storage.Mount
 
@@ -2363,6 +2707,16 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `webhook` | `webhook.Config` |
 | `webhookOnlyOnChange` | boolean |
 
+### stun.testHookReq
+
+| 필드 | 타입 |
+| --- | --- |
+| `key` | string |
+| `name` | string |
+| `script` | string |
+| `target` | string |
+| `webhook` | `webhook.Config` |
+
 ### tailscale.Instance
 
 | 필드 | 타입 |
@@ -2372,6 +2726,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Array of string |
 | `authKey` | string |
+| `autoFirewall` | boolean |
 | `daemonEnv` | string |
 | `daemonExtraArgs` | string |
 | `enable` | boolean |
@@ -2385,6 +2740,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
+| `serves` | Array of `tailscale.ServeRule` |
 | `socket` | string |
 | `socks5` | string |
 | `stateDir` | string |
@@ -2408,6 +2764,57 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `routes` | Array of string |
 | `rxBytes` | integer |
 | `txBytes` | integer |
+
+### tailscale.ServeApplied
+
+| 필드 | 타입 |
+| --- | --- |
+| `funnel` | boolean |
+| `host` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `target` | string |
+
+### tailscale.ServeRule
+
+| 필드 | 타입 |
+| --- | --- |
+| `enable` | boolean |
+| `funnel` | boolean |
+| `id` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `remark` | string |
+| `target` | string |
+
+### tailscale.ServeRuleView
+
+| 필드 | 타입 |
+| --- | --- |
+| `active` | boolean |
+| `enable` | boolean |
+| `error` | string |
+| `funnel` | boolean |
+| `id` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `remark` | string |
+| `target` | string |
+| `url` | string |
+
+### tailscale.ServeView
+
+| 필드 | 타입 |
+| --- | --- |
+| `applied` | Array of `tailscale.ServeApplied` |
+| `busy` | boolean |
+| `dnsName` | string |
+| `error` | string |
+| `rules` | Array of `tailscale.ServeRuleView` |
+| `running` | boolean |
 
 ### tailscale.Settings
 
@@ -2449,6 +2856,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | --- | --- |
 | `clientId` | string |
 | `clientSecret` | string |
+| `identityClaim` | string |
 | `issuer` | string |
 | `key` | string |
 | `name` | string |
@@ -2520,6 +2928,20 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `proxy` | string |
 | `successContent` | Array of string |
 | `timeout` | integer |
+| `url` | string |
+
+### webhook.Trial
+
+| 필드 | 타입 |
+| --- | --- |
+| `body` | string |
+| `durationMs` | integer |
+| `error` | string |
+| `headers` | Array of string |
+| `method` | string |
+| `ok` | boolean |
+| `response` | string |
+| `status` | integer |
 | `url` | string |
 
 ### webpage.CheckReport
@@ -2628,6 +3050,25 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `history` | Array of `webservice.ConnView` |
 | `matched` | integer |
 | `total` | integer |
+
+### webservice.ECHKey
+
+| 필드 | 타입 |
+| --- | --- |
+| `config` | string |
+| `created` | string |
+| `id` | integer |
+| `privateKey` | string |
+| `publicName` | string |
+
+### webservice.ECHSettings
+
+| 필드 | 타입 |
+| --- | --- |
+| `configList` | string |
+| `enable` | boolean |
+| `keys` | Array of `webservice.ECHKey` |
+| `publicName` | string |
 
 ### webservice.ErrorPage
 
@@ -2762,6 +3203,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `accessScheme` | string |
 | `autoFirewall` | boolean |
 | `default` | `webservice.Site` |
+| `ech` | `webservice.ECHSettings` |
 | `enable` | boolean |
 | `http3` | boolean |
 | `httpPort` | integer |
@@ -2776,6 +3218,38 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `remark` | string |
 | `sites` | Array of `webservice.Site` |
 | `tls` | boolean |
+
+### webservice.ListenerView
+
+| 필드 | 타입 |
+| --- | --- |
+| `acceptProxyProtocol` | boolean |
+| `accessPort` | integer |
+| `accessScheme` | string |
+| `autoFirewall` | boolean |
+| `default` | `webservice.Site` |
+| `ech` | `webservice.ECHSettings` |
+| `enable` | boolean |
+| `error` | string |
+| `firewall` | string |
+| `firewallFailed` | boolean |
+| `http3` | boolean |
+| `httpPort` | integer |
+| `httpPortMode` | string |
+| `key` | string |
+| `listenIp` | string |
+| `minTls` | string |
+| `name` | string |
+| `network` | string |
+| `plainHttp` | string |
+| `port` | integer |
+| `remark` | string |
+| `running` | boolean |
+| `siteCerts` | Map of Array of `webservice.SiteCert` |
+| `sites` | Array of `webservice.Site` |
+| `stats` | Map of Map of integer |
+| `tls` | boolean |
+| `upstreams` | Map of Array of `webservice.UpstreamStatus` |
 
 ### webservice.Location
 
@@ -2862,15 +3336,19 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `enable` | boolean |
 | `engines` | Array of `webservice.PanelEngine` |
 | `favicon` | string |
+| `foldNet` | boolean |
 | `footer` | string |
 | `footerUrl` | string |
 | `gap` | integer |
 | `group` | string |
 | `groupCount` | boolean |
 | `hideAppName` | boolean |
+| `hideBrand` | boolean |
 | `hideFooter` | boolean |
+| `hideGo` | boolean |
 | `hideLock` | boolean |
 | `hideSkin` | boolean |
+| `homeIcon` | string |
 | `icon` | string |
 | `iconSize` | integer |
 | `key` | string |
@@ -2898,6 +3376,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 필드 | 타입 |
 | --- | --- |
+| `authOnly` | boolean |
 | `name` | string |
 | `url` | string |
 
@@ -2940,6 +3419,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `hideName` | boolean |
 | `icon` | string |
 | `lanUrl` | string |
+| `mdns` | boolean |
 | `name` | string |
 | `sameTab` | boolean |
 | `size` | string |
@@ -3072,6 +3552,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `authUsers` | Array of `webservice.AuthUser` |
 | `autoBanSeconds` | integer |
 | `enable` | boolean |
+| `lanCidrs` | Array of string |
 | `oauthCallbackBase` | string |
 | `oauthProviders` | Array of `thirdauth.Provider` |
 | `oidc` | `webservice.OIDCSettings` |
@@ -3134,6 +3615,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `knock` | string |
 | `knockGrant` | `webservice.KnockGrant` |
 | `knockLan` | boolean |
+| `knockLanCidrs` | Array of string |
 | `lbPolicy` | string |
 | `listDir` | boolean |
 | `locations` | Array of `webservice.Location` |
@@ -3157,6 +3639,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `sendProxyProtocol` | boolean |
 | `shareLinks` | Array of `webservice.ShareLink` |
 | `sharedUsers` | boolean |
+| `spaFallback` | boolean |
 | `statusCode` | integer |
 | `targets` | Array of string |
 | `text` | string |
@@ -3205,6 +3688,14 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `changed` | integer |
 | `moved` | Array of `webservice.SiteMoved` |
 | `unchanged` | integer |
+
+### webservice.SiteCert
+
+| 필드 | 타입 |
+| --- | --- |
+| `domain` | string |
+| `name` | string |
+| `notAfter` | 시간 (RFC 3339) |
 
 ### webservice.SiteMoveTarget
 
@@ -3600,6 +4091,86 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `timeout` | integer |
 | `username` | string |
 
+### wireguard.Instance
+
+| 필드 | 타입 |
+| --- | --- |
+| `addresses` | string |
+| `autoFirewall` | boolean |
+| `driver` | string |
+| `enable` | boolean |
+| `forward` | boolean |
+| `group` | string |
+| `ifName` | string |
+| `key` | string |
+| `listenPort` | integer |
+| `masquerade` | boolean |
+| `mtu` | integer |
+| `name` | string |
+| `peers` | Array of `wireguard.Peer` |
+| `privateKey` | string |
+| `publicEndpoint` | string |
+| `remark` | string |
+
+### wireguard.KeyPair
+
+| 필드 | 타입 |
+| --- | --- |
+| `privateKey` | string |
+| `publicKey` | string |
+
+### wireguard.Peer
+
+| 필드 | 타입 |
+| --- | --- |
+| `allowedIPs` | string |
+| `clientAllowedIPs` | string |
+| `clientDNS` | string |
+| `enable` | boolean |
+| `endpoint` | string |
+| `keepalive` | integer |
+| `name` | string |
+| `presharedKey` | string |
+| `privateKey` | string |
+| `publicKey` | string |
+| `remark` | string |
+
+### wireguard.PeerConfigView
+
+| 필드 | 타입 |
+| --- | --- |
+| `config` | string |
+| `name` | string |
+
+### wireguard.PeerStatus
+
+| 필드 | 타입 |
+| --- | --- |
+| `endpoint` | string |
+| `lastHandshake` | 시간 (RFC 3339) |
+| `name` | string |
+| `online` | boolean |
+| `publicKey` | string |
+| `rx` | integer |
+| `tx` | integer |
+
+### wireguard.StatusView
+
+| 필드 | 타입 |
+| --- | --- |
+| `enable` | boolean |
+| `error` | string |
+| `iface` | string |
+| `key` | string |
+| `kind` | string |
+| `listenPort` | integer |
+| `name` | string |
+| `notes` | Array of string |
+| `online` | integer |
+| `peers` | Array of `wireguard.PeerStatus` |
+| `publicKey` | string |
+| `status` | string |
+
 ### wol.AgentInfo
 
 | 필드 | 타입 |
@@ -3636,6 +4207,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `bemfaTopic` | string |
 | `broadcastIps` | Array of string |
 | `checkAddr` | string |
+| `checkMode` | string |
 | `enable` | boolean |
 | `group` | string |
 | `key` | string |

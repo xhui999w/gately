@@ -38,6 +38,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `tailscale` | Red Tailscale | `tailscale:read`、`tailscale:write` |
 | `netbird` | Red NetBird | `netbird:read`、`netbird:write` |
 | `easytier` | Red EasyTier | `easytier:read`、`easytier:write` |
+| `wireguard` | Red WireGuard | `wireguard:read`、`wireguard:write` |
 | `frp` | Traversal de red interna frp | `frp:read`、`frp:write` |
 | `cloudflared` | Túnel de Cloudflare | `cloudflared:read`、`cloudflared:write` |
 | `ssl` | Certificado SSL | `ssl:read`、`ssl:write` |
@@ -54,7 +55,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `smb` | Servicio SMB | `smb:read`、`smb:write` |
 | `filebrowser` | File Browser | `filebrowser:read`、`filebrowser:write` |
 | `storage` | Montajes de almacenamiento | `storage:read`、`storage:write` |
+| `rclone` | Montaje de rclone | `rclone:read`、`rclone:write` |
 | `notify` | Centro de notificaciones | `notify:read`、`notify:write` |
+| `ntfy` | ntfy | `ntfy:read`、`ntfy:write` |
 | `perf` | Rendimiento | `perf:read`、`perf:write` |
 | `nettools` | Diagnóstico de red | `nettools:read`、`nettools:write` |
 | `backup` | Copia de seguridad de la configuración | `backup:read`、`backup:write` |
@@ -133,7 +136,9 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | PUT | `/api/ddns/tasks/{key}/records-layout` | `ddns:write` | Reordenar y agrupar los registros DNS de una tarea |
 | GET | `/api/ddns/providers` | `ddns:read` | Listar los proveedores DNS compatibles y los parámetros que requieren |
 | GET | `/api/ddns/netinterfaces` | `ddns:read` | Listar las tarjetas de red de este equipo y sus direcciones |
+| GET | `/api/ddns/dhcpv6-leases` | `ddns:read` | Listar los dispositivos con concesiones DHCPv6 actuales de odhcpd en OpenWrt (agrupados por DUID) |
 | POST | `/api/ddns/iptest` | `ddns:write` | Probar la obtención de la IP pública |
+| POST | `/api/ddns/test-webhook` | Solo sesión iniciada | Llama una vez al webhook con la configuración (aún sin guardar) de la tarea; devuelve los valores de las variables, la solicitud generada y la respuesta |
 | GET | `/api/ddns/defaults` | `ddns:read` | Leer los valores predeterminados de DDNS |
 | GET | `/api/ddns/settings` | `ddns:read` | Leer los ajustes globales de DDNS |
 | PUT | `/api/ddns/settings` | `ddns:write` | Guardar los ajustes globales de DDNS |
@@ -160,6 +165,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | GET | `/api/stun/netinterfaces` | `stun:read` | Listar las tarjetas de red de este equipo y sus direcciones |
 | GET | `/api/stun/settings` | `stun:read` | Leer los ajustes globales de STUN |
 | PUT | `/api/stun/settings` | `stun:write` | Guardar los ajustes globales de STUN |
+| POST | `/api/stun/test-hook` | Solo sesión iniciada | Llama una vez al webhook o ejecuta una vez el script con una configuración (aún sin guardar); devuelve los valores de las variables y la solicitud y respuesta o la salida del script |
 
 ## Red Tailscale
 
@@ -184,6 +190,8 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | GET | `/api/tailscale/instances/{key}/status` | `tailscale:read` | Ver el estado de conexión de una instancia de Tailscale |
 | POST | `/api/tailscale/instances/{key}/restart` | `tailscale:write` | Reiniciar una instancia de Tailscale |
 | POST | `/api/tailscale/instances/{key}/logout` | `tailscale:write` | Cerrar la sesión de una instancia de Tailscale |
+| GET | `/api/tailscale/instances/{key}/serve` | `tailscale:read` | Ver las reglas de Serve / Funnel de una instancia y su estado |
+| PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | Guardar y aplicar las reglas de Serve / Funnel de una instancia |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Leer la configuración del programa Tailscale |
 | PUT | `/api/tailscale/settings` | Solo sesión iniciada | Guardar la configuración del programa Tailscale |
 | GET | `/api/tailscale/install` | `tailscale:read` | Ver la información de instalación y el progreso de un programa gestionado |
@@ -259,6 +267,33 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | DELETE | `/api/easytier/install/backups/{id}` | `easytier:write` | Eliminar una versión anterior guardada |
 | POST | `/api/easytier/reset` | `easytier:write` | Restaurar los ajustes predeterminados del módulo |
 
+## Red WireGuard
+
+| Método | Ruta | Permiso requerido | Descripción |
+| --- | --- | --- | --- |
+| GET | `/api/wireguard/logs` | `wireguard:read` | Ver los registros de ejecución del módulo |
+| GET | `/api/wireguard/logs/sources` | `wireguard:read` | Listar todos los orígenes de los registros del módulo |
+| GET | `/api/wireguard/logs/export` | `wireguard:read` | Exportar registros del módulo |
+| DELETE | `/api/wireguard/logs` | `wireguard:write` | Vaciar los registros de ejecución del módulo |
+| GET | `/api/wireguard/instances` | `wireguard:read` | Listar Interfaz WireGuard |
+| POST | `/api/wireguard/instances` | `wireguard:write` | Añadir interfaz WireGuard |
+| POST | `/api/wireguard/instances/{key}/copy` | `wireguard:write` | Duplicar Interfaz WireGuard |
+| PUT | `/api/wireguard/instances/{key}` | `wireguard:write` | Modificar Interfaz WireGuard |
+| DELETE | `/api/wireguard/instances/{key}` | `wireguard:write` | Eliminar Interfaz WireGuard |
+| PUT | `/api/wireguard/instances/{key}/enable` | `wireguard:write` | Activar o desactivar Interfaz WireGuard |
+| PUT | `/api/wireguard/instances-order` | `wireguard:write` | Reordenar Interfaz WireGuard |
+| PUT | `/api/wireguard/instances-enable` | `wireguard:write` | Activar o desactivar en lote: Interfaz WireGuard |
+| POST | `/api/wireguard/instances-delete` | `wireguard:write` | Eliminar en lote: Interfaz WireGuard |
+| PUT | `/api/wireguard/instances-group` | `wireguard:write` | Asignar grupo a varios elementos: Interfaz WireGuard |
+| GET | `/api/wireguard/instances/{key}/secrets` | `wireguard:write` | Ver secretos en texto plano |
+| GET | `/api/wireguard/status` | `wireguard:read` | Consultar el estado de ejecución de todas las interfaces WireGuard |
+| GET | `/api/wireguard/instances/{key}/status` | `wireguard:read` | Consultar el estado de ejecución de una interfaz WireGuard |
+| POST | `/api/wireguard/instances/{key}/restart` | `wireguard:write` | Recrear la interfaz WireGuard |
+| GET | `/api/wireguard/instances/{key}/peers/{peer}/config` | `wireguard:write` | Exportar el archivo de configuración del par |
+| POST | `/api/wireguard/keypair` | `wireguard:write` | Generar un par de claves WireGuard |
+| POST | `/api/wireguard/psk` | `wireguard:write` | Generar una clave precompartida |
+| POST | `/api/wireguard/reset` | `wireguard:write` | Restaurar los ajustes predeterminados del módulo |
+
 ## Traversal de red interna frp
 
 | Método | Ruta | Permiso requerido | Descripción |
@@ -301,6 +336,8 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | PUT | `/api/frp/proxies-group` | `frp:write` | Asignar grupo a varios elementos: proxies de frp |
 | GET | `/api/frp/proxies/{key}/secrets` | `frp:write` | Ver secretos en texto plano |
 | POST | `/api/frp/import` | `frp:write` | Importar configuraciones existentes de frpc / frps (admite ini antiguo y toml nuevo); con apply en false solo se muestra una vista previa |
+| GET | `/api/frp/status` | `frp:read` | Leer el estado de todas las instancias activadas (estado de los proxies de frpc y resumen de frps) |
+| GET | `/api/frp/servers/{key}/status` | `frp:read` | Leer los proxies, clientes y orígenes de conexión de una instancia frps |
 | GET | `/api/frp/install` | `frp:read` | Ver la información de instalación y el progreso de un programa gestionado |
 | POST | `/api/frp/install` | `frp:write` | Instalar o actualizar en línea un programa gestionado |
 | POST | `/api/frp/install/check` | `frp:write` | Buscar actualizaciones de un programa gestionado |
@@ -367,6 +404,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | POST | `/api/ssl/certs/{key}/renew` | `ssl:write` | Emitir o renovar un certificado ahora |
 | GET | `/api/ssl/certs/{key}/download` | `ssl:write` | Descargar certificado y clave privada |
 | POST | `/api/ssl/certs/{key}/deploy` | `ssl:write` | Desplegar un certificado ahora |
+| POST | `/api/ssl/test-script` | `ssl:write` | Ejecuta una vez el script de cambio de certificado con la configuración de mapeo (aún sin guardar); devuelve los valores de las variables, el código de salida y la salida |
 | GET | `/api/ssl/deploy-targets` | `ssl:read` | Listar destinos de despliegue disponibles |
 | GET | `/api/ssl/fnos-certs` | `ssl:read` | Listar certificados del sistema fnOS |
 | GET | `/api/ssl/providers` | `ssl:read` | Listar los proveedores compatibles con validación DNS |
@@ -450,6 +488,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | POST | `/api/webservice/sites/batch` | `webservice:write` | Operaciones masivas de sitios: activar, desactivar, eliminar, añadir, quitar o reemplazar dominios, cambiar algunas opciones o mover a otro listener; solo se guarda si todos los sitios pasan la validación y no se cambia nada si alguno falla |
 | GET | `/api/webservice/cache` | `webservice:read` | Número de entradas y tamaño de la caché de respuestas del sitio (?listener=&site=) |
 | POST | `/api/webservice/cache/purge` | `webservice:write` | Vacía la caché de respuestas del sitio: deja path vacío para vaciarla entera; si no, solo las entradas cuya ruta coincida (misma sintaxis que las rutas de las reglas de caché, admite *) |
+| POST | `/api/webservice/listeners/{key}/ech/rotate` | `webservice:write` | Rota la clave ECH del listener: la nueva clave se aplica de inmediato y la anterior sigue descifrando; devuelve la vista del listener, donde ech.configList es la nueva configuración que se publica en el registro HTTPS |
 | POST | `/api/webservice/import/nginx` | `webservice:write` | Importar configuración de nginx |
 | GET | `/api/webservice/settings` | `webservice:read` | Leer los ajustes globales del servicio web |
 | GET | `/api/webservice/settings/secrets/totp` | `webservice:write` | Ver en texto plano los secretos TOTP de los usuarios compartidos (por nombre de usuario) |
@@ -657,6 +696,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | POST | `/api/cron/tasks-delete` | `cron:write` | Eliminar en lote: Tarea programada |
 | PUT | `/api/cron/tasks-group` | `cron:write` | Asignar grupo a varios elementos: Tarea programada |
 | POST | `/api/cron/tasks/{key}/run` | `cron:write` | Ejecutar ahora una tarea programada |
+| POST | `/api/cron/test` | Solo sesión iniciada | Ejecuta una vez como prueba una tarea (aún sin guardar), sin registrarla en el historial ni reintentar; devuelve los valores de las variables y la solicitud y respuesta o la salida del comando |
 | POST | `/api/cron/parse` | `cron:write` | Analizar y previsualizar una expresión Cron |
 
 ## Administración de Docker
@@ -831,6 +871,36 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | POST | `/api/storage/files/{key}/rename` | `storage:write` | Renombrar o mover un archivo de almacenamiento |
 | DELETE | `/api/storage/files/{key}` | `storage:write` | Eliminar un archivo de almacenamiento |
 
+## Montaje de rclone
+
+| Método | Ruta | Permiso requerido | Descripción |
+| --- | --- | --- | --- |
+| GET | `/api/rclone/logs` | `rclone:read` | Ver los registros de ejecución del módulo |
+| GET | `/api/rclone/logs/sources` | `rclone:read` | Listar todos los orígenes de los registros del módulo |
+| GET | `/api/rclone/logs/export` | `rclone:read` | Exportar registros del módulo |
+| DELETE | `/api/rclone/logs` | `rclone:write` | Vaciar los registros de ejecución del módulo |
+| GET | `/api/rclone/mounts` | `rclone:read` | Listar Entrada |
+| POST | `/api/rclone/mounts` | `rclone:write` | Añadir Entrada |
+| POST | `/api/rclone/mounts/{key}/copy` | `rclone:write` | Duplicar Entrada |
+| PUT | `/api/rclone/mounts/{key}` | `rclone:write` | Modificar Entrada |
+| DELETE | `/api/rclone/mounts/{key}` | `rclone:write` | Eliminar Entrada |
+| PUT | `/api/rclone/mounts/{key}/enable` | `rclone:write` | Activar o desactivar Entrada |
+| PUT | `/api/rclone/mounts-order` | `rclone:write` | Reordenar Entrada |
+| PUT | `/api/rclone/mounts-enable` | `rclone:write` | Activar o desactivar en lote: Entrada |
+| POST | `/api/rclone/mounts-delete` | `rclone:write` | Eliminar en lote: Entrada |
+| PUT | `/api/rclone/mounts-group` | `rclone:write` | Asignar grupo a varios elementos: Entrada |
+| GET | `/api/rclone/mounts/{key}/secrets` | `rclone:write` | Ver secretos en texto plano |
+| POST | `/api/rclone/mounts/{key}/restart` | `rclone:write` | Reiniciar un punto de montaje de rclone |
+| GET | `/api/rclone/settings` | `rclone:read` | Leer la configuración del programa rclone |
+| PUT | `/api/rclone/settings` | `rclone:write` | Guardar la configuración del programa rclone |
+| GET | `/api/rclone/install` | `rclone:read` | Ver la información de instalación y el progreso de un programa gestionado |
+| POST | `/api/rclone/install` | `rclone:write` | Instalar o actualizar en línea un programa gestionado |
+| POST | `/api/rclone/install/check` | `rclone:write` | Buscar actualizaciones de un programa gestionado |
+| POST | `/api/rclone/install/rollback` | `rclone:write` | Cambiar a una versión anterior guardada |
+| DELETE | `/api/rclone/install` | `rclone:write` | Desinstalar un programa gestionado |
+| DELETE | `/api/rclone/install/backups/{id}` | `rclone:write` | Eliminar una versión anterior guardada |
+| POST | `/api/rclone/reset` | `rclone:write` | Restaurar los ajustes predeterminados del módulo |
+
 ## Centro de notificaciones
 
 | Método | Ruta | Permiso requerido | Descripción |
@@ -865,8 +935,31 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | GET | `/api/notify/event-types` | `notify:read` | Tipos de evento a los que se puede suscribir |
 | GET | `/api/notify/history` | `notify:read` | Registros de entrega recientes |
 | POST | `/api/notify/channels/{key}/test` | `notify:write` | Enviar una notificación de prueba al canal |
+| POST | `/api/notify/channels/test-webhook` | Solo sesión iniciada | Envía una notificación de prueba con la configuración (aún sin guardar) de un canal webhook; devuelve los valores de las variables, la solicitud generada y la respuesta |
 | GET | `/api/notify/pending` | `notify:read` | Notificaciones pendientes |
 | DELETE | `/api/notify/pending` | `notify:write` | Borrar notificaciones pendientes |
+
+## ntfy
+
+| Método | Ruta | Permiso requerido | Descripción |
+| --- | --- | --- | --- |
+| GET | `/api/ntfy/logs` | `ntfy:read` | Ver los registros de ejecución del módulo |
+| GET | `/api/ntfy/logs/sources` | `ntfy:read` | Listar todos los orígenes de los registros del módulo |
+| GET | `/api/ntfy/logs/export` | `ntfy:read` | Exportar registros del módulo |
+| DELETE | `/api/ntfy/logs` | `ntfy:write` | Vaciar los registros de ejecución del módulo |
+| GET | `/api/ntfy/server` | `ntfy:read` | Leer la configuración y el estado del servidor ntfy |
+| PUT | `/api/ntfy/server` | `ntfy:write` | Guardar la configuración del servidor ntfy e iniciarlo o detenerlo según corresponda |
+| GET | `/api/ntfy/server/secrets` | `ntfy:write` | Ver la contraseña de administrador y el token de acceso en texto claro |
+| POST | `/api/ntfy/restart` | `ntfy:write` | Reiniciar el servidor ntfy |
+| GET | `/api/ntfy/settings` | `ntfy:read` | Leer los ajustes del programa ntfy |
+| PUT | `/api/ntfy/settings` | `ntfy:write` | Guardar los ajustes del programa ntfy |
+| GET | `/api/ntfy/install` | `ntfy:read` | Ver la información de instalación y el progreso de un programa gestionado |
+| POST | `/api/ntfy/install` | `ntfy:write` | Instalar o actualizar en línea un programa gestionado |
+| POST | `/api/ntfy/install/check` | `ntfy:write` | Buscar actualizaciones de un programa gestionado |
+| POST | `/api/ntfy/install/rollback` | `ntfy:write` | Cambiar a una versión anterior guardada |
+| DELETE | `/api/ntfy/install` | `ntfy:write` | Desinstalar un programa gestionado |
+| DELETE | `/api/ntfy/install/backups/{id}` | `ntfy:write` | Eliminar una versión anterior guardada |
+| POST | `/api/ntfy/reset` | `ntfy:write` | Restaurar los ajustes predeterminados del módulo |
 
 ## Rendimiento
 
@@ -947,9 +1040,12 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 
 | Método | Ruta | Permiso requerido | Descripción |
 | --- | --- | --- | --- |
+| GET | `/api/health` | Sin inicio de sesión | Comprobación de salud |
 | GET | `/api/session` | Cualquier token válido | Ver la identidad autenticada actual |
 | GET | `/api/status` | `status:read` | Ver el estado del sistema y de cada módulo |
+| PUT | `/api/system/server-name` | Solo sesión iniciada | Establecer el nombre del servidor |
 | GET | `/api/system/security` | `system:read` | Consultar la puntuación de seguridad del panel de administración |
+| PUT | `/api/system/security/ack` | Solo sesión iniciada | Ignorar o restaurar los avisos de refuerzo |
 | GET | `/api/logs` | `logs:read` | Ver los registros del sistema |
 | GET | `/api/logs/sources` | `logs:read` | Listar todos los orígenes de los registros del sistema |
 | GET | `/api/logs/export` | `logs:read` | Exportar registros del sistema |
@@ -1021,6 +1117,8 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | PUT | `/api/account` | Solo sesión iniciada | Modificar el usuario y la contraseña del administrador |
 | POST | `/api/account/sessions/revoke` | Solo sesión iniciada | Cerrar sesión en todos los dispositivos |
 | PUT | `/api/account/ui-language` | Solo sesión iniciada | Registrar el idioma de la consola de administración |
+| GET | `/api/account/ui-theme` | Solo sesión iniciada | Leer las preferencias de tema de la interfaz de administración |
+| PUT | `/api/account/ui-theme` | Solo sesión iniciada | Guardar las preferencias de tema de la interfaz de administración |
 | POST | `/api/account/password-check` | Solo sesión iniciada | Comprobar previamente la seguridad de la contraseña |
 | GET | `/api/account/password-login` | Solo sesión iniciada | Consultar si el inicio de sesión con contraseña está desactivado |
 | PUT | `/api/account/password-login` | Solo sesión iniciada | Desactivar o activar el inicio de sesión con contraseña del administrador |
@@ -1038,6 +1136,12 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | POST | `/api/account/totp/disable` | Solo sesión iniciada | Desactivar la verificación en dos pasos |
 
 ## Estructuras de datos
+
+### app.healthResp
+
+| Campo | Tipo |
+| --- | --- |
+| `status` | string |
 
 ### backup.LocalFile
 
@@ -1093,6 +1197,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 
 | Campo | Tipo |
 | --- | --- |
+| `effectiveName` | string |
 | `enable` | boolean |
 | `hasPassword` | boolean |
 | `keep` | integer |
@@ -1118,6 +1223,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `apiToken` | string |
 | `edgeIpVersion` | string |
 | `enable` | boolean |
+| `extraArgs` | string |
 | `group` | string |
 | `key` | string |
 | `mode` | string |
@@ -1184,6 +1290,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `group` | string |
 | `key` | string |
 | `line` | string |
+| `proxied` | boolean |
 | `remark` | string |
 | `sub` | string |
 | `ttl` | integer |
@@ -1252,6 +1359,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 
 | Campo | Tipo |
 | --- | --- |
+| `autoFirewall` | boolean |
 | `devName` | string |
 | `dhcp` | boolean |
 | `enable` | boolean |
@@ -1352,6 +1460,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `baseUrl` | string |
 | `disableWebDav` | boolean |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `key` | string |
 | `listenIp` | string |
@@ -1386,6 +1495,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | --- | --- |
 | `access` | `frp.ClientAccess` |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `key` | string |
 | `name` | string |
@@ -1408,10 +1518,23 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `httpsPort` | integer |
 | `subdomainHost` | string |
 
+### frp.ClientProxyStatus
+
+| Campo | Tipo |
+| --- | --- |
+| `err` | string |
+| `localAddr` | string |
+| `name` | string |
+| `plugin` | string |
+| `remoteAddr` | string |
+| `status` | string |
+| `type` | string |
+
 ### frp.ClientSettings
 
 | Campo | Tipo |
 | --- | --- |
+| `extraConfig` | string |
 | `protocol` | string |
 | `quicKeepalivePeriod` | integer |
 | `quicMaxIdleTimeout` | integer |
@@ -1420,6 +1543,23 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `serverPort` | integer |
 | `token` | string |
 | `user` | string |
+
+### frp.ClientStatus
+
+| Campo | Tipo |
+| --- | --- |
+| `error` | string |
+| `proxies` | Lista de `frp.ClientProxyStatus` |
+| `running` | boolean |
+
+### frp.ConnSource
+
+| Campo | Tipo |
+| --- | --- |
+| `count` | integer |
+| `first` | Hora (RFC 3339) |
+| `ip` | string |
+| `last` | Hora (RFC 3339) |
 
 ### frp.ImportRequest
 
@@ -1465,6 +1605,17 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `useCompression` | boolean |
 | `useEncryption` | boolean |
 
+### frp.ProxyConnStats
+
+| Campo | Tipo |
+| --- | --- |
+| `last` | Hora (RFC 3339) |
+| `lastMinute` | integer |
+| `minutes` | Lista de integer |
+| `recent` | integer |
+| `sources` | Lista de `frp.ConnSource` |
+| `total` | integer |
+
 ### frp.Server
 
 | Campo | Tipo |
@@ -1478,6 +1629,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `dashboardPwd` | string |
 | `dashboardUser` | string |
 | `enable` | boolean |
+| `extraConfig` | string |
 | `group` | string |
 | `ipDenyList` | Lista de string |
 | `ipDenySets` | Lista de string |
@@ -1498,6 +1650,39 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `vhostHttpPort` | integer |
 | `vhostHttpsPort` | integer |
 
+### frp.ServerClientStatus
+
+| Campo | Tipo |
+| --- | --- |
+| `clientId` | string |
+| `clientIp` | string |
+| `disconnectedAt` | integer |
+| `firstConnectedAt` | integer |
+| `hostname` | string |
+| `lastConnectedAt` | integer |
+| `online` | boolean |
+| `runId` | string |
+| `user` | string |
+| `version` | string |
+
+### frp.ServerProxyStatus
+
+| Campo | Tipo |
+| --- | --- |
+| `clientVersion` | string |
+| `conns` | `frp.ProxyConnStats` |
+| `curConns` | integer |
+| `domains` | Lista de string |
+| `lastCloseTime` | string |
+| `lastStartTime` | string |
+| `name` | string |
+| `remotePort` | integer |
+| `status` | string |
+| `todayTrafficIn` | integer |
+| `todayTrafficOut` | integer |
+| `type` | string |
+| `user` | string |
+
 ### frp.ServerSettings
 
 | Campo | Tipo |
@@ -1510,6 +1695,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `dashboardPort` | integer |
 | `dashboardPwd` | string |
 | `dashboardUser` | string |
+| `extraConfig` | string |
 | `ipDenyList` | Lista de string |
 | `ipDenySets` | Lista de string |
 | `ipList` | Lista de string |
@@ -1526,6 +1712,36 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `vhostHttpPort` | integer |
 | `vhostHttpsPort` | integer |
 
+### frp.ServerStatus
+
+| Campo | Tipo |
+| --- | --- |
+| `clientList` | Lista de `frp.ServerClientStatus` |
+| `clients` | integer |
+| `clientsSupported` | boolean |
+| `curConns` | integer |
+| `error` | string |
+| `proxies` | integer |
+| `proxyList` | Lista de `frp.ServerProxyStatus` |
+| `running` | boolean |
+| `timelineStart` | integer |
+| `totalTrafficIn` | integer |
+| `totalTrafficOut` | integer |
+| `version` | string |
+
+### frp.ServerSummary
+
+| Campo | Tipo |
+| --- | --- |
+| `clients` | integer |
+| `curConns` | integer |
+| `error` | string |
+| `proxies` | integer |
+| `running` | boolean |
+| `totalTrafficIn` | integer |
+| `totalTrafficOut` | integer |
+| `version` | string |
+
 ### frp.Settings
 
 | Campo | Tipo |
@@ -1540,6 +1756,13 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `frpc` | `frp.BinaryView` |
 | `frps` | `frp.BinaryView` |
 | `settings` | `frp.Settings` |
+
+### frp.StatusView
+
+| Campo | Tipo |
+| --- | --- |
+| `clients` | Mapa de `frp.ClientStatus` |
+| `servers` | Mapa de `frp.ServerSummary` |
 
 ### geoip.Info
 
@@ -1677,11 +1900,39 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `lines` | string |
 | `source` | string |
 
+### hooktest.Result
+
+| Campo | Tipo |
+| --- | --- |
+| `missingStunRules` | Lista de string |
+| `script` | `script.Trial` |
+| `vars` | Lista de `hooktest.Var` |
+| `webhook` | `webhook.Trial` |
+
+### hooktest.Var
+
+| Campo | Tipo |
+| --- | --- |
+| `name` | string |
+| `sample` | boolean |
+| `value` | string |
+
+### ipsource.DHCPv6Device
+
+| Campo | Tipo |
+| --- | --- |
+| `address` | string |
+| `addrs` | Lista de string |
+| `duid` | string |
+| `hostname` | string |
+| `interface` | string |
+
 ### ipsource.Source
 
 | Campo | Tipo |
 | --- | --- |
 | `command` | string |
+| `duid` | string |
 | `enable` | boolean |
 | `interface` | string |
 | `regex` | string |
@@ -1937,8 +2188,11 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 
 | Campo | Tipo |
 | --- | --- |
+| `cipherKey` | string |
+| `cipherMode` | string |
 | `enable` | boolean |
 | `from` | string |
+| `fromName` | string |
 | `group` | string |
 | `host` | string |
 | `insecureSkipVerify` | boolean |
@@ -1990,7 +2244,6 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `backfillHours` | integer |
 | `proxy` | string |
 | `retries` | integer |
-| `serverName` | string |
 
 ### notify.pendingView
 
@@ -2006,15 +2259,27 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `title` | string |
 | `type` | string |
 
-### notify.settingsView
+### notify.testWebhookReq
 
 | Campo | Tipo |
 | --- | --- |
-| `backfillHours` | integer |
-| `hostname` | string |
 | `proxy` | string |
-| `retries` | integer |
-| `serverName` | string |
+| `webhook` | `webhook.Config` |
+
+### ntfy.Server
+
+| Campo | Tipo |
+| --- | --- |
+| `adminPassword` | string |
+| `adminUser` | string |
+| `baseUrl` | string |
+| `behindProxy` | boolean |
+| `enable` | boolean |
+| `extraConfig` | string |
+| `listenIp` | string |
+| `port` | integer |
+| `remark` | string |
+| `token` | string |
 
 ### perf.AlertState
 
@@ -2159,6 +2424,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `targetAddresses` | Lista de string |
 | `targetPorts` | string |
 | `udpSessionTimeout` | integer |
+| `upstreamProxy` | string |
 
 ### proc.State
 
@@ -2171,6 +2437,13 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `running` | boolean |
 | `since` | Hora (RFC 3339) |
 
+### protoroute.HeaderMatch
+
+| Campo | Tipo |
+| --- | --- |
+| `name` | string |
+| `value` | string |
+
 ### protoroute.Route
 
 | Campo | Tipo |
@@ -2178,12 +2451,14 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `alpn` | Lista de string |
 | `disabled` | boolean |
 | `domains` | Lista de string |
+| `headers` | Lista de `protoroute.HeaderMatch` |
 | `knock` | string |
 | `name` | string |
 | `protocol` | string |
 | `proxyProtocol` | string |
 | `targetAddresses` | Lista de string |
 | `targetPort` | integer |
+| `targetWeb` | string |
 
 ### protoroute.Rule
 
@@ -2211,6 +2486,64 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `sniffTimeout` | number |
 | `targetAddresses` | Lista de string |
 | `targetPorts` | string |
+| `targetWeb` | string |
+| `upstreamProxy` | string |
+
+### rclone.Mount
+
+| Campo | Tipo |
+| --- | --- |
+| `enable` | boolean |
+| `extraArgs` | string |
+| `group` | string |
+| `key` | string |
+| `mountMode` | string |
+| `mountPoint` | string |
+| `name` | string |
+| `options` | `rclone.Options` |
+| `password` | string |
+| `preset` | string |
+| `readOnly` | boolean |
+| `remark` | string |
+| `rootPath` | string |
+| `skipVerify` | boolean |
+| `type` | string |
+| `url` | string |
+| `username` | string |
+| `vendor` | string |
+
+### rclone.Options
+
+| Campo | Tipo |
+| --- | --- |
+| `allowNonEmpty` | boolean |
+| `allowOther` | boolean |
+| `attrTimeout` | string |
+| `bufferSize` | string |
+| `dirCacheTime` | string |
+| `gid` | string |
+| `networkMode` | boolean |
+| `noModTime` | boolean |
+| `readAhead` | string |
+| `readChunkSize` | string |
+| `uid` | string |
+| `umask` | string |
+| `vfsCacheMaxAge` | string |
+| `vfsCacheMaxSize` | string |
+| `vfsCacheMode` | string |
+| `volName` | string |
+
+### script.Trial
+
+| Campo | Tipo |
+| --- | --- |
+| `durationMs` | integer |
+| `error` | string |
+| `exitCode` | integer |
+| `ok` | boolean |
+| `output` | string |
+| `timedOut` | boolean |
+| `truncated` | boolean |
 
 ### ssl.ACMEConfig
 
@@ -2243,6 +2576,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `acme` | `ssl.ACMEConfig` |
 | `certFile` | string |
 | `certPem` | string |
+| `certUrl` | string |
 | `deploys` | Lista de `ssl.Deploy` |
 | `enable` | boolean |
 | `fnosDomain` | string |
@@ -2252,10 +2586,13 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `key` | string |
 | `keyFile` | string |
 | `keyPem` | string |
+| `keyUrl` | string |
 | `mapping` | `ssl.Mapping` |
 | `remark` | string |
 | `source` | string |
 | `updatedAt` | Hora (RFC 3339) |
+| `urlHeaders` | string |
+| `urlProxy` | string |
 
 ### ssl.Deploy
 
@@ -2280,6 +2617,13 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `dir` | string |
 | `enable` | boolean |
 | `script` | string |
+
+### ssl.testScriptReq
+
+| Campo | Tipo |
+| --- | --- |
+| `mapping` | `ssl.Mapping` |
+| `remark` | string |
 
 ### storage.Mount
 
@@ -2363,6 +2707,16 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `webhook` | `webhook.Config` |
 | `webhookOnlyOnChange` | boolean |
 
+### stun.testHookReq
+
+| Campo | Tipo |
+| --- | --- |
+| `key` | string |
+| `name` | string |
+| `script` | string |
+| `target` | string |
+| `webhook` | `webhook.Config` |
+
 ### tailscale.Instance
 
 | Campo | Tipo |
@@ -2372,6 +2726,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Lista de string |
 | `authKey` | string |
+| `autoFirewall` | boolean |
 | `daemonEnv` | string |
 | `daemonExtraArgs` | string |
 | `enable` | boolean |
@@ -2385,6 +2740,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
+| `serves` | Lista de `tailscale.ServeRule` |
 | `socket` | string |
 | `socks5` | string |
 | `stateDir` | string |
@@ -2408,6 +2764,57 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `routes` | Lista de string |
 | `rxBytes` | integer |
 | `txBytes` | integer |
+
+### tailscale.ServeApplied
+
+| Campo | Tipo |
+| --- | --- |
+| `funnel` | boolean |
+| `host` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `target` | string |
+
+### tailscale.ServeRule
+
+| Campo | Tipo |
+| --- | --- |
+| `enable` | boolean |
+| `funnel` | boolean |
+| `id` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `remark` | string |
+| `target` | string |
+
+### tailscale.ServeRuleView
+
+| Campo | Tipo |
+| --- | --- |
+| `active` | boolean |
+| `enable` | boolean |
+| `error` | string |
+| `funnel` | boolean |
+| `id` | string |
+| `path` | string |
+| `port` | integer |
+| `proto` | string |
+| `remark` | string |
+| `target` | string |
+| `url` | string |
+
+### tailscale.ServeView
+
+| Campo | Tipo |
+| --- | --- |
+| `applied` | Lista de `tailscale.ServeApplied` |
+| `busy` | boolean |
+| `dnsName` | string |
+| `error` | string |
+| `rules` | Lista de `tailscale.ServeRuleView` |
+| `running` | boolean |
 
 ### tailscale.Settings
 
@@ -2449,6 +2856,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | --- | --- |
 | `clientId` | string |
 | `clientSecret` | string |
+| `identityClaim` | string |
 | `issuer` | string |
 | `key` | string |
 | `name` | string |
@@ -2520,6 +2928,20 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `proxy` | string |
 | `successContent` | Lista de string |
 | `timeout` | integer |
+| `url` | string |
+
+### webhook.Trial
+
+| Campo | Tipo |
+| --- | --- |
+| `body` | string |
+| `durationMs` | integer |
+| `error` | string |
+| `headers` | Lista de string |
+| `method` | string |
+| `ok` | boolean |
+| `response` | string |
+| `status` | integer |
 | `url` | string |
 
 ### webpage.CheckReport
@@ -2628,6 +3050,25 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `history` | Lista de `webservice.ConnView` |
 | `matched` | integer |
 | `total` | integer |
+
+### webservice.ECHKey
+
+| Campo | Tipo |
+| --- | --- |
+| `config` | string |
+| `created` | string |
+| `id` | integer |
+| `privateKey` | string |
+| `publicName` | string |
+
+### webservice.ECHSettings
+
+| Campo | Tipo |
+| --- | --- |
+| `configList` | string |
+| `enable` | boolean |
+| `keys` | Lista de `webservice.ECHKey` |
+| `publicName` | string |
 
 ### webservice.ErrorPage
 
@@ -2762,6 +3203,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `accessScheme` | string |
 | `autoFirewall` | boolean |
 | `default` | `webservice.Site` |
+| `ech` | `webservice.ECHSettings` |
 | `enable` | boolean |
 | `http3` | boolean |
 | `httpPort` | integer |
@@ -2776,6 +3218,38 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `remark` | string |
 | `sites` | Lista de `webservice.Site` |
 | `tls` | boolean |
+
+### webservice.ListenerView
+
+| Campo | Tipo |
+| --- | --- |
+| `acceptProxyProtocol` | boolean |
+| `accessPort` | integer |
+| `accessScheme` | string |
+| `autoFirewall` | boolean |
+| `default` | `webservice.Site` |
+| `ech` | `webservice.ECHSettings` |
+| `enable` | boolean |
+| `error` | string |
+| `firewall` | string |
+| `firewallFailed` | boolean |
+| `http3` | boolean |
+| `httpPort` | integer |
+| `httpPortMode` | string |
+| `key` | string |
+| `listenIp` | string |
+| `minTls` | string |
+| `name` | string |
+| `network` | string |
+| `plainHttp` | string |
+| `port` | integer |
+| `remark` | string |
+| `running` | boolean |
+| `siteCerts` | Mapa de Lista de `webservice.SiteCert` |
+| `sites` | Lista de `webservice.Site` |
+| `stats` | Mapa de Mapa de integer |
+| `tls` | boolean |
+| `upstreams` | Mapa de Lista de `webservice.UpstreamStatus` |
 
 ### webservice.Location
 
@@ -2862,15 +3336,19 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `enable` | boolean |
 | `engines` | Lista de `webservice.PanelEngine` |
 | `favicon` | string |
+| `foldNet` | boolean |
 | `footer` | string |
 | `footerUrl` | string |
 | `gap` | integer |
 | `group` | string |
 | `groupCount` | boolean |
 | `hideAppName` | boolean |
+| `hideBrand` | boolean |
 | `hideFooter` | boolean |
+| `hideGo` | boolean |
 | `hideLock` | boolean |
 | `hideSkin` | boolean |
+| `homeIcon` | string |
 | `icon` | string |
 | `iconSize` | integer |
 | `key` | string |
@@ -2898,6 +3376,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 
 | Campo | Tipo |
 | --- | --- |
+| `authOnly` | boolean |
 | `name` | string |
 | `url` | string |
 
@@ -2940,6 +3419,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `hideName` | boolean |
 | `icon` | string |
 | `lanUrl` | string |
+| `mdns` | boolean |
 | `name` | string |
 | `sameTab` | boolean |
 | `size` | string |
@@ -3072,6 +3552,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `authUsers` | Lista de `webservice.AuthUser` |
 | `autoBanSeconds` | integer |
 | `enable` | boolean |
+| `lanCidrs` | Lista de string |
 | `oauthCallbackBase` | string |
 | `oauthProviders` | Lista de `thirdauth.Provider` |
 | `oidc` | `webservice.OIDCSettings` |
@@ -3134,6 +3615,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `knock` | string |
 | `knockGrant` | `webservice.KnockGrant` |
 | `knockLan` | boolean |
+| `knockLanCidrs` | Lista de string |
 | `lbPolicy` | string |
 | `listDir` | boolean |
 | `locations` | Lista de `webservice.Location` |
@@ -3157,6 +3639,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `sendProxyProtocol` | boolean |
 | `shareLinks` | Lista de `webservice.ShareLink` |
 | `sharedUsers` | boolean |
+| `spaFallback` | boolean |
 | `statusCode` | integer |
 | `targets` | Lista de string |
 | `text` | string |
@@ -3205,6 +3688,14 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `changed` | integer |
 | `moved` | Lista de `webservice.SiteMoved` |
 | `unchanged` | integer |
+
+### webservice.SiteCert
+
+| Campo | Tipo |
+| --- | --- |
+| `domain` | string |
+| `name` | string |
+| `notAfter` | Hora (RFC 3339) |
 
 ### webservice.SiteMoveTarget
 
@@ -3600,6 +4091,86 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `timeout` | integer |
 | `username` | string |
 
+### wireguard.Instance
+
+| Campo | Tipo |
+| --- | --- |
+| `addresses` | string |
+| `autoFirewall` | boolean |
+| `driver` | string |
+| `enable` | boolean |
+| `forward` | boolean |
+| `group` | string |
+| `ifName` | string |
+| `key` | string |
+| `listenPort` | integer |
+| `masquerade` | boolean |
+| `mtu` | integer |
+| `name` | string |
+| `peers` | Lista de `wireguard.Peer` |
+| `privateKey` | string |
+| `publicEndpoint` | string |
+| `remark` | string |
+
+### wireguard.KeyPair
+
+| Campo | Tipo |
+| --- | --- |
+| `privateKey` | string |
+| `publicKey` | string |
+
+### wireguard.Peer
+
+| Campo | Tipo |
+| --- | --- |
+| `allowedIPs` | string |
+| `clientAllowedIPs` | string |
+| `clientDNS` | string |
+| `enable` | boolean |
+| `endpoint` | string |
+| `keepalive` | integer |
+| `name` | string |
+| `presharedKey` | string |
+| `privateKey` | string |
+| `publicKey` | string |
+| `remark` | string |
+
+### wireguard.PeerConfigView
+
+| Campo | Tipo |
+| --- | --- |
+| `config` | string |
+| `name` | string |
+
+### wireguard.PeerStatus
+
+| Campo | Tipo |
+| --- | --- |
+| `endpoint` | string |
+| `lastHandshake` | Hora (RFC 3339) |
+| `name` | string |
+| `online` | boolean |
+| `publicKey` | string |
+| `rx` | integer |
+| `tx` | integer |
+
+### wireguard.StatusView
+
+| Campo | Tipo |
+| --- | --- |
+| `enable` | boolean |
+| `error` | string |
+| `iface` | string |
+| `key` | string |
+| `kind` | string |
+| `listenPort` | integer |
+| `name` | string |
+| `notes` | Lista de string |
+| `online` | integer |
+| `peers` | Lista de `wireguard.PeerStatus` |
+| `publicKey` | string |
+| `status` | string |
+
 ### wol.AgentInfo
 
 | Campo | Tipo |
@@ -3636,6 +4207,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `bemfaTopic` | string |
 | `broadcastIps` | Lista de string |
 | `checkAddr` | string |
+| `checkMode` | string |
 | `enable` | boolean |
 | `group` | string |
 | `key` | string |

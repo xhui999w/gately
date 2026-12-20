@@ -108,8 +108,9 @@ func newRunner(t Task, log *logbuf.Logger, prev *TaskState, prevTask *Task) *run
 			}
 			// 改了域名、类型、线路或 TTL（例如把 lucky.example.com 改成 gately.example.com）的记录，
 			// 旧状态对应的是另一条解析，保留会被当作“已同步”而永远不创建新记录；
-			// 备注（含作为默认值的任务备注）变化后也要重新同步，才能写到服务商处
-			if o, found := old[rec.Key]; prevTask != nil && (!found || !sameTarget(o, rec) || prevTask.remarkOf(o) != t.remarkOf(rec)) {
+			// 备注（含作为默认值的任务备注）与代理状态（含任务级设置）变化后也要重新同步，才能写到服务商处
+			if o, found := old[rec.Key]; prevTask != nil && (!found || !sameTarget(o, rec) || prevTask.remarkOf(o) != t.remarkOf(rec) ||
+				prevTask.proxiedOf(o) != t.proxiedOf(rec)) {
 				continue
 			}
 			r.state.Records[rec.Key] = st
@@ -294,6 +295,7 @@ func (r *runner) syncOnce(ctx context.Context, force bool) {
 		// 保存时已转小写；旧配置可能还带大写字母，同步前再转一次
 		action, err := dnsprovider.UpsertWithRetry(cctx, provider, dnsprovider.Record{
 			Zone: rec.Zone, Sub: strings.ToLower(rec.Sub), Type: rec.Type, Value: value, TTL: rec.TTL, Line: rec.Line, Remark: remark,
+			Proxied: rec.Proxied,
 		})
 		cancel()
 		if err != nil && ctx.Err() != nil {
@@ -356,22 +358,7 @@ func (r *runner) syncOnce(ctx context.Context, force bool) {
 }
 
 func (r *runner) sendWebhook(ctx context.Context, vars map[string]string, success, failed []string) {
-	// ipAddr 优先取 IPv4，仅有 IPv6 时为 IPv6
-	ipAddr := vars["ipv4Addr"]
-	if ipAddr == "" {
-		ipAddr = vars["ipv6Addr"]
-	}
-	wv := map[string]string{
-		"ipv4Addr":           vars["ipv4Addr"],
-		"ipv6Addr":           vars["ipv6Addr"],
-		"ipAddr":             ipAddr,
-		"successDomains":     strings.Join(success, ","),
-		"failedDomains":      strings.Join(failed, ","),
-		"successDomainsLine": strings.Join(success, "\n"),
-		"failedDomainsLine":  strings.Join(failed, "\n"),
-		"taskName":           r.task.Name,
-		"time":               time.Now().Format("2006-01-02 15:04:05"),
-	}
+	wv := webhookVars(r.task.Name, vars["ipv4Addr"], vars["ipv6Addr"], success, failed)
 	// Webhook 中也可以引用 {STUN_规则名_PORT} 等变量
 	stunVals, _ := stunaddr.Vars(webhookTexts(r.task.Webhook)...)
 	maps.Copy(wv, stunVals)

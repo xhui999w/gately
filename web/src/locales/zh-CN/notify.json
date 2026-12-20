@@ -37,6 +37,14 @@
   "deviceKey": "设备 Key",
   "serviceUrl": "服务地址",
   "barkUrlPlaceholder": "留空使用 https://api.day.app",
+  "barkCipher": "推送加密",
+  "barkCipherOff": "不加密",
+  "barkCipherKey": "加密密钥",
+  "barkCipherKeyPlaceholder": "16、24 或 32 个字符",
+  "barkCipherKeyHelp": "须与 Bark 客户端「推送加密」里的模式和密钥完全一致；密钥长度决定算法：16 字节 AES-128、24 字节 AES-192、32 字节 AES-256。",
+  "barkCipherAlgo": "当前为 {algo}（{n} 字节）",
+  "barkCipherBadLen": "密钥当前 {n} 字节，须为 16、24 或 32 字节",
+  "barkCipherEcbWarn": "ECB 模式下相同的推送内容加密后完全相同，旁人能看出哪些推送重复；除非 Bark 客户端只支持 ECB，建议使用 GCM。",
   "server": "服务器",
   "security": "加密方式",
   "starttls": "STARTTLS（587）",
@@ -47,8 +55,10 @@
   "port": "端口",
   "user": "用户名",
   "password": "密码",
-  "from": "发件人",
+  "from": "发件人邮箱",
   "fromPlaceholder": "留空使用用户名",
+  "fromName": "发件人名称",
+  "fromNamePlaceholder": "选填，如 Gately，收件箱里显示为该名称",
   "to": "收件人",
   "toPlaceholder": "多个用逗号分隔",
   "botUrl": "机器人地址",
@@ -75,6 +85,8 @@
   "accessToken": "访问令牌（可选）",
   "appToken": "应用令牌",
   "userKey": "用户 Key",
+  "wpushChannels": "接收渠道",
+  "wpushChannelsHelp": "留空发到微信公众号（wechat）；可多选 app、钉钉（dingtalk）、飞书（feishu）等，需先在 WPush 控制台绑定对应渠道。sms、mail 按条扣 WPush 积分。",
   "webhookUrl": "Webhook 地址",
   "template": "模板",
   "tpl": {
@@ -112,8 +124,6 @@
     }
   },
   "settings": "通知设置",
-  "serverName": "服务器名称",
-  "serverNameHelp": "显示在每条通知的标题与正文中，用于区分多台服务器发出的通知；留空使用主机名（本机：{host}）。Webhook 模板中可用 {'{'}server{'}'} 变量。",
   "proxy": "代理",
   "proxyGlobalHelp": "各渠道默认使用的代理，渠道中可以单独设置或改为直连。支持 http://、https:// 与 socks5:// 代理；「使用全局更新代理」复用系统设置中的更新代理。不使用代理时 HTTP 渠道遵循 HTTPS_PROXY 等环境变量，邮件直连。",
   "proxyChannelHelp": "用于通知服务直连不通、只能经代理访问的网络。默认跟随通知设置中的全局代理。",
@@ -128,5 +138,6 @@
   "pendingCount": "{n} 条通知推送失败，等待渠道恢复后补推：",
   "clearPending": "清空",
   "clearPendingConfirm": "清空全部待补推的通知？清空后不再补发。",
-  "pendingCleared": "已清空待补推的通知"
+  "pendingCleared": "已清空待补推的通知",
+  "testWebhookHelp": "用当前填写的内容（不必先保存）发送一条测试通知，查看变量取值与请求结果；不写入推送记录。"
 }
