@@ -130,10 +130,10 @@
               </div>
               <div class="site-main">
                 <div v-if="item.item.isDefault" class="site-domains"><el-tag size="small" type="warning">{{ t('web.defaultSite') }}</el-tag> <span class="meta">{{ t('web.unmatchedDomains') }}</span></div>
-                <!-- 具体域名可点击打开、悬停显示并可复制带协议与端口的完整地址；通配域名与排序模式（需要拖拽）显示纯文本 -->
+                <!-- 具体域名旁可复制带协议与端口的完整地址；通配域名与排序模式（需要拖拽）显示纯文本 -->
                 <div v-else class="site-domains domain-list mono">
                   <template v-for="d in domainLinks(l, item.item.site)" :key="d.domain">
-                    <UrlLink v-if="d.link && !sortMode" :href="d.link.href" :text="d.domain" :copy-value="d.link.text" :title="d.link.text" />
+                    <UrlLink v-if="d.link && !sortMode" :href="d.link.href" :text="d.domain" :copy-value="d.link.text" :title="d.link.text" always-show-copy />
                     <span v-else>{{ d.domain }}</span>
                   </template>
                 </div>

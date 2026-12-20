@@ -1,5 +1,5 @@
 <template>
-  <span v-if="safeHref" class="url-link">
+  <span v-if="safeHref" class="url-link" :class="{ 'show-copy': alwaysShowCopy }">
     <a ref="anchor" :href="safeHref" target="_blank" rel="noopener noreferrer" class="url-link-a">{{ text ?? href }}</a>
     <button type="button" class="url-link-copy" :title="t('components.urlLink.copy')" :aria-label="t('components.urlLink.copy')" @click="copy">
       <Copy :size="12" />
@@ -24,6 +24,7 @@ const props = defineProps<{
   text?: string
   // copyValue 为复制的内容，默认复制 href
   copyValue?: string
+  alwaysShowCopy?: boolean
 }>()
 
 const { t } = useI18n()
@@ -70,7 +71,8 @@ function copy() {
   color: var(--el-color-primary);
   background: var(--el-fill-color);
 }
-/* 桌面端悬停或键盘聚焦时显示复制按钮，触屏设备没有悬停，始终显示 */
+/* 桌面端默认在悬停或键盘聚焦时显示，触屏或指定时始终显示。 */
+.url-link.show-copy .url-link-copy,
 .url-link:hover .url-link-copy,
 .url-link:focus-within .url-link-copy {
   opacity: 1;
