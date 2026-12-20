@@ -146,6 +146,10 @@ func writeTarGz(path string, files map[string]string, order []string) error {
 			return err
 		}
 		hdr := &tar.Header{Name: name, Mode: int64(st.Mode().Perm()), Size: st.Size(), ModTime: st.ModTime()}
+		if name == "gately" && hdr.Mode&0o111 == 0 {
+			// Windows cross-builds do not report Unix execute bits.
+			hdr.Mode = 0o755
+		}
 		if err := tw.WriteHeader(hdr); err != nil {
 			src.Close()
 			return err

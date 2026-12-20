@@ -17,16 +17,28 @@
 
 已有精简版部署可以把 `GATELY_LITE_STORAGE` 设为原部署目录的绝对路径，沿用现有二进制和 `data`。如果使用文件来源的证书，把 `GATELY_LITE_FALLBACK_CERT_DIR` 设为证书目录的绝对路径。Compose 会从项目目录中的 `.env` 读取这两个路径。切换前停止使用同一个数据目录和监听端口的旧容器。
 
+## 同步上游并更新精简版
+
+在 Gately Lite 分支上合并上游的正式版本标签。首次配置 `git remote add upstream https://github.com/wangwanjie/gately.git`。在工作区干净时用 PowerShell 执行，版本号换成要同步的上游正式版本。
+
+```powershell
+./tools/update-gately-lite.ps1 -Version v0.7.8
+```
+
+脚本合并标签，检查 DNS 提供商和精简版模块，并生成 Linux amd64、arm64 两个压缩包。如果合并有冲突，解决冲突并完成合并后重新运行同一条命令。
+
+绿联 NAS 使用与 CPU 架构匹配的压缩包。停止 Compose 项目并备份部署目录，用包里的 `gately` 替换现有二进制，沿用同目录的 `data` 和证书挂载，再重新创建容器。启动后在「关于」里确认版本并检查现有代理站点。
+
 ## 构建
 
 从本 fork 的 `ipv6-proxy-lite` 分支根目录执行。Go、Node.js 和 pnpm 的版本要求见 [CONTRIBUTING.md](../CONTRIBUTING.md)。默认语言为简体中文，可加 `-lang cjk-en` 保留简繁英。
 
-以下示例版本使用分支基于的上游版本 v0.7.0。同步到新版本后，构建时更新版本号。
+以下示例使用上游版本 v0.7.8。同步到新版本后，构建时更新版本号。
 
 Linux 二进制包（选用与 NAS CPU 匹配的目标）：
 
 ```sh
-go run ./tools/custombuild build -ipv6-proxy-lite -version v0.7.0 \
+go run ./tools/custombuild build -ipv6-proxy-lite -version v0.7.8 \
   -targets linux-amd64,linux-arm64 -out dist/ipv6-proxy-lite
 ```
 
@@ -37,7 +49,7 @@ profile=$(go run ./tools/custombuild resolve -ipv6-proxy-lite -targets docker) |
 mapfile -t build_args < <(jq -r '.dockerArgs[]' <<<"$profile")
 args=()
 for arg in "${build_args[@]}"; do args+=(--build-arg "$arg"); done
-docker build "${args[@]}" --build-arg VERSION=v0.7.0 -t gately-ipv6-proxy-lite:local .
+docker build "${args[@]}" --build-arg VERSION=v0.7.8 -t gately-ipv6-proxy-lite:local .
 ```
 
 Linux Docker 可使用主机网络，使 Gately 使用宿主机的 IPv6 地址。下面让管理端仅绑定本机，通过 SSH 隧道可以打开管理页；HTTPS 监听在 Web 服务内配置。
