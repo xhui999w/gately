@@ -1,0 +1,249 @@
+name: Gately Lite release
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gately-lite-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  LITE_BRANCH: ipv6-proxy-lite
+  UPSTREAM_REPO: wangwanjie/gately
+
+jobs:
+  build:
+    if: github.repository == 'xhui999w/gately' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+      base: ${{ steps.sync.outputs.base }}
+      candidate: ${{ steps.sync.outputs.candidate }}
+      upstream: ${{ steps.sync.outputs.upstream }}
+      source-artifact: ${{ steps.source.outputs.artifact-id }}
+      package-artifact: ${{ steps.packages.outputs.artifact-id }}
+    steps:
+      - name: Find the latest stable upstream release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(gh api "repos/$UPSTREAM_REPO/releases/latest" --jq '.tag_name')
+          if [[ ! "$version" =~ ^v[0-9]+(\.[0-9]+){2,3}$ ]]; then
+            echo "::error::Unexpected upstream release tag: $version"
+            exit 1
+          fi
+          tag="lite-$version"
+          published=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name')
+          if grep -Fxq "$tag" <<< "$published"; then
+            echo "$tag is already published."
+            exit 0
+          fi
+          latest=$(sed -nE '/^lite-v[0-9]+(\.[0-9]+){2,3}$/p' <<< "$published" | sort -V | tail -n 1)
+          if [[ -n "$latest" && "$(printf '%s\n' "$tag" "$latest" | sort -V | tail -n 1)" == "$latest" ]]; then
+            echo "$tag is older than the latest Lite release $latest."
+            exit 0
+          fi
+          printf 'version=%s\ntag=%s\n' "$version" "$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Check out Gately Lite
+        if: steps.release.outputs.version != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.LITE_BRANCH }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Merge the upstream release
+        if: steps.release.outputs.version != ''
+        id: sync
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          LITE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          base=$(git rev-parse HEAD)
+          git remote add upstream "https://github.com/$UPSTREAM_REPO.git"
+          git fetch --no-tags --filter=blob:none upstream "refs/tags/$VERSION:refs/gately-upstream/release"
+          upstream=$(git rev-parse 'refs/gately-upstream/release^{commit}')
+
+          if git show-ref --verify --quiet "refs/tags/$LITE_TAG"; then
+            # A retry after pushing the tag uses the exact same source.
+            candidate=$(git rev-parse "refs/tags/$LITE_TAG^{commit}")
+            git merge-base --is-ancestor "$candidate" "$base"
+            git merge-base --is-ancestor "$upstream" "$candidate"
+            git checkout --detach "$candidate"
+          else
+            if ! git merge-base --is-ancestor "$upstream" "$base"; then
+              git config user.name 'github-actions[bot]'
+              git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+              if ! git merge --no-commit --no-ff "$upstream"; then
+                git rev-parse --verify MERGE_HEAD >/dev/null
+              fi
+              # Keep the fork's workflows under its own control.
+              git restore --source="$base" --staged --worktree -- .github/workflows
+              conflicts=$(git diff --name-only --diff-filter=U)
+              if [[ -n "$conflicts" ]]; then
+                echo "::error::Upstream $VERSION needs a manual merge."
+                printf '%s\n' "$conflicts"
+                exit 1
+              fi
+              git commit -m "Merge upstream Gately $VERSION into Gately Lite"
+            fi
+            candidate=$(git rev-parse HEAD)
+            if [[ "$candidate" != "$base" ]]; then
+              git bundle create "$RUNNER_TEMP/gately-lite-source.bundle" HEAD "^$base" "^$upstream"
+              echo 'has-bundle=true' >> "$GITHUB_OUTPUT"
+            fi
+          fi
+          printf 'base=%s\ncandidate=%s\nupstream=%s\n' "$base" "$candidate" "$upstream" >> "$GITHUB_OUTPUT"
+
+      - name: Store the merge commit for publishing
+        if: steps.sync.outputs.has-bundle == 'true'
+        id: source
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gately-lite-source
+          path: ${{ runner.temp }}/gately-lite-source.bundle
+          if-no-files-found: error
+          retention-days: 7
+
+      - if: steps.release.outputs.version != ''
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - if: steps.release.outputs.version != ''
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - if: steps.release.outputs.version != ''
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Test and package Gately Lite
+        if: steps.release.outputs.version != ''
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          profile=$(go run ./tools/custombuild resolve -ipv6-proxy-lite)
+          GATELY_LOCALES=$(jq -er '.locales' <<< "$profile")
+          export GATELY_LOCALES
+          (cd web && pnpm install --frozen-lockfile && pnpm build && pnpm test)
+          tags=$(jq -er '.tags' <<< "$profile")
+          go test ./tools/custombuild ./internal/dnsprovider
+          go test -tags "$tags" -run '^TestProxyLiteModules$' ./internal/modules/registry/
+          build_dir="$RUNNER_TEMP/lite-build"
+          release_dir="$RUNNER_TEMP/lite-packages"
+          go run ./tools/custombuild build -ipv6-proxy-lite -skip-web \
+            -version "$VERSION" -targets linux-amd64,linux-arm64 -out "$build_dir"
+          "$build_dir/bin/linux-amd64/gately" -version | jq -e --arg version "$VERSION" '.version == $version'
+          mkdir "$release_dir"
+          for arch in amd64 arm64; do
+            archives=( "$build_dir"/gately_"${VERSION}"_*_linux-"$arch".tar.gz )
+            test "${#archives[@]}" -eq 1
+            cp -- "${archives[0]}" "$release_dir/gately-lite-$VERSION-linux-$arch.tar.gz"
+          done
+
+      - name: Store release packages
+        if: steps.release.outputs.version != ''
+        id: packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gately-lite-packages
+          path: ${{ runner.temp }}/lite-packages/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: needs.build.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.LITE_BRANCH }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - if: needs.build.outputs.source-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.source-artifact }}
+          path: ${{ runner.temp }}/lite-source
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.package-artifact }}
+          path: ${{ runner.temp }}/lite-download
+          merge-multiple: true
+      - name: Update the Lite branch and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          LITE_TAG: ${{ needs.build.outputs.tag }}
+          BASE: ${{ needs.build.outputs.base }}
+          CANDIDATE: ${{ needs.build.outputs.candidate }}
+          UPSTREAM: ${{ needs.build.outputs.upstream }}
+        run: |
+          assets="$RUNNER_TEMP/lite-download"
+          amd64="gately-lite-$VERSION-linux-amd64.tar.gz"
+          arm64="gately-lite-$VERSION-linux-arm64.tar.gz"
+          (cd "$assets" && test -s "$amd64" && test -s "$arm64" &&
+            sha256sum "$amd64" "$arm64" > SHA256SUMS)
+
+          if state=$(gh release view "$LITE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft'); then
+            if [[ "$state" == false ]]; then
+              echo "$LITE_TAG is already published."
+              exit 0
+            fi
+          else
+            state=missing
+          fi
+
+          if git show-ref --verify --quiet "refs/tags/$LITE_TAG"; then
+            test "$(git rev-parse "refs/tags/$LITE_TAG^{commit}")" = "$CANDIDATE"
+            git merge-base --is-ancestor "$CANDIDATE" HEAD
+          else
+            if [[ "$(git rev-parse HEAD)" != "$BASE" ]]; then
+              echo '::error::The Lite branch has advanced. Run again to build its new head.'
+              exit 1
+            fi
+            if [[ "$CANDIDATE" != "$BASE" ]]; then
+              git remote add upstream "https://github.com/$UPSTREAM_REPO.git"
+              git fetch --no-tags --filter=blob:none upstream "refs/tags/$VERSION:refs/gately-upstream/release"
+              test "$(git rev-parse 'refs/gately-upstream/release^{commit}')" = "$UPSTREAM"
+              git fetch "$RUNNER_TEMP/lite-source/gately-lite-source.bundle" HEAD
+              test "$(git rev-parse FETCH_HEAD)" = "$CANDIDATE"
+            fi
+            git merge-base --is-ancestor "$BASE" "$CANDIDATE"
+            git merge-base --is-ancestor "$UPSTREAM" "$CANDIDATE"
+            gh auth setup-git --hostname github.com
+            git push --atomic origin "$CANDIDATE:refs/heads/$LITE_BRANCH" "$CANDIDATE:refs/tags/$LITE_TAG"
+          fi
+
+          if [[ "$state" == missing ]]; then
+            gh release create "$LITE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+              --title "Gately Lite $VERSION" \
+              --notes "基于上游 [$VERSION](https://github.com/$UPSTREAM_REPO/releases/tag/$VERSION) 构建。NAS 升级时使用对应架构的压缩包，替换部署目录中的 gately 二进制，沿用原 data 目录后重建容器。"
+          fi
+          gh release upload "$LITE_TAG" "$assets/$amd64" "$assets/$arm64" "$assets/SHA256SUMS" \
+            --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$LITE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
