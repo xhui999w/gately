@@ -60,10 +60,12 @@
       "modules/nettools": "Network Diagnostics",
       "modules/notify": "Notification Center",
       "modules/perf": "Performance",
+      "modules/uptime": "Uptime Monitoring",
       "modules/backup": "Configuration Backup",
       "modules/tools": "Files & Ops Tools",
       "guide/security": "Security Model & Privacy Promise",
       "guide/audit": "Audit Log & Config History",
+      "guide/timeline": "Incident Timeline & Saved Instances",
       "guide/hardening": "Hardening Guide",
       "guide/verify": "Verifying Releases",
       "reference/api": "API Tokens & OpenAPI",
@@ -99,8 +101,8 @@
   "home": {
     "pill": "Free and open source · Apache-2.0",
     "announce": {
-      "text": "v0.7.7 released: Tailscale Serve / Funnel, DDNS from DHCPv6 leases, global LAN ranges →",
-      "link": "/en/news/v0.7.7"
+      "text": "v0.8.0 released: runtime logs overhauled, Docker and Web terminal reworked, interface refined →",
+      "link": "/en/news/v0.8.0"
     },
     "titleLine1": "One gateway for your self-hosted services",
     "titleLine2": "Reverse proxy, HTTPS, DDNS, NAT traversal, WAF and bans, in one binary",

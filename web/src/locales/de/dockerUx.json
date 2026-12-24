@@ -1,0 +1,191 @@
+{
+  "selection": {
+    "clear": "Auswahl aufheben",
+    "groupSelected": "{count} ausgewählt",
+    "cleared": "Filter geändert, {count} Auswahl(en) aufgehoben",
+    "count": "{count} ausgewählt",
+    "done": "Fertig",
+    "batch": "Mehrfachauswahl"
+  },
+  "batch": {
+    "titleSelected": "Ausgewählte Container aktualisieren",
+    "titleAll": "Alle aktualisierbaren Container aktualisieren",
+    "titleRetry": "Fehlgeschlagene und übersprungene wiederholen",
+    "scopeSelected": "Die {count} ausgewählten Container werden nacheinander aktualisiert. Zugehörige Dienste sind kurz unterbrochen; startet der neue Container nicht, wird der alte wiederhergestellt.",
+    "scopeAll": "Alle {count} aktualisierbaren Container werden nacheinander aktualisiert. Zugehörige Dienste sind kurz unterbrochen; startet der neue Container nicht, wird der alte wiederhergestellt.",
+    "scopeAllOutside": "Alle {count} aktualisierbaren Container werden nacheinander aktualisiert, davon {outside} außerhalb des aktuellen Filters. Zugehörige Dienste sind kurz unterbrochen.",
+    "scopeRetry": "Die {count} Container, die zuletzt fehlschlugen oder übersprungen wurden, werden erneut aktualisiert; ihre ursprünglichen IDs wurden geprüft.",
+    "busyNote": "{count} Container werden gerade aktualisiert oder neu erstellt und vom Server übersprungen",
+    "selfTag": "Gately selbst",
+    "busyTag": "Beschäftigt",
+    "outsideTag": "Außerhalb des Filters",
+    "lastReason": "Letzter Grund: {reason}",
+    "rebuiltTitle": "Diese Container wurden mit neuen IDs neu erstellt. Zum Aktualisieren erneut auswählen:",
+    "missing": "{count} Container existieren nicht mehr und werden übersprungen",
+    "confirm": "{count} aktualisieren",
+    "nothing": "Keine Container zum Aktualisieren",
+    "changed": "Die Liste hat sich während der Bestätigung geändert ({missing} entfernt, {busy} beschäftigt, {self} mit geänderter Selbst-Markierung). Sie wurde aktualisiert, bitte erneut bestätigen"
+  },
+  "filter": {
+    "moreStates": "Weitere Zustände"
+  },
+  "action": {
+    "exitCode": "Exit-Code {code}",
+    "unhealthyHint": "Health-Check schlägt fehl; Grund in Logs und Übersicht",
+    "hintBusy": "Der Container wird gerade aktualisiert oder neu erstellt; später erneut versuchen",
+    "hintOffline": "Die Docker-Engine ist nicht erreichbar; Aktionen sind nach der Wiederverbindung möglich",
+    "hintPending": "Die vorherige Aktion wird noch gesendet",
+    "restartTitle": "Neustart bestätigen",
+    "restartConfirm": "Container {name} wird neu gestartet; der Dienst ist kurz unterbrochen.",
+    "projectRestartConfirm": "Die {count} Container des Compose-Projekts {name} (Dienste: {services}) werden neu gestartet; Dienste sind kurz unterbrochen.",
+    "pausedTermHint": "Der Container ist pausiert: Terminal und Statistik sind erst nach dem Fortsetzen verfügbar"
+  },
+  "term": {
+    "shell": "Shell",
+    "idle": "Nicht verbunden",
+    "connecting": "Verbinde",
+    "connected": "Verbunden",
+    "closed": "Getrennt",
+    "failed": "Verbindung fehlgeschlagen",
+    "frozen": "Eingefroren",
+    "newSession": "Neues Terminal",
+    "reconnect": "Neu verbinden",
+    "frozenStopped": "Der Container läuft nicht mehr; die Terminaleingabe ist eingefroren.",
+    "frozenGone": "Der Container existiert nicht mehr (evtl. neu erstellt); die Terminaleingabe ist eingefroren.",
+    "newSessionLine": "— Neue Terminalsitzung: Nach Neuladen oder Trennen wird die vorherige Shell nicht wiederhergestellt —",
+    "closeTitle": "Container-Terminal trennen",
+    "closeConfirm": "Beim Schließen wird das Container-Terminal von {name} getrennt; laufende interaktive Programme werden beendet.",
+    "closeOk": "Trennen und schließen",
+    "keepOpen": "Weiter verwenden",
+    "find": "Suchen",
+    "findPrev": "Vorheriger",
+    "findNext": "Nächster",
+    "findNone": "Keine Treffer",
+    "fontSmaller": "Schrift kleiner",
+    "fontLarger": "Schrift größer",
+    "paste": "Einfügen",
+    "fullscreen": "Vollbild",
+    "exitFullscreen": "Vollbild beenden"
+  },
+  "guard": {
+    "discardMessage": "Änderungen an {target} verwerfen?",
+    "keepEditing": "Weiter bearbeiten",
+    "discard": "Änderungen verwerfen",
+    "replaceSample": "Es gibt bereits Inhalt. Das Beispiel ersetzt den gesamten Text. Ersetzen?"
+  },
+  "list": {
+    "noMatch": "Keine Container passen zum Filter",
+    "clearFilters": "Filter zurücksetzen",
+    "groupRunning": "Läuft {running}/{total}",
+    "groupProblems": "Probleme {count}",
+    "ungroup": "Nicht nach Projekt gruppieren",
+    "morePorts": "{count} weitere"
+  },
+  "engine": {
+    "stale": "Angezeigt wird der letzte erfolgreiche Stand von {time}; Änderungen sind pausiert",
+    "showDetail": "Technische Details",
+    "hideDetail": "Details ausblenden",
+    "copyDetail": "Details kopieren"
+  },
+  "logs": {
+    "count": "{total} Zeilen geladen",
+    "countMatched": "{matched} Treffer / {total} Zeilen geladen",
+    "context": "Kontext anzeigen",
+    "paused": "Mitlaufen pausiert · Neueste anzeigen",
+    "empty": "Der Container hat noch keine Ausgabe",
+    "noMatch": "Keine Logzeilen passen zu „{keyword}“",
+    "copyResult": "Ergebnis kopieren",
+    "copySelection": "Auswahl kopieren",
+    "gap": "… {count} Zeilen ausgeblendet …"
+  },
+  "link": {
+    "gone": "Der Container existiert nicht mehr (evtl. neu erstellt). Bitte aktualisieren und erneut versuchen",
+    "viewLogs": "Logs anzeigen",
+    "openLogs": "Logs dieser Instanz öffnen"
+  },
+  "issue": {
+    "restarting": "Der Container startet ständig neu",
+    "unhealthy": "Health-Check schlägt fehl",
+    "restarts": "{count}-mal neu gestartet",
+    "exitCode": "Letzter Exit-Code {code}",
+    "killed": "Letzter Exit-Code 137 (beendet, z. B. SIGKILL oder Speicherlimit)"
+  },
+  "port": {
+    "copy": "Zuordnung kopieren",
+    "open": "Öffnen",
+    "target": "Adresse",
+    "invalid": "Nur http- oder https-Adressen können geöffnet werden",
+    "copyOnly": "UDP- oder nicht veröffentlichte Ports lassen sich nicht im Browser öffnen; Zuordnung kopieren",
+    "fromEngine": "Host der entfernten Docker-Engine: {host}",
+    "fromBinding": "Host aus der Port-Bindung: {host}",
+    "fromPage": "Host der aktuellen Verwaltungsadresse: {host}; bei Reverse Proxy oder entfernter Engine anpassen",
+    "loopback": "Der Port ist nur an Loopback gebunden und von anderen Geräten evtl. nicht erreichbar"
+  },
+  "rebuild": {
+    "composeOwned": "Dieser Container gehört zum Compose-Projekt {project}. Änderungen hier können beim nächsten Deployment des Projekts überschrieben werden; besser die Projektkonfiguration ändern.",
+    "editProject": "Projektkonfiguration bearbeiten",
+    "noChanges": "Keine Konfigurationsänderungen erkannt; der Container wird trotzdem mit den aktuellen Einstellungen neu erstellt.",
+    "hidden": "Inhalt ausgeblendet",
+    "area": {
+      "image": "Image",
+      "ports": "Ports",
+      "mounts": "Mounts",
+      "network": "Netzwerk",
+      "permission": "Berechtigungen",
+      "resources": "Ressourcenlimits",
+      "env": "Umgebung (nur Schlüssel)",
+      "command": "Befehl und Entrypoint",
+      "labels": "Labels",
+      "restart": "Neustartrichtlinie",
+      "other": "Sonstiges"
+    },
+    "kind": {
+      "added": "Neu",
+      "removed": "Entfernt",
+      "changed": "Geändert"
+    }
+  },
+  "compose": {
+    "modified": "Ungespeicherte Änderungen",
+    "cursor": "Zeile {line}, Spalte {col}",
+    "lintNote": "Nur Grundprüfung; nicht von docker compose validiert",
+    "atLine": "Zeile {line}: {message}",
+    "lint": {
+      "empty": "Die Konfiguration darf nicht leer sein",
+      "tab": "Einrückung darf keine Tabs enthalten; Leerzeichen verwenden",
+      "noServices": "Kein services-Abschnitt auf oberster Ebene gefunden"
+    },
+    "reapply": "Gespeicherte Version erneut anwenden",
+    "backupNote": "Beim Speichern bleibt die vorherige Datei als .bak-Sicherung erhalten; ein fehlgeschlagenes Anwenden stellt die Datei nicht wieder her und setzt keine Containerdaten zurück.",
+    "applyFailedAsk": "Die Konfiguration von Projekt {project} wurde gespeichert, das Anwenden ist fehlgeschlagen: {error}. Gespeicherte Version erneut anwenden?",
+    "phase": {
+      "saved": "Gespeichert",
+      "applying": "Gespeichert, wird angewendet",
+      "checkFailed": "Gespeichert, aber nicht angewendet: {error}",
+      "applyFailed": "Gespeichert, aber Anwenden fehlgeschlagen: {error}",
+      "notSaved": "Nicht gespeichert: {error}",
+      "unknown": "Das Speicherergebnis ist unbekannt und konnte nicht nachgeprüft werden; später aktualisieren",
+      "applyFailedTitle": "Anwenden fehlgeschlagen"
+    }
+  },
+  "task": {
+    "entry": "Aufgaben",
+    "entryLabel": "Hintergrundaufgaben: {running} laufend, {failed} fehlgeschlagen",
+    "retry": "{count} wiederholen",
+    "stopping": "Stopp angefordert",
+    "partial": "Teilweise erledigt"
+  },
+  "cleanup": {
+    "noRefs": "Kein Container verweist derzeit auf diese Volumes.",
+    "resultDeleted": "{count} gelöscht, etwa {size} frei",
+    "estimated": " (geschätzt anhand der Größen vor dem Aufräumen)",
+    "skip": {
+      "inUse": "{name}: wurde während der Bestätigung von einem Container verwendet; übersprungen",
+      "gone": "{name}: existiert nicht mehr; übersprungen"
+    },
+    "failedItem": "{name}: Löschen fehlgeschlagen ({error})",
+    "globalImages": "Dies ist ein Aufräumen für die gesamte Engine: Es löscht alle dangling Images, nicht nur die der aktuellen Liste oder des Filters (laut aktueller Liste etwa {count}, {size}).",
+    "globalNetworks": "Dies ist ein Aufräumen für die gesamte Engine: Es löscht alle benutzerdefinierten Netzwerke ohne Container; eingebaute Netzwerke bleiben (laut aktueller Liste etwa {count}).",
+    "globalScope": "Dies ist ein Aufräumen für die gesamte Engine und nicht auf die hier angezeigten Objekte beschränkt."
+  }
+}

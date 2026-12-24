@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"log"
 	"sort"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -254,6 +255,35 @@ func (b *Buffer) Range(after, before uint64, limit int) []Entry {
 	return out
 }
 
+// Head 返回最新一条日志的序号（未套任何过滤条件），没有写过日志时为 0。
+// 日志页「从现在看」以它为查看边界：当前最后一条命中记录可能很早，空列表也可能对应大量历史。
+// 清空日志后序号继续递增，Head 不会回退；进程重启且未开启落盘时序号从 1 重新开始，见 BootID。
+func (b *Buffer) Head() uint64 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.nextSeq - 1
+}
+
+// Oldest 返回内存缓冲中最早一条日志的序号；缓冲为空时返回下一条将要分配的序号。
+// 增量拉取（不带 limit）只查内存缓冲，前端据此判断离线期间是否有日志已被挤出内存、需要提示缺口。
+func (b *Buffer) Oldest() uint64 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.count > 0 {
+		return b.at(0).Seq
+	}
+	return b.nextSeq
+}
+
+// bootID 标识本次进程运行，进程启动时生成。前端在日志接口的响应头里看到它变化，说明服务重启过，
+// 序号可能已经回退（未开启落盘时从 1 重新开始），之前建立的序号边界不再可靠
+var bootID = strconv.FormatInt(time.Now().UnixNano(), 36)
+
+// BootID 返回本次进程运行的标识，见 bootID。
+func BootID() string {
+	return bootID
+}
+
 // Cap 返回缓冲的容量上限（条数）。
 func (b *Buffer) Cap() int {
 	b.mu.Lock()
@@ -297,15 +327,18 @@ func (b *Buffer) Clear() {
 
 // Logger 是绑定了来源标签的便捷写入器。
 type Logger struct {
-	buf    *Buffer
-	source string
+	buf *Buffer
+	// source 为来源标签，With 派生的写入器共享同一份，SetSource 改名后它们写入的新日志一起使用新标签
+	source *atomic.Pointer[string]
 	// fields 为 With 附加的结构化字段，随每条日志写入
 	fields Fields
 }
 
 // Logger 返回带来源标签的写入器，例如每条转发规则一个。
 func (b *Buffer) Logger(source string) *Logger {
-	return &Logger{buf: b, source: source}
+	p := new(atomic.Pointer[string])
+	p.Store(&source)
+	return &Logger{buf: b, source: p}
 }
 
 // With 返回附带结构化字段的写入器，用于单条日志，例如 log.With(logbuf.Fields{"ip": ip}).Infof(...)。
@@ -323,9 +356,22 @@ func (l *Logger) With(fields Fields) *Logger {
 	return &Logger{buf: l.buf, source: l.source, fields: merged}
 }
 
+// Field 返回 With 附加的结构化字段值，没有时为空串。例如 Web 服务据此取得监听器 key，写入事件字段。
+func (l *Logger) Field(key string) string {
+	if l == nil {
+		return ""
+	}
+	return l.fields[key]
+}
+
 // Source 返回日志来源标签。
 func (l *Logger) Source() string {
-	return l.source
+	return *l.source.Load()
+}
+
+// SetSource 修改来源标签，例如监听器改名后。此后写入的日志（包括 With 派生的写入器）使用新标签，已写入的日志保持原样。
+func (l *Logger) SetSource(source string) {
+	l.source.Store(&source)
 }
 
 // Enabled 判断 level 级别的日志当前是否会被记录，见 Buffer.Enabled。
@@ -335,7 +381,7 @@ func (l *Logger) Enabled(level string) bool {
 
 // Log 以指定级别写入一条已格式化的日志，供托管外部进程的输出使用。
 func (l *Logger) Log(level, msg string) {
-	l.buf.AddFields(level, l.source, msg, l.fields)
+	l.buf.AddFields(level, l.Source(), msg, l.fields)
 }
 
 // Debugf 写入调试日志。调试级别未开启时（默认）在格式化之前直接返回。
@@ -370,7 +416,7 @@ func (l *Logger) Errorf(format string, args ...any) {
 // logf 格式化并写入一条日志，同时记下格式串与各参数的位置，供按语言翻译时使用。
 func (l *Logger) logf(level, format string, args []any) {
 	msg, lens := render(format, args)
-	l.buf.add(Entry{Time: time.Now(), Level: level, Source: l.source, Message: msg, Fields: l.fields, Format: format, Args: lens})
+	l.buf.add(Entry{Time: time.Now(), Level: level, Source: l.Source(), Message: msg, Fields: l.fields, Format: format, Args: lens})
 }
 
 // Resize 修改缓冲容量，保留最新的日志。

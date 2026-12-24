@@ -90,7 +90,11 @@
     "resetTitle": "Сброс отпечатка хоста {name}",
     "resetDone": "Сброс выполнен",
     "deleteConfirm": "Удалить подключение «{name}»?",
-    "confirmTitle": "Подтверждение"
+    "confirmTitle": "Подтверждение",
+    "openTabs": "Вкладок открыто на этой странице: {count}",
+    "searchPlaceholder": "Поиск по имени, группе, заметке или адресу",
+    "clearSearch": "Сбросить поиск",
+    "resume": "Вернуться к открытому сеансу"
   },
   "sessions": {
     "title": "Сеансы",

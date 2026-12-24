@@ -59,6 +59,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `notify` | 通知センター | `notify:read`、`notify:write` |
 | `ntfy` | ntfy | `ntfy:read`、`ntfy:write` |
 | `perf` | パフォーマンス監視 | `perf:read`、`perf:write` |
+| `uptime` | 稼働監視 | `uptime:read`、`uptime:write` |
 | `nettools` | ネットワーク診断 | `nettools:read`、`nettools:write` |
 | `backup` | 設定バックアップ | `backup:read`、`backup:write` |
 | `status` | システムステータス | `status:read` |
@@ -66,6 +67,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `metrics` | 監視メトリクス（Prometheus） | `metrics:read` |
 | `import` | Lucky 設定のインポート | `import:write` |
 | `fileusers` | ファイルサービス共有ユーザー | `fileusers:read`、`fileusers:write` |
+| `dnscreds` | DNS プロバイダーの認証情報 | `dnscreds:read`、`dnscreds:write` |
 
 ワイルドカード：`*:read` は全モジュールの読み取り専用、`*:write` または `*` は全モジュールの読み書きを表します。
 
@@ -76,6 +78,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/portforward/logs` | `portforward:read` | モジュールの実行ログを表示 |
 | GET | `/api/portforward/logs/sources` | `portforward:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/portforward/logs/export` | `portforward:read` | モジュールログをエクスポート |
+| GET | `/api/portforward/logs/context` | `portforward:read` | モジュールログの前後を表示 |
+| GET | `/api/portforward/logs/stats` | `portforward:read` | モジュールログの異常概要 |
+| GET | `/api/portforward/logs/debug` | `portforward:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/portforward/logs/debug` | `portforward:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/portforward/logs/debug` | `portforward:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/portforward/logs` | `portforward:write` | モジュールの実行ログを消去 |
 | GET | `/api/portforward/rules` | `portforward:read` | ポートフォワードルール の一覧を取得 |
 | POST | `/api/portforward/rules` | `portforward:write` | ポートフォワードルール を追加 |
@@ -97,6 +104,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/protoroute/logs` | `protoroute:read` | モジュールの実行ログを表示 |
 | GET | `/api/protoroute/logs/sources` | `protoroute:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/protoroute/logs/export` | `protoroute:read` | モジュールログをエクスポート |
+| GET | `/api/protoroute/logs/context` | `protoroute:read` | モジュールログの前後を表示 |
+| GET | `/api/protoroute/logs/stats` | `protoroute:read` | モジュールログの異常概要 |
+| GET | `/api/protoroute/logs/debug` | `protoroute:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/protoroute/logs/debug` | `protoroute:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/protoroute/logs/debug` | `protoroute:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/protoroute/logs` | `protoroute:write` | モジュールの実行ログを消去 |
 | GET | `/api/protoroute/rules` | `protoroute:read` | プロトコル振り分けルール の一覧を取得 |
 | POST | `/api/protoroute/rules` | `protoroute:write` | プロトコル振り分けルール を追加 |
@@ -118,6 +130,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/ddns/logs` | `ddns:read` | モジュールの実行ログを表示 |
 | GET | `/api/ddns/logs/sources` | `ddns:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/ddns/logs/export` | `ddns:read` | モジュールログをエクスポート |
+| GET | `/api/ddns/logs/context` | `ddns:read` | モジュールログの前後を表示 |
+| GET | `/api/ddns/logs/stats` | `ddns:read` | モジュールログの異常概要 |
+| GET | `/api/ddns/logs/debug` | `ddns:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/ddns/logs/debug` | `ddns:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/ddns/logs/debug` | `ddns:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/ddns/logs` | `ddns:write` | モジュールの実行ログを消去 |
 | GET | `/api/ddns/tasks` | `ddns:read` | DDNS タスク の一覧を取得 |
 | POST | `/api/ddns/tasks` | `ddns:write` | DDNS タスク を追加 |
@@ -150,6 +167,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/stun/logs` | `stun:read` | モジュールの実行ログを表示 |
 | GET | `/api/stun/logs/sources` | `stun:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/stun/logs/export` | `stun:read` | モジュールログをエクスポート |
+| GET | `/api/stun/logs/context` | `stun:read` | モジュールログの前後を表示 |
+| GET | `/api/stun/logs/stats` | `stun:read` | モジュールログの異常概要 |
+| GET | `/api/stun/logs/debug` | `stun:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/stun/logs/debug` | `stun:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/stun/logs/debug` | `stun:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/stun/logs` | `stun:write` | モジュールの実行ログを消去 |
 | GET | `/api/stun/rules` | `stun:read` | STUN ルール の一覧を取得 |
 | POST | `/api/stun/rules` | `stun:write` | STUN ルール を追加 |
@@ -174,6 +196,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/tailscale/logs` | `tailscale:read` | モジュールの実行ログを表示 |
 | GET | `/api/tailscale/logs/sources` | `tailscale:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/tailscale/logs/export` | `tailscale:read` | モジュールログをエクスポート |
+| GET | `/api/tailscale/logs/context` | `tailscale:read` | モジュールログの前後を表示 |
+| GET | `/api/tailscale/logs/stats` | `tailscale:read` | モジュールログの異常概要 |
+| GET | `/api/tailscale/logs/debug` | `tailscale:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/tailscale/logs/debug` | `tailscale:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/tailscale/logs/debug` | `tailscale:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/tailscale/logs` | `tailscale:write` | モジュールの実行ログを消去 |
 | GET | `/api/tailscale/instances` | `tailscale:read` | Tailscale インスタンス の一覧を取得 |
 | POST | `/api/tailscale/instances` | `tailscale:write` | Tailscale インスタンスを追加 |
@@ -209,6 +236,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/netbird/logs` | `netbird:read` | モジュールの実行ログを表示 |
 | GET | `/api/netbird/logs/sources` | `netbird:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/netbird/logs/export` | `netbird:read` | モジュールログをエクスポート |
+| GET | `/api/netbird/logs/context` | `netbird:read` | モジュールログの前後を表示 |
+| GET | `/api/netbird/logs/stats` | `netbird:read` | モジュールログの異常概要 |
+| GET | `/api/netbird/logs/debug` | `netbird:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/netbird/logs/debug` | `netbird:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/netbird/logs/debug` | `netbird:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/netbird/logs` | `netbird:write` | モジュールの実行ログを消去 |
 | GET | `/api/netbird/instances` | `netbird:read` | NetBird インスタンス の一覧を取得 |
 | POST | `/api/netbird/instances` | `netbird:write` | NetBird インスタンスを追加 |
@@ -242,6 +274,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/easytier/logs` | `easytier:read` | モジュールの実行ログを表示 |
 | GET | `/api/easytier/logs/sources` | `easytier:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/easytier/logs/export` | `easytier:read` | モジュールログをエクスポート |
+| GET | `/api/easytier/logs/context` | `easytier:read` | モジュールログの前後を表示 |
+| GET | `/api/easytier/logs/stats` | `easytier:read` | モジュールログの異常概要 |
+| GET | `/api/easytier/logs/debug` | `easytier:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/easytier/logs/debug` | `easytier:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/easytier/logs/debug` | `easytier:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/easytier/logs` | `easytier:write` | モジュールの実行ログを消去 |
 | GET | `/api/easytier/instances` | `easytier:read` | EasyTier インスタンス の一覧を取得 |
 | POST | `/api/easytier/instances` | `easytier:write` | EasyTier インスタンスを追加 |
@@ -274,6 +311,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/wireguard/logs` | `wireguard:read` | モジュールの実行ログを表示 |
 | GET | `/api/wireguard/logs/sources` | `wireguard:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/wireguard/logs/export` | `wireguard:read` | モジュールログをエクスポート |
+| GET | `/api/wireguard/logs/context` | `wireguard:read` | モジュールログの前後を表示 |
+| GET | `/api/wireguard/logs/stats` | `wireguard:read` | モジュールログの異常概要 |
+| GET | `/api/wireguard/logs/debug` | `wireguard:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/wireguard/logs/debug` | `wireguard:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/wireguard/logs/debug` | `wireguard:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/wireguard/logs` | `wireguard:write` | モジュールの実行ログを消去 |
 | GET | `/api/wireguard/instances` | `wireguard:read` | WireGuard インターフェース の一覧を取得 |
 | POST | `/api/wireguard/instances` | `wireguard:write` | WireGuard インターフェースを追加 |
@@ -301,6 +343,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/frp/logs` | `frp:read` | モジュールの実行ログを表示 |
 | GET | `/api/frp/logs/sources` | `frp:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/frp/logs/export` | `frp:read` | モジュールログをエクスポート |
+| GET | `/api/frp/logs/context` | `frp:read` | モジュールログの前後を表示 |
+| GET | `/api/frp/logs/stats` | `frp:read` | モジュールログの異常概要 |
+| GET | `/api/frp/logs/debug` | `frp:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/frp/logs/debug` | `frp:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/frp/logs/debug` | `frp:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/frp/logs` | `frp:write` | モジュールの実行ログを消去 |
 | GET | `/api/frp/clients` | `frp:read` | frp クライアント の一覧を取得 |
 | POST | `/api/frp/clients` | `frp:write` | frp クライアント を追加 |
@@ -357,6 +404,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/cloudflared/logs` | `cloudflared:read` | モジュールの実行ログを表示 |
 | GET | `/api/cloudflared/logs/sources` | `cloudflared:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/cloudflared/logs/export` | `cloudflared:read` | モジュールログをエクスポート |
+| GET | `/api/cloudflared/logs/context` | `cloudflared:read` | モジュールログの前後を表示 |
+| GET | `/api/cloudflared/logs/stats` | `cloudflared:read` | モジュールログの異常概要 |
+| GET | `/api/cloudflared/logs/debug` | `cloudflared:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/cloudflared/logs/debug` | `cloudflared:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/cloudflared/logs/debug` | `cloudflared:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/cloudflared/logs` | `cloudflared:write` | モジュールの実行ログを消去 |
 | GET | `/api/cloudflared/tunnels` | `cloudflared:read` | Cloudflare トンネル の一覧を取得 |
 | POST | `/api/cloudflared/tunnels` | `cloudflared:write` | Cloudflare トンネル を追加 |
@@ -389,6 +441,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/ssl/logs` | `ssl:read` | モジュールの実行ログを表示 |
 | GET | `/api/ssl/logs/sources` | `ssl:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/ssl/logs/export` | `ssl:read` | モジュールログをエクスポート |
+| GET | `/api/ssl/logs/context` | `ssl:read` | モジュールログの前後を表示 |
+| GET | `/api/ssl/logs/stats` | `ssl:read` | モジュールログの異常概要 |
+| GET | `/api/ssl/logs/debug` | `ssl:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/ssl/logs/debug` | `ssl:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/ssl/logs/debug` | `ssl:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/ssl/logs` | `ssl:write` | モジュールの実行ログを消去 |
 | GET | `/api/ssl/certs` | `ssl:read` | 証明書 の一覧を取得 |
 | POST | `/api/ssl/certs` | `ssl:write` | 証明書 を追加 |
@@ -418,6 +475,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/waf/logs` | `waf:read` | モジュールの実行ログを表示 |
 | GET | `/api/waf/logs/sources` | `waf:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/waf/logs/export` | `waf:read` | モジュールログをエクスポート |
+| GET | `/api/waf/logs/context` | `waf:read` | モジュールログの前後を表示 |
+| GET | `/api/waf/logs/stats` | `waf:read` | モジュールログの異常概要 |
+| GET | `/api/waf/logs/debug` | `waf:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/waf/logs/debug` | `waf:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/waf/logs/debug` | `waf:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/waf/logs` | `waf:write` | モジュールの実行ログを消去 |
 | GET | `/api/waf/instances` | `waf:read` | WAF インスタンス の一覧を取得 |
 | POST | `/api/waf/instances` | `waf:write` | WAF インスタンス を追加 |
@@ -440,6 +502,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/webservice/logs` | `webservice:read` | モジュールの実行ログを表示 |
 | GET | `/api/webservice/logs/sources` | `webservice:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/webservice/logs/export` | `webservice:read` | モジュールログをエクスポート |
+| GET | `/api/webservice/logs/context` | `webservice:read` | モジュールログの前後を表示 |
+| GET | `/api/webservice/logs/stats` | `webservice:read` | モジュールログの異常概要 |
+| GET | `/api/webservice/logs/debug` | `webservice:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/webservice/logs/debug` | `webservice:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/webservice/logs/debug` | `webservice:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/webservice/logs` | `webservice:write` | モジュールの実行ログを消去 |
 | GET | `/api/webservice/listeners` | `webservice:read` | Web サービスのリッスン の一覧を取得 |
 | POST | `/api/webservice/listeners` | `webservice:write` | Web サービスのリッスン を追加 |
@@ -499,6 +566,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/webservice/stats` | `webservice:read` | サイトの分単位統計（?listener=&site=&minutes=） |
 | GET | `/api/webservice/metrics` | `webservice:read` | Prometheus テキスト形式のメトリクス |
 | GET | `/api/webservice/topology` | `webservice:read` | Web サービスのトポロジースナップショット |
+| GET | `/api/webservice/route-match` | `webservice:read` | リクエストのルート試行：アクセスアドレス（?url=&method=&listener=&ip=）を指定すると、リクエストが入るリスナー、サイト、パスルールとその理由を返します。結果は稼働中のリスナーから取得され実際の処理と一致します。訪問者アドレスやログイン状態などに依存する段階は実行時に決まるものとして示されます |
+| GET | `/api/webservice/cert-impact` | `webservice:read,ssl:read` | 証明書変更の影響（?cert=証明書key）：現在その証明書で HTTPS を提供しているサイトのドメインと、削除または無効化後にハンドシェイクで使われる証明書を列挙します（代替がない場合は空） |
+| GET | `/api/webservice/site-templates` | `webservice:read` | 既存のサイトをテンプレートにします。リバースプロキシサイトで引き継げる設定（site、構造はサイト設定と同じ）を列挙します。key、名前、ドメイン、バックエンド、備考、アカウントとパスワード、共有リンク、パス別バックエンド、ユーザー別振り分け、アウトバウンドプロキシ、サイトアイコン、許可入口は除きます。omitted はサイトに設定されているがテンプレートに含まれないフィールドです |
 | GET | `/api/webservice/visitors` | `webservice:read` | 訪問者監査の一覧 |
 | GET | `/api/webservice/visitors/detail` | `webservice:read` | 訪問者 1 件の監査記録 |
 | POST | `/api/webservice/visitors/delete` | `webservice:write` | 訪問者監査の記録を削除 |
@@ -510,6 +580,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/webservice/loginpage` | `webservice:read` | Web 認証ページ（ログイン、パスワード変更、Passkey 管理）の外観設定と組み込みスタイルの一覧を取得 |
 | PUT | `/api/webservice/loginpage` | `webservice:write` | Web 認証ページの外観（スタイル、アクセントカラー、背景画像、ロゴ、タイトル、説明、フッターのロゴ表示、カスタム CSS）を保存 |
 | POST | `/api/webservice/loginpage/preview` | `webservice:write` | （未保存でもよい）外観設定でログインページのプレビューを生成。styles が空の場合はデフォルトとすべての組み込みスタイルを生成 |
+| POST | `/api/webservice/diagnose` | `webservice:write` | サイト診断 |
 | GET | `/api/webservice/connections` | `webservice:read` | サイトの進行中リクエストと最近終了した長時間リクエスト（?listener=&site=&q=） |
 | POST | `/api/webservice/connections/close` | `webservice:write` | サイトで進行中のリクエストを切断し、送信元アドレスを同時にブロックできます（banSeconds が -1 で無期限） |
 | GET | `/api/webservice/bans` | `webservice:read` | 現在ブロックされている IP |
@@ -527,6 +598,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/guard/logs` | `guard:read` | モジュールの実行ログを表示 |
 | GET | `/api/guard/logs/sources` | `guard:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/guard/logs/export` | `guard:read` | モジュールログをエクスポート |
+| GET | `/api/guard/logs/context` | `guard:read` | モジュールログの前後を表示 |
+| GET | `/api/guard/logs/stats` | `guard:read` | モジュールログの異常概要 |
+| GET | `/api/guard/logs/debug` | `guard:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/guard/logs/debug` | `guard:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/guard/logs/debug` | `guard:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/guard/logs` | `guard:write` | モジュールの実行ログを消去 |
 | GET | `/api/guard/jails` | `guard:read` | 侵入防御ルール の一覧を取得 |
 | POST | `/api/guard/jails` | `guard:write` | 侵入防御ルール を追加 |
@@ -555,6 +631,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/knock/logs` | `knock:read` | モジュールの実行ログを表示 |
 | GET | `/api/knock/logs/sources` | `knock:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/knock/logs/export` | `knock:read` | モジュールログをエクスポート |
+| GET | `/api/knock/logs/context` | `knock:read` | モジュールログの前後を表示 |
+| GET | `/api/knock/logs/stats` | `knock:read` | モジュールログの異常概要 |
+| GET | `/api/knock/logs/debug` | `knock:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/knock/logs/debug` | `knock:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/knock/logs/debug` | `knock:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/knock/logs` | `knock:write` | モジュールの実行ログを消去 |
 | GET | `/api/knock/rules` | `knock:read` | ポートノッキングルール の一覧を取得 |
 | POST | `/api/knock/rules` | `knock:write` | ポートノッキングルール を追加 |
@@ -580,6 +661,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/wol/logs` | `wol:read` | モジュールの実行ログを表示 |
 | GET | `/api/wol/logs/sources` | `wol:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/wol/logs/export` | `wol:read` | モジュールログをエクスポート |
+| GET | `/api/wol/logs/context` | `wol:read` | モジュールログの前後を表示 |
+| GET | `/api/wol/logs/stats` | `wol:read` | モジュールログの異常概要 |
+| GET | `/api/wol/logs/debug` | `wol:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/wol/logs/debug` | `wol:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/wol/logs/debug` | `wol:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/wol/logs` | `wol:write` | モジュールの実行ログを消去 |
 | GET | `/api/wol/devices` | `wol:read` | デバイスをウェイクアップ の一覧を取得 |
 | POST | `/api/wol/devices` | `wol:write,webterminal:write` | デバイスをウェイクアップ を追加 |
@@ -615,6 +701,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/webterminal/logs` | `webterminal:read` | モジュールの実行ログを表示 |
 | GET | `/api/webterminal/logs/sources` | `webterminal:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/webterminal/logs/export` | `webterminal:read` | モジュールログをエクスポート |
+| GET | `/api/webterminal/logs/context` | `webterminal:read` | モジュールログの前後を表示 |
+| GET | `/api/webterminal/logs/stats` | `webterminal:read` | モジュールログの異常概要 |
+| GET | `/api/webterminal/logs/debug` | `webterminal:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/webterminal/logs/debug` | `webterminal:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/webterminal/logs/debug` | `webterminal:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/webterminal/logs` | `webterminal:write` | モジュールの実行ログを消去 |
 | GET | `/api/webterminal/connections` | `webterminal:read` | ターミナル接続 の一覧を取得 |
 | POST | `/api/webterminal/connections` | `webterminal:write` | ターミナル接続 を追加 |
@@ -684,6 +775,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/cron/logs` | `cron:read` | モジュールの実行ログを表示 |
 | GET | `/api/cron/logs/sources` | `cron:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/cron/logs/export` | `cron:read` | モジュールログをエクスポート |
+| GET | `/api/cron/logs/context` | `cron:read` | モジュールログの前後を表示 |
+| GET | `/api/cron/logs/stats` | `cron:read` | モジュールログの異常概要 |
+| GET | `/api/cron/logs/debug` | `cron:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/cron/logs/debug` | `cron:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/cron/logs/debug` | `cron:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/cron/logs` | `cron:write` | モジュールの実行ログを消去 |
 | GET | `/api/cron/tasks` | `cron:read` | スケジュールタスク の一覧を取得 |
 | POST | `/api/cron/tasks` | `cron:write` | スケジュールタスク を追加 |
@@ -706,6 +802,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/docker/logs` | `docker:read` | モジュールの実行ログを表示 |
 | GET | `/api/docker/logs/sources` | `docker:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/docker/logs/export` | `docker:read` | モジュールログをエクスポート |
+| GET | `/api/docker/logs/context` | `docker:read` | モジュールログの前後を表示 |
+| GET | `/api/docker/logs/stats` | `docker:read` | モジュールログの異常概要 |
+| GET | `/api/docker/logs/debug` | `docker:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/docker/logs/debug` | `docker:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/docker/logs/debug` | `docker:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/docker/logs` | `docker:write` | モジュールの実行ログを消去 |
 | GET | `/api/docker/tasks` | `docker:read` | バックグラウンドタスクを一覧表示 |
 | GET | `/api/docker/tasks/{id}` | `docker:read` | バックグラウンドタスクの進行状況と出力を表示 |
@@ -780,6 +881,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/webdav/logs` | `webdav:read` | モジュールの実行ログを表示 |
 | GET | `/api/webdav/logs/sources` | `webdav:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/webdav/logs/export` | `webdav:read` | モジュールログをエクスポート |
+| GET | `/api/webdav/logs/context` | `webdav:read` | モジュールログの前後を表示 |
+| GET | `/api/webdav/logs/stats` | `webdav:read` | モジュールログの異常概要 |
+| GET | `/api/webdav/logs/debug` | `webdav:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/webdav/logs/debug` | `webdav:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/webdav/logs/debug` | `webdav:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/webdav/logs` | `webdav:write` | モジュールの実行ログを消去 |
 | GET | `/api/webdav/settings` | `webdav:read` | WebDAV 設定を読み取り |
 | GET | `/api/webdav/settings/secrets` | `webdav:write` | ローカルユーザーのパスワードを平文で表示 |
@@ -794,6 +900,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/ftp/logs` | `ftp:read` | モジュールの実行ログを表示 |
 | GET | `/api/ftp/logs/sources` | `ftp:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/ftp/logs/export` | `ftp:read` | モジュールログをエクスポート |
+| GET | `/api/ftp/logs/context` | `ftp:read` | モジュールログの前後を表示 |
+| GET | `/api/ftp/logs/stats` | `ftp:read` | モジュールログの異常概要 |
+| GET | `/api/ftp/logs/debug` | `ftp:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/ftp/logs/debug` | `ftp:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/ftp/logs/debug` | `ftp:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/ftp/logs` | `ftp:write` | モジュールの実行ログを消去 |
 | GET | `/api/ftp/settings` | `ftp:read` | FTP 設定を読み取り |
 | GET | `/api/ftp/settings/secrets` | `ftp:write` | ローカルユーザーのパスワードを平文で表示 |
@@ -808,6 +919,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/smb/logs` | `smb:read` | モジュールの実行ログを表示 |
 | GET | `/api/smb/logs/sources` | `smb:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/smb/logs/export` | `smb:read` | モジュールログをエクスポート |
+| GET | `/api/smb/logs/context` | `smb:read` | モジュールログの前後を表示 |
+| GET | `/api/smb/logs/stats` | `smb:read` | モジュールログの異常概要 |
+| GET | `/api/smb/logs/debug` | `smb:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/smb/logs/debug` | `smb:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/smb/logs/debug` | `smb:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/smb/logs` | `smb:write` | モジュールの実行ログを消去 |
 | GET | `/api/smb/settings` | `smb:read` | SMB 設定を取得 |
 | GET | `/api/smb/settings/secrets` | `smb:write` | ローカルユーザーのパスワードを平文で表示 |
@@ -822,6 +938,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/filebrowser/logs` | `filebrowser:read` | モジュールの実行ログを表示 |
 | GET | `/api/filebrowser/logs/sources` | `filebrowser:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/filebrowser/logs/export` | `filebrowser:read` | モジュールログをエクスポート |
+| GET | `/api/filebrowser/logs/context` | `filebrowser:read` | モジュールログの前後を表示 |
+| GET | `/api/filebrowser/logs/stats` | `filebrowser:read` | モジュールログの異常概要 |
+| GET | `/api/filebrowser/logs/debug` | `filebrowser:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/filebrowser/logs/debug` | `filebrowser:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/filebrowser/logs/debug` | `filebrowser:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/filebrowser/logs` | `filebrowser:write` | モジュールの実行ログを消去 |
 | GET | `/api/filebrowser/instances` | `filebrowser:read` | File Browser インスタンス の一覧を取得 |
 | POST | `/api/filebrowser/instances` | `filebrowser:write` | File Browser インスタンス を追加 |
@@ -852,6 +973,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/storage/logs` | `storage:read` | モジュールの実行ログを表示 |
 | GET | `/api/storage/logs/sources` | `storage:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/storage/logs/export` | `storage:read` | モジュールログをエクスポート |
+| GET | `/api/storage/logs/context` | `storage:read` | モジュールログの前後を表示 |
+| GET | `/api/storage/logs/stats` | `storage:read` | モジュールログの異常概要 |
+| GET | `/api/storage/logs/debug` | `storage:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/storage/logs/debug` | `storage:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/storage/logs/debug` | `storage:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/storage/logs` | `storage:write` | モジュールの実行ログを消去 |
 | GET | `/api/storage/mounts` | `storage:read` | ストレージマウント の一覧を取得 |
 | POST | `/api/storage/mounts` | `storage:write` | ストレージマウント を追加 |
@@ -878,6 +1004,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/rclone/logs` | `rclone:read` | モジュールの実行ログを表示 |
 | GET | `/api/rclone/logs/sources` | `rclone:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/rclone/logs/export` | `rclone:read` | モジュールログをエクスポート |
+| GET | `/api/rclone/logs/context` | `rclone:read` | モジュールログの前後を表示 |
+| GET | `/api/rclone/logs/stats` | `rclone:read` | モジュールログの異常概要 |
+| GET | `/api/rclone/logs/debug` | `rclone:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/rclone/logs/debug` | `rclone:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/rclone/logs/debug` | `rclone:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/rclone/logs` | `rclone:write` | モジュールの実行ログを消去 |
 | GET | `/api/rclone/mounts` | `rclone:read` | エントリ の一覧を取得 |
 | POST | `/api/rclone/mounts` | `rclone:write` | エントリ を追加 |
@@ -908,6 +1039,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/notify/logs` | `notify:read` | モジュールの実行ログを表示 |
 | GET | `/api/notify/logs/sources` | `notify:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/notify/logs/export` | `notify:read` | モジュールログをエクスポート |
+| GET | `/api/notify/logs/context` | `notify:read` | モジュールログの前後を表示 |
+| GET | `/api/notify/logs/stats` | `notify:read` | モジュールログの異常概要 |
+| GET | `/api/notify/logs/debug` | `notify:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/notify/logs/debug` | `notify:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/notify/logs/debug` | `notify:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/notify/logs` | `notify:write` | モジュールの実行ログを消去 |
 | GET | `/api/notify/channels` | `notify:read` | 通知チャネル の一覧を取得 |
 | POST | `/api/notify/channels` | `notify:write` | 通知チャネル を追加 |
@@ -946,6 +1082,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/ntfy/logs` | `ntfy:read` | モジュールの実行ログを表示 |
 | GET | `/api/ntfy/logs/sources` | `ntfy:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/ntfy/logs/export` | `ntfy:read` | モジュールログをエクスポート |
+| GET | `/api/ntfy/logs/context` | `ntfy:read` | モジュールログの前後を表示 |
+| GET | `/api/ntfy/logs/stats` | `ntfy:read` | モジュールログの異常概要 |
+| GET | `/api/ntfy/logs/debug` | `ntfy:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/ntfy/logs/debug` | `ntfy:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/ntfy/logs/debug` | `ntfy:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/ntfy/logs` | `ntfy:write` | モジュールの実行ログを消去 |
 | GET | `/api/ntfy/server` | `ntfy:read` | ntfy サーバーの設定と動作状態を取得 |
 | PUT | `/api/ntfy/server` | `ntfy:write` | ntfy サーバーの設定を保存し、必要に応じて起動・停止する |
@@ -968,6 +1109,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/perf/logs` | `perf:read` | モジュールの実行ログを表示 |
 | GET | `/api/perf/logs/sources` | `perf:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/perf/logs/export` | `perf:read` | モジュールログをエクスポート |
+| GET | `/api/perf/logs/context` | `perf:read` | モジュールログの前後を表示 |
+| GET | `/api/perf/logs/stats` | `perf:read` | モジュールログの異常概要 |
+| GET | `/api/perf/logs/debug` | `perf:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/perf/logs/debug` | `perf:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/perf/logs/debug` | `perf:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/perf/logs` | `perf:write` | モジュールの実行ログを消去 |
 | GET | `/api/perf/rules` | `perf:read` | パフォーマンスアラートルール の一覧を取得 |
 | POST | `/api/perf/rules` | `perf:write` | パフォーマンスアラートルール を追加 |
@@ -985,6 +1131,46 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/perf/alerts` | `perf:read` | 進行中のアラート（計測中と発報中） |
 | GET | `/api/perf/processes` | `perf:read` | 管理対象プロセス（frpc、tailscaled など）の現在と直近約 60 秒のリソース使用量 |
 
+## 稼働監視
+
+| メソッド | パス | 必要な権限 | 説明 |
+| --- | --- | --- | --- |
+| GET | `/api/uptime/logs` | `uptime:read` | モジュールの実行ログを表示 |
+| GET | `/api/uptime/logs/sources` | `uptime:read` | モジュールログのすべてのソースを一覧表示 |
+| GET | `/api/uptime/logs/export` | `uptime:read` | モジュールログをエクスポート |
+| GET | `/api/uptime/logs/context` | `uptime:read` | モジュールログの前後を表示 |
+| GET | `/api/uptime/logs/stats` | `uptime:read` | モジュールログの異常概要 |
+| GET | `/api/uptime/logs/debug` | `uptime:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/uptime/logs/debug` | `uptime:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/uptime/logs/debug` | `uptime:write` | モジュールログの一時デバッグを終了 |
+| DELETE | `/api/uptime/logs` | `uptime:write` | モジュールの実行ログを消去 |
+| GET | `/api/uptime/monitors` | `uptime:read` | 稼働監視のターゲット の一覧を取得 |
+| POST | `/api/uptime/monitors` | `uptime:write` | 稼働監視のターゲット を追加 |
+| POST | `/api/uptime/monitors/{key}/copy` | `uptime:write` | 稼働監視のターゲット を複製 |
+| PUT | `/api/uptime/monitors/{key}` | `uptime:write` | 稼働監視のターゲット を更新 |
+| DELETE | `/api/uptime/monitors/{key}` | `uptime:write` | 稼働監視のターゲット を削除 |
+| PUT | `/api/uptime/monitors/{key}/enable` | `uptime:write` | 稼働監視のターゲット の有効/無効を切り替え |
+| PUT | `/api/uptime/monitors-order` | `uptime:write` | 稼働監視のターゲット の並び順を変更 |
+| PUT | `/api/uptime/monitors-enable` | `uptime:write` | 稼働監視のターゲット の一括有効化・無効化 |
+| POST | `/api/uptime/monitors-delete` | `uptime:write` | 稼働監視のターゲット の一括削除 |
+| PUT | `/api/uptime/monitors-group` | `uptime:write` | 稼働監視のターゲット のグループを一括設定 |
+| GET | `/api/uptime/windows` | `uptime:read` | メンテナンスウィンドウ の一覧を取得 |
+| POST | `/api/uptime/windows` | `uptime:write` | メンテナンスウィンドウ を追加 |
+| POST | `/api/uptime/windows/{key}/copy` | `uptime:write` | メンテナンスウィンドウ を複製 |
+| PUT | `/api/uptime/windows/{key}` | `uptime:write` | メンテナンスウィンドウ を更新 |
+| DELETE | `/api/uptime/windows/{key}` | `uptime:write` | メンテナンスウィンドウ を削除 |
+| PUT | `/api/uptime/windows/{key}/enable` | `uptime:write` | メンテナンスウィンドウ の有効/無効を切り替え |
+| PUT | `/api/uptime/windows-order` | `uptime:write` | メンテナンスウィンドウ の並び順を変更 |
+| PUT | `/api/uptime/windows-enable` | `uptime:write` | メンテナンスウィンドウ の一括有効化・無効化 |
+| POST | `/api/uptime/windows-delete` | `uptime:write` | メンテナンスウィンドウ の一括削除 |
+| GET | `/api/uptime/settings` | `uptime:read` | 稼働監視の設定を取得 |
+| PUT | `/api/uptime/settings` | `uptime:write` | 稼働監視の設定を保存 |
+| GET | `/api/uptime/status` | `uptime:read` | 稼働監視の全体状態 |
+| GET | `/api/uptime/monitors/{key}/samples` | `uptime:read` | 監視のサンプル記録 |
+| POST | `/api/uptime/monitors/{key}/check` | `uptime:write` | 今すぐチェック |
+| GET | `/api/uptime/incidents` | `uptime:read` | 最近の障害と復旧の記録 |
+| POST | `/api/uptime/test` | `uptime:write` | 保存前の設定で一度テスト |
+
 ## ネットワーク診断
 
 | メソッド | パス | 必要な権限 | 説明 |
@@ -992,6 +1178,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/nettools/logs` | `nettools:read` | モジュールの実行ログを表示 |
 | GET | `/api/nettools/logs/sources` | `nettools:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/nettools/logs/export` | `nettools:read` | モジュールログをエクスポート |
+| GET | `/api/nettools/logs/context` | `nettools:read` | モジュールログの前後を表示 |
+| GET | `/api/nettools/logs/stats` | `nettools:read` | モジュールログの異常概要 |
+| GET | `/api/nettools/logs/debug` | `nettools:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/nettools/logs/debug` | `nettools:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/nettools/logs/debug` | `nettools:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/nettools/logs` | `nettools:write` | モジュールの実行ログを消去 |
 | POST | `/api/nettools/run` | `nettools:write` | 診断ツールを実行してタスクを返す（tool: ping / traceroute / tcp / dns / speed / scan） |
 | GET | `/api/nettools/tasks` | `nettools:read` | 最近の診断タスク |
@@ -1008,6 +1199,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/backup/logs` | `backup:read` | モジュールの実行ログを表示 |
 | GET | `/api/backup/logs/sources` | `backup:read` | モジュールログのすべてのソースを一覧表示 |
 | GET | `/api/backup/logs/export` | `backup:read` | モジュールログをエクスポート |
+| GET | `/api/backup/logs/context` | `backup:read` | モジュールログの前後を表示 |
+| GET | `/api/backup/logs/stats` | `backup:read` | モジュールログの異常概要 |
+| GET | `/api/backup/logs/debug` | `backup:read` | モジュールログの一時デバッグ状態を表示 |
+| POST | `/api/backup/logs/debug` | `backup:write` | モジュールログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/backup/logs/debug` | `backup:write` | モジュールログの一時デバッグを終了 |
 | DELETE | `/api/backup/logs` | `backup:write` | モジュールの実行ログを消去 |
 | GET | `/api/backup/targets` | `backup:read` | バックアップ先 の一覧を取得 |
 | POST | `/api/backup/targets` | `backup:write` | バックアップ先 を追加 |
@@ -1027,6 +1223,22 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/backup/mail-channels` | `backup:read` | バックアップの送信先に使えるメールチャネル（通知センター） |
 | GET | `/api/backup/local` | ログインセッションのみ | ローカルバックアップファイル一覧 |
 | GET | `/api/backup/local/{name}` | ログインセッションのみ | ローカルバックアップファイルをダウンロード |
+
+## DNS プロバイダーの認証情報
+
+| メソッド | パス | 必要な権限 | 説明 |
+| --- | --- | --- | --- |
+| GET | `/api/dnscreds/credentials` | `dnscreds:read` | DNS プロバイダーの認証情報一覧を取得 |
+| POST | `/api/dnscreds/credentials` | `dnscreds:write` | DNS プロバイダーの認証情報 を追加 |
+| POST | `/api/dnscreds/credentials/{key}/copy` | `dnscreds:write` | DNS プロバイダーの認証情報 を複製 |
+| PUT | `/api/dnscreds/credentials/{key}` | `dnscreds:write` | DNS プロバイダーの認証情報を変更 |
+| DELETE | `/api/dnscreds/credentials/{key}` | `dnscreds:write` | DNS プロバイダーの認証情報を削除 |
+| PUT | `/api/dnscreds/credentials/{key}/enable` | `dnscreds:write` | DNS プロバイダーの認証情報 の有効/無効を切り替え |
+| PUT | `/api/dnscreds/credentials-order` | `dnscreds:write` | DNS プロバイダーの認証情報 の並び順を変更 |
+| PUT | `/api/dnscreds/credentials-enable` | `dnscreds:write` | DNS プロバイダーの認証情報 の一括有効化・無効化 |
+| POST | `/api/dnscreds/credentials-delete` | `dnscreds:write` | DNS プロバイダーの認証情報 の一括削除 |
+| GET | `/api/dnscreds/credentials/{key}/secrets` | `dnscreds:write` | シークレットを平文で表示 |
+| GET | `/api/dnscreds/providers` | `dnscreds:read` | DNS プロバイダー一覧を取得 |
 
 ## ファイルサービス共有ユーザー
 
@@ -1049,6 +1261,19 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/logs` | `logs:read` | システムログを表示 |
 | GET | `/api/logs/sources` | `logs:read` | システムログのすべてのソースを一覧表示 |
 | GET | `/api/logs/export` | `logs:read` | システムログをエクスポート |
+| GET | `/api/logs/context` | `logs:read` | システムログの前後を表示 |
+| GET | `/api/logs/multi` | `logs:read` | モジュール横断で実行ログを照会 |
+| GET | `/api/logs/multi/export` | `logs:read` | モジュール横断で実行ログをエクスポート |
+| GET | `/api/logs/stats` | `logs:read` | システムログの異常概要 |
+| GET | `/api/logs/storage` | `logs:read` | 実行ログの保存状態を表示 |
+| GET | `/api/logs/debug` | `logs:read` | システムログの一時デバッグ状態を表示 |
+| POST | `/api/logs/debug` | `logs:write` | システムログのデバッグレベルを一時的に有効にする |
+| DELETE | `/api/logs/debug` | `logs:write` | システムログの一時デバッグを終了 |
+| POST | `/api/logs/redact` | `logs:read` | ログの断片をマスキング |
+| GET | `/api/logs/timeline` | `logs:read` | 障害タイムラインを照会 |
+| GET | `/api/logs/timeline/objects` | `logs:read` | 障害タイムラインで選択できるオブジェクトを一覧表示 |
+| GET | `/api/instances` | `instances:read` | インスタンスのお気に入りを取得 |
+| PUT | `/api/instances` | `instances:write` | インスタンスのお気に入りを保存 |
 | GET | `/api/system/settings` | ログインセッションのみ | グローバル設定を読み取り |
 | PUT | `/api/system/settings` | ログインセッションのみ | グローバル設定を保存 |
 | GET | `/api/system/settings/secrets` | ログインセッションのみ | サードパーティログインの Client Secret を平文で表示 |
@@ -1068,8 +1293,10 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/metrics` | `metrics:read` | Prometheus グローバルメトリクス |
 | GET | `/api/history` | ログインセッションのみ | 設定の履歴バージョンを一覧表示 |
 | GET | `/api/history/{name}/{id}/diff` | ログインセッションのみ | 履歴バージョンと現在の設定を比較 |
+| GET | `/api/history/{name}/{id}/changes` | ログインセッションのみ | 過去のバージョンへロールバックした場合のオブジェクト単位の変化 |
 | POST | `/api/history/{name}/{id}/restore` | ログインセッションのみ | 設定を履歴バージョンにロールバック |
 | POST | `/api/system/restore` | ログインセッションのみ | バックアップから設定を復元 |
+| POST | `/api/system/restore/check` | ログインセッションのみ | 復元の事前チェック |
 | POST | `/api/system/restart` | ログインセッションのみ | Gately を再起動 |
 | GET | `/api/system/confirm` | ログインセッションのみ | 未確認の設定変更を表示 |
 | GET | `/api/system/confirm/connect` | ログインセッションのみ | 設定変更を確認 |
@@ -1079,6 +1306,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/system/changeset/apply` | ログインセッションのみ | 一括変更をすべて反映 |
 | POST | `/api/system/changeset/discard` | ログインセッションのみ | 一括変更を破棄 |
 | GET | `/api/system/access-path` | ログインセッションのみ | 現在のアクセス経路を表示 |
+| GET | `/api/system/refs/{kind}/{key}` | ログインセッションのみ | オブジェクトの参照元と変更の影響を表示 |
 | POST | `/api/system/access-path/check` | ログインセッションのみ | 変更が現在のアクセス経路に影響するか確認 |
 | POST | `/api/system/selfcheck` | ログインセッションのみ | ネットワークと設定のセルフチェック |
 | GET | `/api/system/public-ip` | `status:read` | グローバル IP アドレスを表示 |
@@ -1312,6 +1540,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | フィールド | 型 |
 | --- | --- |
+| `credentialKey` | string |
 | `credentials` | `dnsprovider.Credentials` |
 | `enable` | boolean |
 | `forceInterval` | integer |
@@ -1347,6 +1576,17 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `records` | 配列 of string |
 | `task` | `ddns.Task` |
 
+### dnscreds.Credential
+
+| フィールド | 型 |
+| --- | --- |
+| `credentials` | `dnsprovider.Credentials` |
+| `enable` | boolean |
+| `key` | string |
+| `name` | string |
+| `provider` | string |
+| `remark` | string |
+
 ### dnsprovider.Credentials
 
 | フィールド | 型 |
@@ -1354,6 +1594,40 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `extra` | マップ of string |
 | `id` | string |
 | `secret` | string |
+
+### dnsprovider.Field
+
+| フィールド | 型 |
+| --- | --- |
+| `key` | string |
+| `label` | string |
+| `multiline` | boolean |
+| `options` | 配列 of `dnsprovider.Option` |
+| `placeholder` | string |
+| `required` | boolean |
+
+### dnsprovider.Meta
+
+| フィールド | 型 |
+| --- | --- |
+| `docUrl` | string |
+| `extra` | 配列 of `dnsprovider.Field` |
+| `idLabel` | string |
+| `name` | string |
+| `secretLabel` | string |
+| `supportsAcme` | boolean |
+| `supportsDelete` | boolean |
+| `supportsLine` | boolean |
+| `supportsProxied` | boolean |
+| `supportsRemark` | boolean |
+| `title` | string |
+
+### dnsprovider.Option
+
+| フィールド | 型 |
+| --- | --- |
+| `label` | string |
+| `value` | string |
 
 ### easytier.Instance
 
@@ -2219,6 +2493,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `error` | string |
 | `ok` | boolean |
 | `queued` | boolean |
+| `rid` | string |
 | `rule` | string |
 | `time` | 時刻 (RFC 3339) |
 | `title` | string |
@@ -2545,12 +2820,62 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `timedOut` | boolean |
 | `truncated` | boolean |
 
+### sitediag.Check
+
+| フィールド | 型 |
+| --- | --- |
+| `at` | 時刻 (RFC 3339) |
+| `durationMs` | integer |
+| `evidence` | 配列 of `sitediag.Evidence` |
+| `id` | string |
+| `links` | 配列 of `sitediag.Link` |
+| `status` | string |
+
+### sitediag.Evidence
+
+| フィールド | 型 |
+| --- | --- |
+| `code` | string |
+| `params` | マップ of string |
+| `status` | string |
+
+### sitediag.External
+
+| フィールド | 型 |
+| --- | --- |
+| `configured` | boolean |
+| `evidence` | 配列 of `sitediag.Evidence` |
+
+### sitediag.Link
+
+| フィールド | 型 |
+| --- | --- |
+| `kind` | string |
+| `query` | string |
+
+### sitediag.Report
+
+| フィールド | 型 |
+| --- | --- |
+| `checks` | 配列 of `sitediag.Check` |
+| `domain` | string |
+| `domains` | 配列 of string |
+| `external` | `sitediag.External` |
+| `finishedAt` | 時刻 (RFC 3339) |
+| `listener` | string |
+| `site` | string |
+| `startedAt` | 時刻 (RFC 3339) |
+| `status` | string |
+| `trust` | 配列 of string |
+| `vantage` | string |
+
 ### ssl.ACMEConfig
 
 | フィールド | 型 |
 | --- | --- |
 | `ca` | string |
 | `challenge` | string |
+| `credentialKey` | string |
 | `credentials` | `dnsprovider.Credentials` |
 | `directoryUrl` | string |
 | `disableAuthoritativeCheck` | boolean |
@@ -2593,6 +2918,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `updatedAt` | 時刻 (RFC 3339) |
 | `urlHeaders` | string |
 | `urlProxy` | string |
+
+### ssl.CertMatch
+
+| フィールド | 型 |
+| --- | --- |
+| `key` | string |
+| `name` | string |
 
 ### ssl.Deploy
 
@@ -2863,6 +3195,106 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `proxy` | string |
 | `type` | string |
 
+### uptime.Incident
+
+| フィールド | 型 |
+| --- | --- |
+| `afterMaintenance` | boolean |
+| `monitor` | string |
+| `name` | string |
+| `notified` | boolean |
+| `reason` | string |
+| `state` | string |
+| `suppressed` | boolean |
+| `time` | 時刻 (RFC 3339) |
+
+### uptime.Monitor
+
+| フィールド | 型 |
+| --- | --- |
+| `enable` | boolean |
+| `expectStatus` | string |
+| `group` | string |
+| `ignoreTLS` | boolean |
+| `interval` | integer |
+| `key` | string |
+| `keyword` | string |
+| `method` | string |
+| `name` | string |
+| `notify` | boolean |
+| `remark` | string |
+| `retries` | integer |
+| `target` | string |
+| `timeout` | integer |
+| `type` | string |
+
+### uptime.Result
+
+| フィールド | 型 |
+| --- | --- |
+| `code` | integer |
+| `err` | string |
+| `ms` | integer |
+| `ok` | boolean |
+
+### uptime.Sample
+
+| フィールド | 型 |
+| --- | --- |
+| `code` | integer |
+| `err` | string |
+| `k` | string |
+| `m` | boolean |
+| `ms` | integer |
+| `ok` | boolean |
+| `t` | 時刻 (RFC 3339) |
+
+### uptime.SamplesResp
+
+| フィールド | 型 |
+| --- | --- |
+| `samples` | 配列 of `uptime.Sample` |
+| `truncated` | boolean |
+
+### uptime.Settings
+
+| フィールド | 型 |
+| --- | --- |
+| `concurrency` | integer |
+| `enable` | boolean |
+| `maxStorageMB` | integer |
+| `retentionDays` | integer |
+
+### uptime.StatusSummary
+
+| フィールド | 型 |
+| --- | --- |
+| `activeWindows` | 配列 of string |
+| `down` | integer |
+| `enable` | boolean |
+| `offset` | string |
+| `paused` | integer |
+| `running` | boolean |
+| `storageBytes` | integer |
+| `timezone` | string |
+| `total` | integer |
+| `up` | integer |
+
+### uptime.Window
+
+| フィールド | 型 |
+| --- | --- |
+| `days` | 配列 of integer |
+| `duration` | integer |
+| `enable` | boolean |
+| `end` | string |
+| `key` | string |
+| `kind` | string |
+| `monitors` | 配列 of string |
+| `name` | string |
+| `remark` | string |
+| `start` | string |
+
 ### waf.Instance
 
 | フィールド | 型 |
@@ -3013,6 +3445,27 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `enabled` | boolean |
 | `entries` | integer |
 | `maxBytes` | integer |
+
+### webservice.CertImpact
+
+| フィールド | 型 |
+| --- | --- |
+| `cert` | string |
+| `revision` | string |
+| `sites` | 配列 of `webservice.CertImpactSite` |
+
+### webservice.CertImpactSite
+
+| フィールド | 型 |
+| --- | --- |
+| `alternative` | `ssl.CertMatch` |
+| `default` | boolean |
+| `domain` | string |
+| `enabled` | boolean |
+| `listener` | string |
+| `listenerName` | string |
+| `site` | string |
+| `siteName` | string |
 
 ### webservice.ClientTimeouts
 
@@ -3202,6 +3655,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `accessPort` | integer |
 | `accessScheme` | string |
 | `autoFirewall` | boolean |
+| `countries` | 配列 of string |
+| `countryMode` | string |
 | `default` | `webservice.Site` |
 | `ech` | `webservice.ECHSettings` |
 | `enable` | boolean |
@@ -3227,6 +3682,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `accessPort` | integer |
 | `accessScheme` | string |
 | `autoFirewall` | boolean |
+| `countries` | 配列 of string |
+| `countryMode` | string |
 | `default` | `webservice.Site` |
 | `ech` | `webservice.ECHSettings` |
 | `enable` | boolean |
@@ -3543,6 +4000,59 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `redirect` | boolean |
 | `to` | string |
 
+### webservice.RouteMatchListener
+
+| フィールド | 型 |
+| --- | --- |
+| `cert` | `webservice.SiteCert` |
+| `entry` | string |
+| `error` | string |
+| `listener` | string |
+| `listenerName` | string |
+| `location` | string |
+| `outcome` | string |
+| `port` | integer |
+| `redirectTo` | string |
+| `rule` | string |
+| `running` | boolean |
+| `site` | `webservice.RouteMatchSite` |
+| `status` | integer |
+| `steps` | 配列 of `webservice.RouteMatchStep` |
+
+### webservice.RouteMatchResult
+
+| フィールド | 型 |
+| --- | --- |
+| `candidates` | 配列 of `webservice.RouteMatchListener` |
+| `clientIp` | string |
+| `host` | string |
+| `method` | string |
+| `path` | string |
+| `port` | integer |
+| `revision` | string |
+| `scheme` | string |
+| `url` | string |
+
+### webservice.RouteMatchSite
+
+| フィールド | 型 |
+| --- | --- |
+| `default` | boolean |
+| `domain` | string |
+| `key` | string |
+| `matchKind` | string |
+| `name` | string |
+| `type` | string |
+
+### webservice.RouteMatchStep
+
+| フィールド | 型 |
+| --- | --- |
+| `code` | string |
+| `params` | マップ of string |
+| `runtime` | boolean |
+| `verdict` | string |
+
 ### webservice.Settings
 
 | フィールド | 型 |
@@ -3657,6 +4167,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `waf` | string |
 | `webAuth` | boolean |
 
+### webservice.SiteBatchCountry
+
+| フィールド | 型 |
+| --- | --- |
+| `countries` | 配列 of string |
+| `mode` | string |
+
 ### webservice.SiteBatchOptions
 
 | フィールド | 型 |
@@ -3664,6 +4181,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `accessLog` | boolean |
 | `compress` | boolean |
 | `cors` | boolean |
+| `country` | `webservice.SiteBatchCountry` |
 | `denyClose` | boolean |
 | `errorPage` | `webservice.ErrorPageStyle` |
 | `forwardedHeaders` | boolean |
@@ -3740,6 +4258,17 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `topCountries` | 配列 of `webservice.TopItem` |
 | `topIps` | 配列 of `webservice.TopItem` |
 | `upstreams` | 配列 of `webservice.UpstreamStatus` |
+
+### webservice.SiteTemplateView
+
+| フィールド | 型 |
+| --- | --- |
+| `key` | string |
+| `listener` | string |
+| `listenerName` | string |
+| `name` | string |
+| `omitted` | 配列 of string |
+| `site` | マップ of 任意 |
 
 ### webservice.SunPanelIconStats
 
@@ -3990,6 +4519,15 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | --- | --- |
 | `banKey` | string |
 | `closed` | integer |
+
+### webservice.diagnoseRequest
+
+| フィールド | 型 |
+| --- | --- |
+| `domain` | string |
+| `listener` | string |
+| `publicIps` | 配列 of string |
+| `site` | string |
 
 ### webservice.geoipDownload
 

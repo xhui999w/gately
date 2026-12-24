@@ -190,6 +190,7 @@ export function displayItems<T>(
   opts: {
     query: string
     sorting: boolean
+    batching?: boolean
     matches: (it: T, q: string) => boolean
     isCollapsed: (name: string) => boolean
     isSelected: (id: string) => boolean
@@ -210,7 +211,7 @@ export function displayItems<T>(
     if (!rows.length) {
       return
     }
-    const collapsed = grouped && !q && !opts.sorting && opts.isCollapsed(sec.name)
+    const collapsed = grouped && !q && !opts.sorting && !opts.batching && opts.isCollapsed(sec.name)
     if (grouped) {
       const ids = rows.map(idOf)
       const n = ids.filter((id) => opts.isSelected(id)).length
@@ -234,6 +235,56 @@ export function displayItems<T>(
     rows.forEach((it, ri) => out.push({ kind: 'item', id: idOf(it), item: it, grouped, canUp: ri > 0, canDown: ri < rows.length - 1 }))
   })
   return out
+}
+
+// 只从实际筛选结果取 ID，分组标题可能包含跨页条目，不能把标题下的全部 ID 当作当前页。
+export function selectableIds<T>(rows: GroupItem<T>[], allowed: (item: T) => boolean = () => true): string[] {
+  return rows.flatMap((row) => row.kind === 'item' && allowed(row.item) ? [row.id] : [])
+}
+
+// 展开的组头跟随站点分页，单独收起的组头保留一个位置，保证用户仍可展开。
+export function groupPageUnits<T>(rows: GroupItem<T>[]) {
+  type Header = Extract<GroupItem<T>, { kind: 'group' }>
+  let header: Header | undefined
+  const units: { row: GroupItem<T>; header?: Header }[] = []
+  for (const row of rows) {
+    if (row.kind === 'group') {
+      header = row
+      if (row.collapsed) {
+        units.push({ row })
+      }
+    } else {
+      units.push({ row, header: row.grouped ? header : undefined })
+    }
+  }
+  return units
+}
+
+// 跨页的同一分组在每页都有标题。批量勾选组头只影响本页；跨页通过工具栏选择。
+export function groupPageRows<T>(units: ReturnType<typeof groupPageUnits<T>>, isSelected?: (id: string) => boolean): GroupItem<T>[] {
+  const rows: GroupItem<T>[] = []
+  let current: Extract<GroupItem<T>, { kind: 'group' }> | undefined
+  let checked = 0
+  for (const { row, header } of units) {
+    if (header) {
+      if (!current || current.id !== header.id) {
+        current = isSelected ? { ...header, ids: [], count: 0 } : header
+        rows.push(current)
+        checked = 0
+      }
+      if (isSelected) {
+        current.ids.push(row.id)
+        current.count++
+        if (isSelected(row.id)) {
+          checked++
+        }
+        current.checked = checked === current.count
+        current.indeterminate = checked > 0 && !current.checked
+      }
+    }
+    rows.push(row)
+  }
+  return rows
 }
 
 // dropTarget 把悬停位置换算为移动目标：放在分组标题上时移到该分组末尾

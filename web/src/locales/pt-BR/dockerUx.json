@@ -1,0 +1,191 @@
+{
+  "selection": {
+    "clear": "Limpar seleção",
+    "groupSelected": "{count} selecionados",
+    "cleared": "O filtro mudou; {count} seleções foram limpas",
+    "count": "{count} selecionados",
+    "done": "Concluir",
+    "batch": "Seleção múltipla"
+  },
+  "batch": {
+    "titleSelected": "Atualizar contêineres selecionados",
+    "titleAll": "Atualizar todos os atualizáveis",
+    "titleRetry": "Repetir falhas e ignorados",
+    "scopeSelected": "Os {count} contêineres selecionados serão atualizados um a um. Os serviços relacionados ficam brevemente interrompidos; se o novo contêiner não iniciar, o antigo é restaurado.",
+    "scopeAll": "Todos os {count} contêineres atualizáveis serão atualizados um a um. Os serviços relacionados ficam brevemente interrompidos; se o novo contêiner não iniciar, o antigo é restaurado.",
+    "scopeAllOutside": "Todos os {count} contêineres atualizáveis serão atualizados um a um, incluindo {outside} fora do filtro atual. Os serviços relacionados ficam brevemente interrompidos.",
+    "scopeRetry": "Os {count} contêineres que falharam ou foram ignorados da última vez serão atualizados de novo; os IDs originais foram verificados.",
+    "busyNote": "{count} contêineres estão sendo atualizados ou recriados e serão ignorados pelo servidor",
+    "selfTag": "O próprio Gately",
+    "busyTag": "Ocupado",
+    "outsideTag": "Fora do filtro",
+    "lastReason": "Último motivo: {reason}",
+    "rebuiltTitle": "Estes contêineres foram recriados com novo ID. Marque-os novamente para atualizar:",
+    "missing": "{count} contêineres não existem mais e serão ignorados",
+    "confirm": "Atualizar {count}",
+    "nothing": "Nenhum contêiner para atualizar",
+    "changed": "A lista mudou durante a confirmação ({missing} sumiram, {busy} ocupados, {self} com marca própria alterada). Ela foi atualizada; confirme novamente"
+  },
+  "filter": {
+    "moreStates": "Mais estados"
+  },
+  "action": {
+    "exitCode": "Código de saída {code}",
+    "unhealthyHint": "A verificação de saúde está falhando; veja o motivo nos logs e na visão geral",
+    "hintBusy": "O contêiner está sendo atualizado ou recriado; tente mais tarde",
+    "hintOffline": "O mecanismo Docker está indisponível; as ações voltam após reconectar",
+    "hintPending": "A ação anterior ainda está sendo enviada",
+    "restartTitle": "Confirmar reinício",
+    "restartConfirm": "O contêiner {name} será reiniciado; o serviço fica brevemente interrompido.",
+    "projectRestartConfirm": "Os {count} contêineres do projeto Compose {name} (serviços: {services}) serão reiniciados; os serviços ficam brevemente interrompidos.",
+    "pausedTermHint": "O contêiner está pausado: retome-o para usar o terminal e as estatísticas"
+  },
+  "term": {
+    "shell": "Shell",
+    "idle": "Desconectado",
+    "connecting": "Conectando",
+    "connected": "Conectado",
+    "closed": "Desconectado",
+    "failed": "Falha na conexão",
+    "frozen": "Congelado",
+    "newSession": "Novo terminal",
+    "reconnect": "Reconectar",
+    "frozenStopped": "O contêiner não está mais em execução; a entrada do terminal foi congelada.",
+    "frozenGone": "O contêiner não existe mais (pode ter sido recriado); a entrada do terminal foi congelada.",
+    "newSessionLine": "— Nova sessão de terminal: o shell anterior não é restaurado após recarregar ou desconectar —",
+    "closeTitle": "Desconectar terminal do contêiner",
+    "closeConfirm": "Fechar desconecta o terminal do contêiner {name}; programas interativos em execução terminam.",
+    "closeOk": "Desconectar e fechar",
+    "keepOpen": "Continuar usando",
+    "find": "Localizar",
+    "findPrev": "Anterior",
+    "findNext": "Próximo",
+    "findNone": "Nenhum resultado",
+    "fontSmaller": "Texto menor",
+    "fontLarger": "Texto maior",
+    "paste": "Colar",
+    "fullscreen": "Tela cheia",
+    "exitFullscreen": "Sair da tela cheia"
+  },
+  "guard": {
+    "discardMessage": "Descartar as alterações em {target}?",
+    "keepEditing": "Continuar editando",
+    "discard": "Descartar alterações",
+    "replaceSample": "Já existe conteúdo. Inserir o exemplo substitui todo o texto. Substituir?"
+  },
+  "list": {
+    "noMatch": "Nenhum contêiner corresponde ao filtro",
+    "clearFilters": "Limpar filtros",
+    "groupRunning": "Em execução {running}/{total}",
+    "groupProblems": "Problemas {count}",
+    "ungroup": "Não agrupar por projeto",
+    "morePorts": "mais {count}"
+  },
+  "engine": {
+    "stale": "Exibindo a última leitura bem-sucedida de {time}; alterações estão pausadas",
+    "showDetail": "Detalhes técnicos",
+    "hideDetail": "Ocultar detalhes",
+    "copyDetail": "Copiar detalhes"
+  },
+  "logs": {
+    "count": "{total} linhas carregadas",
+    "countMatched": "{matched} correspondências / {total} linhas carregadas",
+    "context": "Ver contexto",
+    "paused": "Acompanhamento pausado · Ver mais recentes",
+    "empty": "O contêiner ainda não tem saída",
+    "noMatch": "Nenhuma linha corresponde a “{keyword}”",
+    "copyResult": "Copiar resultado",
+    "copySelection": "Copiar seleção",
+    "gap": "… {count} linhas ocultas …"
+  },
+  "link": {
+    "gone": "O contêiner não existe mais (pode ter sido recriado). Atualize e tente de novo",
+    "viewLogs": "Ver logs",
+    "openLogs": "Abrir os logs desta instância"
+  },
+  "issue": {
+    "restarting": "O contêiner está reiniciando sem parar",
+    "unhealthy": "A verificação de saúde está falhando",
+    "restarts": "Reiniciado {count} vezes",
+    "exitCode": "Último código de saída {code}",
+    "killed": "Último código de saída 137 (encerrado, ex.: SIGKILL ou limite de memória)"
+  },
+  "port": {
+    "copy": "Copiar mapeamento",
+    "open": "Abrir",
+    "target": "Endereço",
+    "invalid": "Só é possível abrir endereços http ou https",
+    "copyOnly": "Portas UDP ou não publicadas não abrem no navegador; copie o mapeamento",
+    "fromEngine": "Host do mecanismo Docker remoto: {host}",
+    "fromBinding": "Host do endereço vinculado à porta: {host}",
+    "fromPage": "Host do endereço de administração atual: {host}; altere ao passar por proxy reverso ou mecanismo remoto",
+    "loopback": "A porta está vinculada só ao loopback e pode não ser acessível de outros dispositivos"
+  },
+  "rebuild": {
+    "composeOwned": "Este contêiner pertence ao projeto Compose {project}. Uma alteração feita aqui pode ser sobrescrita no próximo deploy do projeto; recomenda-se editar a configuração do projeto.",
+    "editProject": "Editar configuração do projeto",
+    "noChanges": "Nenhuma alteração detectada; o contêiner ainda será recriado com a configuração atual.",
+    "hidden": "Conteúdo oculto",
+    "area": {
+      "image": "Imagem",
+      "ports": "Portas",
+      "mounts": "Montagens",
+      "network": "Rede",
+      "permission": "Permissões",
+      "resources": "Limites de recursos",
+      "env": "Ambiente (só chaves)",
+      "command": "Comando e entrypoint",
+      "labels": "Rótulos",
+      "restart": "Política de reinício",
+      "other": "Outros"
+    },
+    "kind": {
+      "added": "Adicionado",
+      "removed": "Removido",
+      "changed": "Alterado"
+    }
+  },
+  "compose": {
+    "modified": "Alterações não salvas",
+    "cursor": "Linha {line}, coluna {col}",
+    "lintNote": "Só verificação básica; não validado pelo docker compose",
+    "atLine": "Linha {line}: {message}",
+    "lint": {
+      "empty": "A configuração não pode ficar vazia",
+      "tab": "A indentação não pode usar tabulação; use espaços",
+      "noServices": "Nenhuma seção services no nível superior"
+    },
+    "reapply": "Reaplicar a versão salva",
+    "backupNote": "Ao salvar, o arquivo anterior fica como backup .bak; uma falha ao aplicar não restaura o arquivo nem reverte dados dos contêineres.",
+    "applyFailedAsk": "A configuração do projeto {project} foi salva, mas a aplicação falhou: {error}. Reaplicar a versão salva?",
+    "phase": {
+      "saved": "Salvo",
+      "applying": "Salvo, aplicando",
+      "checkFailed": "Salvo, mas não aplicado: {error}",
+      "applyFailed": "Salvo, mas a aplicação falhou: {error}",
+      "notSaved": "Não salvo: {error}",
+      "unknown": "Resultado desconhecido e não foi possível conferir; atualize mais tarde",
+      "applyFailedTitle": "Falha ao aplicar"
+    }
+  },
+  "task": {
+    "entry": "Tarefas",
+    "entryLabel": "Tarefas em segundo plano: {running} em andamento, {failed} com falha",
+    "retry": "Repetir {count}",
+    "stopping": "Parada solicitada",
+    "partial": "Concluído em parte"
+  },
+  "cleanup": {
+    "noRefs": "Nenhum contêiner referencia estes volumes no momento.",
+    "resultDeleted": "{count} excluídos, cerca de {size} liberados",
+    "estimated": " (estimado pelos tamanhos antes da limpeza)",
+    "skip": {
+      "inUse": "{name}: passou a ser usado por um contêiner durante a confirmação; ignorado",
+      "gone": "{name}: não existe mais; ignorado"
+    },
+    "failedItem": "{name}: falha ao excluir ({error})",
+    "globalImages": "É uma limpeza de todo o mecanismo: exclui todas as imagens órfãs, não só as da lista ou do filtro atuais (cerca de {count}, {size} pela lista).",
+    "globalNetworks": "É uma limpeza de todo o mecanismo: exclui todas as redes personalizadas sem contêineres; redes internas são mantidas (cerca de {count} pela lista).",
+    "globalScope": "É uma limpeza de todo o mecanismo e não se limita aos objetos mostrados nesta página."
+  }
+}

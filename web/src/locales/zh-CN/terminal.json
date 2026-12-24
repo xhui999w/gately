@@ -14,7 +14,9 @@
     "next": "下一个",
     "closeSearch": "关闭搜索",
     "emptyTitle": "选择一个连接开始会话",
-    "emptyHint": "点击「连接」或双击连接项；会话在服务端保留时，可从「会话列表」找回"
+    "emptyHint": "点击「连接」或双击连接项；会话在服务端保留时，可从「会话列表」找回",
+    "showConns": "展开连接栏",
+    "hideConns": "收起连接栏"
   },
   "msg": {
     "connDisabled": "该连接已停用",
@@ -39,7 +41,13 @@
     "splitMax": "分屏最多 {max} 个窗格，已替换当前窗格",
     "multilineTitle": "粘贴多行内容",
     "multilineConfirm": "要粘贴的内容有 {count} 行，当前程序会逐行执行。确定粘贴？",
-    "multilinePaste": "粘贴"
+    "multilinePaste": "粘贴",
+    "splitReplaced": "分屏最多 {max} 格，已替换窗格「{title}」",
+    "targetChanged": "目标会话已切换、重连或未连接，已取消发送",
+    "multilineTarget": "将向「{title}」粘贴 {count} 行内容，当前程序会逐行执行。确定粘贴？",
+    "shortcutMulti": "快捷命令「{name}」有 {count} 行，将发送到「{title}」。行间换行会让每一行依次执行（即使未勾选发送回车）。确定发送？",
+    "shortcutMultiTitle": "发送多行命令",
+    "shortcutSend": "发送"
   },
   "toolbar": {
     "sftp": "文件管理（SFTP）",
@@ -68,7 +76,9 @@
     "copyMobile": "选择并复制",
     "fontIncWithSize": "增大字号（{size}）",
     "themeItem": "配色：{name}",
-    "clips": "剪贴板记录"
+    "clips": "剪贴板记录",
+    "moreTools": "更多工具",
+    "searchContent": "搜索终端内容"
   },
   "tabs": {
     "menu": "标签菜单",
@@ -82,7 +92,8 @@
     "close": "关闭标签",
     "newSession": "新建会话",
     "noConns": "暂无连接",
-    "remarkTip": "备注：{remark}"
+    "remarkTip": "备注：{remark}",
+    "index": "全部标签（{count}）"
   },
   "pane": {
     "connecting": "连接中…",
@@ -95,7 +106,8 @@
     "failed": "连接失败或被服务端拒绝",
     "endedReason": "会话已结束：{reason}",
     "retryGiveUp": "多次重连失败，已停止自动重连",
-    "sessionGone": "会话已不存在（可能已超时或被结束）"
+    "sessionGone": "会话已不存在（可能已超时或被结束）",
+    "retryNow": "立即重试"
   },
   "keybar": {
     "shortcuts": "快捷命令",
@@ -218,5 +230,53 @@
     "lines": "{count} 行",
     "remove": "删除",
     "empty": "在终端里复制或粘贴过的内容会显示在这里，仅保存在当前标签页"
+  },
+  "switcher": {
+    "title": "会话（{count}）",
+    "manage": "管理会话",
+    "search": "搜索名称、地址或备注",
+    "noMatch": "没有匹配的会话",
+    "add": "新建会话",
+    "close": "关闭 {title}",
+    "openLabel": "当前会话 {title}，第 {index} 个，共 {count} 个，点击切换",
+    "status": {
+      "connecting": "连接中",
+      "connected": "已连接",
+      "reconnecting": "重连中",
+      "closed": "已断开",
+      "ended": "已结束"
+    }
+  },
+  "welcome": {
+    "title": "还没有终端连接",
+    "desc": "添加一台 SSH 主机即可在浏览器里登录，也支持 Telnet 与本机 Shell。",
+    "readonly": "只读账号可以查看连接与会话，不能打开终端。",
+    "addSsh": "添加 SSH 连接",
+    "other": "其他连接方式"
+  },
+  "cont": {
+    "title": "继续会话",
+    "hint": "浏览器断开后仍在服务器上保留的会话",
+    "lastActive": "最近活动 {time}",
+    "attached": "另有 {count} 个客户端附着",
+    "resume": "继续",
+    "create": "新建会话",
+    "newSession": "新建会话"
+  },
+  "close": {
+    "title": "关闭标签",
+    "endConfirm": "会话保留时间为 0：关闭「{title}」后会话立即结束，正在运行的程序会被终止。",
+    "unknownConfirm": "读不到会话保留设置。关闭「{title}」后会话可能立即结束，正在运行的程序可能被终止。",
+    "confirm": "关闭",
+    "kept": "已关闭「{title}」，会话在断开后最多保留 {minutes} 分钟（空闲超时、服务重启或远端退出会提前结束）。",
+    "recover": "找回",
+    "recoverGone": "会话已不存在（可能已超时或被结束），无法找回",
+    "killConfirm": "结束会话「{title}」？所有附着的客户端（包括其他浏览器）都会断开，运行中的程序会被终止。",
+    "killButton": "结束会话"
+  },
+  "sc": {
+    "fill": "填入",
+    "enter": "发送并回车",
+    "multi": "{count} 行，逐行执行"
   }
 }

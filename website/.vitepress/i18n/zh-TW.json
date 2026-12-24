@@ -60,10 +60,12 @@
       "modules/nettools": "網路診斷",
       "modules/notify": "通知中心",
       "modules/perf": "效能監控",
+      "modules/uptime": "可用性監控",
       "modules/backup": "設定備份",
       "modules/tools": "檔案與維運工具",
       "guide/security": "安全模型與隱私承諾",
       "guide/audit": "稽核與設定歷史",
+      "guide/timeline": "故障時間線與實例收藏",
       "guide/hardening": "強化建議",
       "guide/verify": "驗證發佈檔案",
       "reference/api": "API 權杖與 OpenAPI",
@@ -99,8 +101,8 @@
   "home": {
     "pill": "開源免費 · Apache-2.0",
     "announce": {
-      "text": "v0.7.7 發佈：Tailscale Serve / Funnel、DHCPv6 租約 DDNS、全域內網網段 →",
-      "link": "/zh-TW/news/v0.7.7"
+      "text": "v0.8.0 發佈：執行日誌全面改造、Docker 與 Web 終端機體驗重做、介面精修 →",
+      "link": "/zh-TW/news/v0.8.0"
     },
     "titleLine1": "自架服務的統一入口",
     "titleLine2": "反向代理、憑證、動態網域、穿透、WAF 與封鎖，一個程式",

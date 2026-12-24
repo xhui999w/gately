@@ -163,17 +163,28 @@
       "title": "パフォーマンス監視",
       "desc": "パフォーマンス推移としきい値アラート"
     },
+    "uptime": {
+      "title": "稼働監視",
+      "desc": "対象の稼働状況と遅延を監視"
+    },
     "logsHub": {
       "title": "ログ"
     },
     "logs": {
-      "title": "システムログ"
+      "title": "実行ログ"
     },
     "audit": {
       "title": "監査ログ"
     },
     "history": {
       "title": "設定履歴"
+    },
+    "timeline": {
+      "title": "障害タイムライン"
+    },
+    "instances": {
+      "title": "インスタンスのお気に入り",
+      "desc": "他の Gately インスタンスをお気に入りに登録してワンクリックで開く"
     },
     "apiTokens": {
       "title": "API トークン"

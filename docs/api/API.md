@@ -59,6 +59,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `notify` | 通知中心 | `notify:read`、`notify:write` |
 | `ntfy` | ntfy | `ntfy:read`、`ntfy:write` |
 | `perf` | 性能监控 | `perf:read`、`perf:write` |
+| `uptime` | 可用性监控 | `uptime:read`、`uptime:write` |
 | `nettools` | 网络诊断 | `nettools:read`、`nettools:write` |
 | `backup` | 配置备份 | `backup:read`、`backup:write` |
 | `status` | 系统状态 | `status:read` |
@@ -66,6 +67,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `metrics` | 监控指标（Prometheus） | `metrics:read` |
 | `import` | Lucky 配置导入 | `import:write` |
 | `fileusers` | 文件服务共享用户 | `fileusers:read`、`fileusers:write` |
+| `dnscreds` | DNS 服务商凭据 | `dnscreds:read`、`dnscreds:write` |
 
 通配写法：`*:read` 表示全部模块只读，`*:write` 或 `*` 表示全部模块读写。
 
@@ -76,6 +78,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/portforward/logs` | `portforward:read` | 查看模块运行日志 |
 | GET | `/api/portforward/logs/sources` | `portforward:read` | 列出模块日志的全部来源 |
 | GET | `/api/portforward/logs/export` | `portforward:read` | 导出模块运行日志 |
+| GET | `/api/portforward/logs/context` | `portforward:read` | 查看模块日志的前后文 |
+| GET | `/api/portforward/logs/stats` | `portforward:read` | 模块日志异常概览 |
+| GET | `/api/portforward/logs/debug` | `portforward:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/portforward/logs/debug` | `portforward:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/portforward/logs/debug` | `portforward:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/portforward/logs` | `portforward:write` | 清空模块运行日志 |
 | GET | `/api/portforward/rules` | `portforward:read` | 获取端口转发规则列表 |
 | POST | `/api/portforward/rules` | `portforward:write` | 新增端口转发规则 |
@@ -97,6 +104,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/protoroute/logs` | `protoroute:read` | 查看模块运行日志 |
 | GET | `/api/protoroute/logs/sources` | `protoroute:read` | 列出模块日志的全部来源 |
 | GET | `/api/protoroute/logs/export` | `protoroute:read` | 导出模块运行日志 |
+| GET | `/api/protoroute/logs/context` | `protoroute:read` | 查看模块日志的前后文 |
+| GET | `/api/protoroute/logs/stats` | `protoroute:read` | 模块日志异常概览 |
+| GET | `/api/protoroute/logs/debug` | `protoroute:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/protoroute/logs/debug` | `protoroute:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/protoroute/logs/debug` | `protoroute:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/protoroute/logs` | `protoroute:write` | 清空模块运行日志 |
 | GET | `/api/protoroute/rules` | `protoroute:read` | 获取协议分流规则列表 |
 | POST | `/api/protoroute/rules` | `protoroute:write` | 新增协议分流规则 |
@@ -118,6 +130,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/ddns/logs` | `ddns:read` | 查看模块运行日志 |
 | GET | `/api/ddns/logs/sources` | `ddns:read` | 列出模块日志的全部来源 |
 | GET | `/api/ddns/logs/export` | `ddns:read` | 导出模块运行日志 |
+| GET | `/api/ddns/logs/context` | `ddns:read` | 查看模块日志的前后文 |
+| GET | `/api/ddns/logs/stats` | `ddns:read` | 模块日志异常概览 |
+| GET | `/api/ddns/logs/debug` | `ddns:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/ddns/logs/debug` | `ddns:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/ddns/logs/debug` | `ddns:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/ddns/logs` | `ddns:write` | 清空模块运行日志 |
 | GET | `/api/ddns/tasks` | `ddns:read` | 获取DDNS 任务列表 |
 | POST | `/api/ddns/tasks` | `ddns:write` | 新增DDNS 任务 |
@@ -150,6 +167,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/stun/logs` | `stun:read` | 查看模块运行日志 |
 | GET | `/api/stun/logs/sources` | `stun:read` | 列出模块日志的全部来源 |
 | GET | `/api/stun/logs/export` | `stun:read` | 导出模块运行日志 |
+| GET | `/api/stun/logs/context` | `stun:read` | 查看模块日志的前后文 |
+| GET | `/api/stun/logs/stats` | `stun:read` | 模块日志异常概览 |
+| GET | `/api/stun/logs/debug` | `stun:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/stun/logs/debug` | `stun:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/stun/logs/debug` | `stun:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/stun/logs` | `stun:write` | 清空模块运行日志 |
 | GET | `/api/stun/rules` | `stun:read` | 获取STUN 规则列表 |
 | POST | `/api/stun/rules` | `stun:write` | 新增STUN 规则 |
@@ -174,6 +196,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/tailscale/logs` | `tailscale:read` | 查看模块运行日志 |
 | GET | `/api/tailscale/logs/sources` | `tailscale:read` | 列出模块日志的全部来源 |
 | GET | `/api/tailscale/logs/export` | `tailscale:read` | 导出模块运行日志 |
+| GET | `/api/tailscale/logs/context` | `tailscale:read` | 查看模块日志的前后文 |
+| GET | `/api/tailscale/logs/stats` | `tailscale:read` | 模块日志异常概览 |
+| GET | `/api/tailscale/logs/debug` | `tailscale:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/tailscale/logs/debug` | `tailscale:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/tailscale/logs/debug` | `tailscale:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/tailscale/logs` | `tailscale:write` | 清空模块运行日志 |
 | GET | `/api/tailscale/instances` | `tailscale:read` | 获取Tailscale 实例列表 |
 | POST | `/api/tailscale/instances` | `tailscale:write` | 新增 Tailscale 实例 |
@@ -209,6 +236,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/netbird/logs` | `netbird:read` | 查看模块运行日志 |
 | GET | `/api/netbird/logs/sources` | `netbird:read` | 列出模块日志的全部来源 |
 | GET | `/api/netbird/logs/export` | `netbird:read` | 导出模块运行日志 |
+| GET | `/api/netbird/logs/context` | `netbird:read` | 查看模块日志的前后文 |
+| GET | `/api/netbird/logs/stats` | `netbird:read` | 模块日志异常概览 |
+| GET | `/api/netbird/logs/debug` | `netbird:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/netbird/logs/debug` | `netbird:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/netbird/logs/debug` | `netbird:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/netbird/logs` | `netbird:write` | 清空模块运行日志 |
 | GET | `/api/netbird/instances` | `netbird:read` | 获取NetBird 实例列表 |
 | POST | `/api/netbird/instances` | `netbird:write` | 新增 NetBird 实例 |
@@ -242,6 +274,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/easytier/logs` | `easytier:read` | 查看模块运行日志 |
 | GET | `/api/easytier/logs/sources` | `easytier:read` | 列出模块日志的全部来源 |
 | GET | `/api/easytier/logs/export` | `easytier:read` | 导出模块运行日志 |
+| GET | `/api/easytier/logs/context` | `easytier:read` | 查看模块日志的前后文 |
+| GET | `/api/easytier/logs/stats` | `easytier:read` | 模块日志异常概览 |
+| GET | `/api/easytier/logs/debug` | `easytier:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/easytier/logs/debug` | `easytier:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/easytier/logs/debug` | `easytier:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/easytier/logs` | `easytier:write` | 清空模块运行日志 |
 | GET | `/api/easytier/instances` | `easytier:read` | 获取EasyTier 实例列表 |
 | POST | `/api/easytier/instances` | `easytier:write` | 新增 EasyTier 实例 |
@@ -274,6 +311,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/wireguard/logs` | `wireguard:read` | 查看模块运行日志 |
 | GET | `/api/wireguard/logs/sources` | `wireguard:read` | 列出模块日志的全部来源 |
 | GET | `/api/wireguard/logs/export` | `wireguard:read` | 导出模块运行日志 |
+| GET | `/api/wireguard/logs/context` | `wireguard:read` | 查看模块日志的前后文 |
+| GET | `/api/wireguard/logs/stats` | `wireguard:read` | 模块日志异常概览 |
+| GET | `/api/wireguard/logs/debug` | `wireguard:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/wireguard/logs/debug` | `wireguard:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/wireguard/logs/debug` | `wireguard:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/wireguard/logs` | `wireguard:write` | 清空模块运行日志 |
 | GET | `/api/wireguard/instances` | `wireguard:read` | 获取WireGuard 网卡列表 |
 | POST | `/api/wireguard/instances` | `wireguard:write` | 新增 WireGuard 网卡 |
@@ -301,6 +343,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/frp/logs` | `frp:read` | 查看模块运行日志 |
 | GET | `/api/frp/logs/sources` | `frp:read` | 列出模块日志的全部来源 |
 | GET | `/api/frp/logs/export` | `frp:read` | 导出模块运行日志 |
+| GET | `/api/frp/logs/context` | `frp:read` | 查看模块日志的前后文 |
+| GET | `/api/frp/logs/stats` | `frp:read` | 模块日志异常概览 |
+| GET | `/api/frp/logs/debug` | `frp:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/frp/logs/debug` | `frp:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/frp/logs/debug` | `frp:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/frp/logs` | `frp:write` | 清空模块运行日志 |
 | GET | `/api/frp/clients` | `frp:read` | 获取frp 客户端列表 |
 | POST | `/api/frp/clients` | `frp:write` | 新增frp 客户端 |
@@ -357,6 +404,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/cloudflared/logs` | `cloudflared:read` | 查看模块运行日志 |
 | GET | `/api/cloudflared/logs/sources` | `cloudflared:read` | 列出模块日志的全部来源 |
 | GET | `/api/cloudflared/logs/export` | `cloudflared:read` | 导出模块运行日志 |
+| GET | `/api/cloudflared/logs/context` | `cloudflared:read` | 查看模块日志的前后文 |
+| GET | `/api/cloudflared/logs/stats` | `cloudflared:read` | 模块日志异常概览 |
+| GET | `/api/cloudflared/logs/debug` | `cloudflared:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/cloudflared/logs/debug` | `cloudflared:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/cloudflared/logs/debug` | `cloudflared:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/cloudflared/logs` | `cloudflared:write` | 清空模块运行日志 |
 | GET | `/api/cloudflared/tunnels` | `cloudflared:read` | 获取Cloudflare 隧道列表 |
 | POST | `/api/cloudflared/tunnels` | `cloudflared:write` | 新增Cloudflare 隧道 |
@@ -389,6 +441,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/ssl/logs` | `ssl:read` | 查看模块运行日志 |
 | GET | `/api/ssl/logs/sources` | `ssl:read` | 列出模块日志的全部来源 |
 | GET | `/api/ssl/logs/export` | `ssl:read` | 导出模块运行日志 |
+| GET | `/api/ssl/logs/context` | `ssl:read` | 查看模块日志的前后文 |
+| GET | `/api/ssl/logs/stats` | `ssl:read` | 模块日志异常概览 |
+| GET | `/api/ssl/logs/debug` | `ssl:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/ssl/logs/debug` | `ssl:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/ssl/logs/debug` | `ssl:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/ssl/logs` | `ssl:write` | 清空模块运行日志 |
 | GET | `/api/ssl/certs` | `ssl:read` | 获取证书列表 |
 | POST | `/api/ssl/certs` | `ssl:write` | 新增证书 |
@@ -418,6 +475,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/waf/logs` | `waf:read` | 查看模块运行日志 |
 | GET | `/api/waf/logs/sources` | `waf:read` | 列出模块日志的全部来源 |
 | GET | `/api/waf/logs/export` | `waf:read` | 导出模块运行日志 |
+| GET | `/api/waf/logs/context` | `waf:read` | 查看模块日志的前后文 |
+| GET | `/api/waf/logs/stats` | `waf:read` | 模块日志异常概览 |
+| GET | `/api/waf/logs/debug` | `waf:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/waf/logs/debug` | `waf:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/waf/logs/debug` | `waf:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/waf/logs` | `waf:write` | 清空模块运行日志 |
 | GET | `/api/waf/instances` | `waf:read` | 获取WAF 实例列表 |
 | POST | `/api/waf/instances` | `waf:write` | 新增WAF 实例 |
@@ -440,6 +502,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/webservice/logs` | `webservice:read` | 查看模块运行日志 |
 | GET | `/api/webservice/logs/sources` | `webservice:read` | 列出模块日志的全部来源 |
 | GET | `/api/webservice/logs/export` | `webservice:read` | 导出模块运行日志 |
+| GET | `/api/webservice/logs/context` | `webservice:read` | 查看模块日志的前后文 |
+| GET | `/api/webservice/logs/stats` | `webservice:read` | 模块日志异常概览 |
+| GET | `/api/webservice/logs/debug` | `webservice:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/webservice/logs/debug` | `webservice:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/webservice/logs/debug` | `webservice:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/webservice/logs` | `webservice:write` | 清空模块运行日志 |
 | GET | `/api/webservice/listeners` | `webservice:read` | 获取Web 服务监听列表 |
 | POST | `/api/webservice/listeners` | `webservice:write` | 新增Web 服务监听 |
@@ -499,6 +566,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/webservice/stats` | `webservice:read` | 站点分钟级统计（?listener=&site=&minutes=） |
 | GET | `/api/webservice/metrics` | `webservice:read` | Prometheus 文本格式指标 |
 | GET | `/api/webservice/topology` | `webservice:read` | Web 服务拓扑视图快照 |
+| GET | `/api/webservice/route-match` | `webservice:read` | 请求路由试匹配：给定访问地址（?url=&method=&listener=&ip=），返回会进入的监听、站点、路径规则与原因；结果取自运行中的监听，与实际处理一致，依赖访客地址、登录状态等的环节标为运行时决定 |
+| GET | `/api/webservice/cert-impact` | `webservice:read,ssl:read` | 证书变更影响（?cert=证书key）：列出当前由该证书提供 HTTPS 的站点域名，以及删除或停用它之后握手会改用的证书（没有替代时为空） |
+| GET | `/api/webservice/site-templates` | `webservice:read` | 以现有站点为模板：列出反向代理站点可沿用的设置（site，结构与站点配置相同），去掉 key、名称、域名、后端、备注、账号密码、分享链接、分路径、按用户分流、出站代理、站点图标与放行入口；omitted 为该站点设置了但模板未带上的字段 |
 | GET | `/api/webservice/visitors` | `webservice:read` | 访客审计列表 |
 | GET | `/api/webservice/visitors/detail` | `webservice:read` | 单个访客的审计记录 |
 | POST | `/api/webservice/visitors/delete` | `webservice:write` | 删除访客审计记录 |
@@ -510,6 +580,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/webservice/loginpage` | `webservice:read` | 读取网页认证页面（登录、修改密码、Passkey 管理）的外观设置与内置样式列表 |
 | PUT | `/api/webservice/loginpage` | `webservice:write` | 保存网页认证页面的外观：样式、主色、背景图、Logo、标题、说明、页脚标识与自定义 CSS |
 | POST | `/api/webservice/loginpage/preview` | `webservice:write` | 按（可以尚未保存的）外观设置生成登录页预览，styles 为空时生成默认样式与全部内置样式 |
+| POST | `/api/webservice/diagnose` | `webservice:write` | 站点体检 |
 | GET | `/api/webservice/connections` | `webservice:read` | 站点进行中的请求与最近结束的长请求（?listener=&site=&q=） |
 | POST | `/api/webservice/connections/close` | `webservice:write` | 断开站点的一个进行中请求，可同时封禁其来源地址（banSeconds 为 -1 表示永久） |
 | GET | `/api/webservice/bans` | `webservice:read` | 当前被封禁的 IP |
@@ -527,6 +598,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/guard/logs` | `guard:read` | 查看模块运行日志 |
 | GET | `/api/guard/logs/sources` | `guard:read` | 列出模块日志的全部来源 |
 | GET | `/api/guard/logs/export` | `guard:read` | 导出模块运行日志 |
+| GET | `/api/guard/logs/context` | `guard:read` | 查看模块日志的前后文 |
+| GET | `/api/guard/logs/stats` | `guard:read` | 模块日志异常概览 |
+| GET | `/api/guard/logs/debug` | `guard:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/guard/logs/debug` | `guard:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/guard/logs/debug` | `guard:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/guard/logs` | `guard:write` | 清空模块运行日志 |
 | GET | `/api/guard/jails` | `guard:read` | 获取入侵防护规则列表 |
 | POST | `/api/guard/jails` | `guard:write` | 新增入侵防护规则 |
@@ -555,6 +631,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/knock/logs` | `knock:read` | 查看模块运行日志 |
 | GET | `/api/knock/logs/sources` | `knock:read` | 列出模块日志的全部来源 |
 | GET | `/api/knock/logs/export` | `knock:read` | 导出模块运行日志 |
+| GET | `/api/knock/logs/context` | `knock:read` | 查看模块日志的前后文 |
+| GET | `/api/knock/logs/stats` | `knock:read` | 模块日志异常概览 |
+| GET | `/api/knock/logs/debug` | `knock:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/knock/logs/debug` | `knock:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/knock/logs/debug` | `knock:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/knock/logs` | `knock:write` | 清空模块运行日志 |
 | GET | `/api/knock/rules` | `knock:read` | 获取端口敲门规则列表 |
 | POST | `/api/knock/rules` | `knock:write` | 新增端口敲门规则 |
@@ -580,6 +661,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/wol/logs` | `wol:read` | 查看模块运行日志 |
 | GET | `/api/wol/logs/sources` | `wol:read` | 列出模块日志的全部来源 |
 | GET | `/api/wol/logs/export` | `wol:read` | 导出模块运行日志 |
+| GET | `/api/wol/logs/context` | `wol:read` | 查看模块日志的前后文 |
+| GET | `/api/wol/logs/stats` | `wol:read` | 模块日志异常概览 |
+| GET | `/api/wol/logs/debug` | `wol:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/wol/logs/debug` | `wol:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/wol/logs/debug` | `wol:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/wol/logs` | `wol:write` | 清空模块运行日志 |
 | GET | `/api/wol/devices` | `wol:read` | 获取唤醒设备列表 |
 | POST | `/api/wol/devices` | `wol:write,webterminal:write` | 新增唤醒设备 |
@@ -615,6 +701,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/webterminal/logs` | `webterminal:read` | 查看模块运行日志 |
 | GET | `/api/webterminal/logs/sources` | `webterminal:read` | 列出模块日志的全部来源 |
 | GET | `/api/webterminal/logs/export` | `webterminal:read` | 导出模块运行日志 |
+| GET | `/api/webterminal/logs/context` | `webterminal:read` | 查看模块日志的前后文 |
+| GET | `/api/webterminal/logs/stats` | `webterminal:read` | 模块日志异常概览 |
+| GET | `/api/webterminal/logs/debug` | `webterminal:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/webterminal/logs/debug` | `webterminal:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/webterminal/logs/debug` | `webterminal:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/webterminal/logs` | `webterminal:write` | 清空模块运行日志 |
 | GET | `/api/webterminal/connections` | `webterminal:read` | 获取终端连接列表 |
 | POST | `/api/webterminal/connections` | `webterminal:write` | 新增终端连接 |
@@ -684,6 +775,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/cron/logs` | `cron:read` | 查看模块运行日志 |
 | GET | `/api/cron/logs/sources` | `cron:read` | 列出模块日志的全部来源 |
 | GET | `/api/cron/logs/export` | `cron:read` | 导出模块运行日志 |
+| GET | `/api/cron/logs/context` | `cron:read` | 查看模块日志的前后文 |
+| GET | `/api/cron/logs/stats` | `cron:read` | 模块日志异常概览 |
+| GET | `/api/cron/logs/debug` | `cron:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/cron/logs/debug` | `cron:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/cron/logs/debug` | `cron:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/cron/logs` | `cron:write` | 清空模块运行日志 |
 | GET | `/api/cron/tasks` | `cron:read` | 获取计划任务列表 |
 | POST | `/api/cron/tasks` | `cron:write` | 新增计划任务 |
@@ -706,6 +802,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/docker/logs` | `docker:read` | 查看模块运行日志 |
 | GET | `/api/docker/logs/sources` | `docker:read` | 列出模块日志的全部来源 |
 | GET | `/api/docker/logs/export` | `docker:read` | 导出模块运行日志 |
+| GET | `/api/docker/logs/context` | `docker:read` | 查看模块日志的前后文 |
+| GET | `/api/docker/logs/stats` | `docker:read` | 模块日志异常概览 |
+| GET | `/api/docker/logs/debug` | `docker:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/docker/logs/debug` | `docker:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/docker/logs/debug` | `docker:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/docker/logs` | `docker:write` | 清空模块运行日志 |
 | GET | `/api/docker/tasks` | `docker:read` | 列出后台任务 |
 | GET | `/api/docker/tasks/{id}` | `docker:read` | 查看后台任务进度与输出 |
@@ -780,6 +881,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/webdav/logs` | `webdav:read` | 查看模块运行日志 |
 | GET | `/api/webdav/logs/sources` | `webdav:read` | 列出模块日志的全部来源 |
 | GET | `/api/webdav/logs/export` | `webdav:read` | 导出模块运行日志 |
+| GET | `/api/webdav/logs/context` | `webdav:read` | 查看模块日志的前后文 |
+| GET | `/api/webdav/logs/stats` | `webdav:read` | 模块日志异常概览 |
+| GET | `/api/webdav/logs/debug` | `webdav:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/webdav/logs/debug` | `webdav:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/webdav/logs/debug` | `webdav:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/webdav/logs` | `webdav:write` | 清空模块运行日志 |
 | GET | `/api/webdav/settings` | `webdav:read` | 读取 WebDAV 设置 |
 | GET | `/api/webdav/settings/secrets` | `webdav:write` | 查看本地用户密码明文 |
@@ -794,6 +900,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/ftp/logs` | `ftp:read` | 查看模块运行日志 |
 | GET | `/api/ftp/logs/sources` | `ftp:read` | 列出模块日志的全部来源 |
 | GET | `/api/ftp/logs/export` | `ftp:read` | 导出模块运行日志 |
+| GET | `/api/ftp/logs/context` | `ftp:read` | 查看模块日志的前后文 |
+| GET | `/api/ftp/logs/stats` | `ftp:read` | 模块日志异常概览 |
+| GET | `/api/ftp/logs/debug` | `ftp:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/ftp/logs/debug` | `ftp:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/ftp/logs/debug` | `ftp:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/ftp/logs` | `ftp:write` | 清空模块运行日志 |
 | GET | `/api/ftp/settings` | `ftp:read` | 读取 FTP 设置 |
 | GET | `/api/ftp/settings/secrets` | `ftp:write` | 查看本地用户密码明文 |
@@ -808,6 +919,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/smb/logs` | `smb:read` | 查看模块运行日志 |
 | GET | `/api/smb/logs/sources` | `smb:read` | 列出模块日志的全部来源 |
 | GET | `/api/smb/logs/export` | `smb:read` | 导出模块运行日志 |
+| GET | `/api/smb/logs/context` | `smb:read` | 查看模块日志的前后文 |
+| GET | `/api/smb/logs/stats` | `smb:read` | 模块日志异常概览 |
+| GET | `/api/smb/logs/debug` | `smb:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/smb/logs/debug` | `smb:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/smb/logs/debug` | `smb:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/smb/logs` | `smb:write` | 清空模块运行日志 |
 | GET | `/api/smb/settings` | `smb:read` | 读取 SMB 设置 |
 | GET | `/api/smb/settings/secrets` | `smb:write` | 查看本地用户密码明文 |
@@ -822,6 +938,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/filebrowser/logs` | `filebrowser:read` | 查看模块运行日志 |
 | GET | `/api/filebrowser/logs/sources` | `filebrowser:read` | 列出模块日志的全部来源 |
 | GET | `/api/filebrowser/logs/export` | `filebrowser:read` | 导出模块运行日志 |
+| GET | `/api/filebrowser/logs/context` | `filebrowser:read` | 查看模块日志的前后文 |
+| GET | `/api/filebrowser/logs/stats` | `filebrowser:read` | 模块日志异常概览 |
+| GET | `/api/filebrowser/logs/debug` | `filebrowser:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/filebrowser/logs/debug` | `filebrowser:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/filebrowser/logs/debug` | `filebrowser:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/filebrowser/logs` | `filebrowser:write` | 清空模块运行日志 |
 | GET | `/api/filebrowser/instances` | `filebrowser:read` | 获取File Browser 实例列表 |
 | POST | `/api/filebrowser/instances` | `filebrowser:write` | 新增File Browser 实例 |
@@ -852,6 +973,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/storage/logs` | `storage:read` | 查看模块运行日志 |
 | GET | `/api/storage/logs/sources` | `storage:read` | 列出模块日志的全部来源 |
 | GET | `/api/storage/logs/export` | `storage:read` | 导出模块运行日志 |
+| GET | `/api/storage/logs/context` | `storage:read` | 查看模块日志的前后文 |
+| GET | `/api/storage/logs/stats` | `storage:read` | 模块日志异常概览 |
+| GET | `/api/storage/logs/debug` | `storage:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/storage/logs/debug` | `storage:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/storage/logs/debug` | `storage:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/storage/logs` | `storage:write` | 清空模块运行日志 |
 | GET | `/api/storage/mounts` | `storage:read` | 获取存储挂载列表 |
 | POST | `/api/storage/mounts` | `storage:write` | 新增存储挂载 |
@@ -878,6 +1004,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/rclone/logs` | `rclone:read` | 查看模块运行日志 |
 | GET | `/api/rclone/logs/sources` | `rclone:read` | 列出模块日志的全部来源 |
 | GET | `/api/rclone/logs/export` | `rclone:read` | 导出模块运行日志 |
+| GET | `/api/rclone/logs/context` | `rclone:read` | 查看模块日志的前后文 |
+| GET | `/api/rclone/logs/stats` | `rclone:read` | 模块日志异常概览 |
+| GET | `/api/rclone/logs/debug` | `rclone:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/rclone/logs/debug` | `rclone:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/rclone/logs/debug` | `rclone:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/rclone/logs` | `rclone:write` | 清空模块运行日志 |
 | GET | `/api/rclone/mounts` | `rclone:read` | 获取条目列表 |
 | POST | `/api/rclone/mounts` | `rclone:write` | 新增条目 |
@@ -908,6 +1039,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/notify/logs` | `notify:read` | 查看模块运行日志 |
 | GET | `/api/notify/logs/sources` | `notify:read` | 列出模块日志的全部来源 |
 | GET | `/api/notify/logs/export` | `notify:read` | 导出模块运行日志 |
+| GET | `/api/notify/logs/context` | `notify:read` | 查看模块日志的前后文 |
+| GET | `/api/notify/logs/stats` | `notify:read` | 模块日志异常概览 |
+| GET | `/api/notify/logs/debug` | `notify:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/notify/logs/debug` | `notify:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/notify/logs/debug` | `notify:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/notify/logs` | `notify:write` | 清空模块运行日志 |
 | GET | `/api/notify/channels` | `notify:read` | 获取通知渠道列表 |
 | POST | `/api/notify/channels` | `notify:write` | 新增通知渠道 |
@@ -946,6 +1082,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/ntfy/logs` | `ntfy:read` | 查看模块运行日志 |
 | GET | `/api/ntfy/logs/sources` | `ntfy:read` | 列出模块日志的全部来源 |
 | GET | `/api/ntfy/logs/export` | `ntfy:read` | 导出模块运行日志 |
+| GET | `/api/ntfy/logs/context` | `ntfy:read` | 查看模块日志的前后文 |
+| GET | `/api/ntfy/logs/stats` | `ntfy:read` | 模块日志异常概览 |
+| GET | `/api/ntfy/logs/debug` | `ntfy:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/ntfy/logs/debug` | `ntfy:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/ntfy/logs/debug` | `ntfy:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/ntfy/logs` | `ntfy:write` | 清空模块运行日志 |
 | GET | `/api/ntfy/server` | `ntfy:read` | 读取 ntfy 服务配置与运行状态 |
 | PUT | `/api/ntfy/server` | `ntfy:write` | 保存 ntfy 服务配置并按需启停 |
@@ -968,6 +1109,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/perf/logs` | `perf:read` | 查看模块运行日志 |
 | GET | `/api/perf/logs/sources` | `perf:read` | 列出模块日志的全部来源 |
 | GET | `/api/perf/logs/export` | `perf:read` | 导出模块运行日志 |
+| GET | `/api/perf/logs/context` | `perf:read` | 查看模块日志的前后文 |
+| GET | `/api/perf/logs/stats` | `perf:read` | 模块日志异常概览 |
+| GET | `/api/perf/logs/debug` | `perf:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/perf/logs/debug` | `perf:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/perf/logs/debug` | `perf:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/perf/logs` | `perf:write` | 清空模块运行日志 |
 | GET | `/api/perf/rules` | `perf:read` | 获取性能告警规则列表 |
 | POST | `/api/perf/rules` | `perf:write` | 新增性能告警规则 |
@@ -985,6 +1131,46 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/perf/alerts` | `perf:read` | 进行中的告警（计时中与已触发） |
 | GET | `/api/perf/processes` | `perf:read` | 托管进程（frpc、tailscaled 等）当前与最近约 60 秒的资源占用 |
 
+## 可用性监控
+
+| 方法 | 路径 | 所需权限 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/api/uptime/logs` | `uptime:read` | 查看模块运行日志 |
+| GET | `/api/uptime/logs/sources` | `uptime:read` | 列出模块日志的全部来源 |
+| GET | `/api/uptime/logs/export` | `uptime:read` | 导出模块运行日志 |
+| GET | `/api/uptime/logs/context` | `uptime:read` | 查看模块日志的前后文 |
+| GET | `/api/uptime/logs/stats` | `uptime:read` | 模块日志异常概览 |
+| GET | `/api/uptime/logs/debug` | `uptime:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/uptime/logs/debug` | `uptime:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/uptime/logs/debug` | `uptime:write` | 结束模块日志的临时调试 |
+| DELETE | `/api/uptime/logs` | `uptime:write` | 清空模块运行日志 |
+| GET | `/api/uptime/monitors` | `uptime:read` | 获取可用性监控目标列表 |
+| POST | `/api/uptime/monitors` | `uptime:write` | 新增可用性监控目标 |
+| POST | `/api/uptime/monitors/{key}/copy` | `uptime:write` | 复制可用性监控目标 |
+| PUT | `/api/uptime/monitors/{key}` | `uptime:write` | 修改可用性监控目标 |
+| DELETE | `/api/uptime/monitors/{key}` | `uptime:write` | 删除可用性监控目标 |
+| PUT | `/api/uptime/monitors/{key}/enable` | `uptime:write` | 启用或停用可用性监控目标 |
+| PUT | `/api/uptime/monitors-order` | `uptime:write` | 调整可用性监控目标排序 |
+| PUT | `/api/uptime/monitors-enable` | `uptime:write` | 批量启用或停用可用性监控目标 |
+| POST | `/api/uptime/monitors-delete` | `uptime:write` | 批量删除可用性监控目标 |
+| PUT | `/api/uptime/monitors-group` | `uptime:write` | 批量设置可用性监控目标分组 |
+| GET | `/api/uptime/windows` | `uptime:read` | 获取维护窗口列表 |
+| POST | `/api/uptime/windows` | `uptime:write` | 新增维护窗口 |
+| POST | `/api/uptime/windows/{key}/copy` | `uptime:write` | 复制维护窗口 |
+| PUT | `/api/uptime/windows/{key}` | `uptime:write` | 修改维护窗口 |
+| DELETE | `/api/uptime/windows/{key}` | `uptime:write` | 删除维护窗口 |
+| PUT | `/api/uptime/windows/{key}/enable` | `uptime:write` | 启用或停用维护窗口 |
+| PUT | `/api/uptime/windows-order` | `uptime:write` | 调整维护窗口排序 |
+| PUT | `/api/uptime/windows-enable` | `uptime:write` | 批量启用或停用维护窗口 |
+| POST | `/api/uptime/windows-delete` | `uptime:write` | 批量删除维护窗口 |
+| GET | `/api/uptime/settings` | `uptime:read` | 读取可用性监控设置 |
+| PUT | `/api/uptime/settings` | `uptime:write` | 保存可用性监控设置 |
+| GET | `/api/uptime/status` | `uptime:read` | 可用性监控总体状态 |
+| GET | `/api/uptime/monitors/{key}/samples` | `uptime:read` | 监控的采样记录 |
+| POST | `/api/uptime/monitors/{key}/check` | `uptime:write` | 立即检查一次 |
+| GET | `/api/uptime/incidents` | `uptime:read` | 最近的故障与恢复记录 |
+| POST | `/api/uptime/test` | `uptime:write` | 按未保存的配置测试一次 |
+
 ## 网络诊断
 
 | 方法 | 路径 | 所需权限 | 说明 |
@@ -992,6 +1178,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/nettools/logs` | `nettools:read` | 查看模块运行日志 |
 | GET | `/api/nettools/logs/sources` | `nettools:read` | 列出模块日志的全部来源 |
 | GET | `/api/nettools/logs/export` | `nettools:read` | 导出模块运行日志 |
+| GET | `/api/nettools/logs/context` | `nettools:read` | 查看模块日志的前后文 |
+| GET | `/api/nettools/logs/stats` | `nettools:read` | 模块日志异常概览 |
+| GET | `/api/nettools/logs/debug` | `nettools:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/nettools/logs/debug` | `nettools:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/nettools/logs/debug` | `nettools:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/nettools/logs` | `nettools:write` | 清空模块运行日志 |
 | POST | `/api/nettools/run` | `nettools:write` | 运行诊断工具，返回任务（tool: ping / traceroute / tcp / dns / speed / scan） |
 | GET | `/api/nettools/tasks` | `nettools:read` | 最近的诊断任务 |
@@ -1008,6 +1199,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/backup/logs` | `backup:read` | 查看模块运行日志 |
 | GET | `/api/backup/logs/sources` | `backup:read` | 列出模块日志的全部来源 |
 | GET | `/api/backup/logs/export` | `backup:read` | 导出模块运行日志 |
+| GET | `/api/backup/logs/context` | `backup:read` | 查看模块日志的前后文 |
+| GET | `/api/backup/logs/stats` | `backup:read` | 模块日志异常概览 |
+| GET | `/api/backup/logs/debug` | `backup:read` | 查看模块日志的临时调试状态 |
+| POST | `/api/backup/logs/debug` | `backup:write` | 临时开启模块日志的调试级别 |
+| DELETE | `/api/backup/logs/debug` | `backup:write` | 结束模块日志的临时调试 |
 | DELETE | `/api/backup/logs` | `backup:write` | 清空模块运行日志 |
 | GET | `/api/backup/targets` | `backup:read` | 获取备份目的地列表 |
 | POST | `/api/backup/targets` | `backup:write` | 新增备份目的地 |
@@ -1027,6 +1223,22 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/backup/mail-channels` | `backup:read` | 可作为备份目的地的邮件渠道（来自通知中心） |
 | GET | `/api/backup/local` | 仅登录会话 | 本地备份文件列表 |
 | GET | `/api/backup/local/{name}` | 仅登录会话 | 下载本地备份文件 |
+
+## DNS 服务商凭据
+
+| 方法 | 路径 | 所需权限 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/api/dnscreds/credentials` | `dnscreds:read` | 获取 DNS 服务商凭据列表 |
+| POST | `/api/dnscreds/credentials` | `dnscreds:write` | 新增DNS 服务商凭据 |
+| POST | `/api/dnscreds/credentials/{key}/copy` | `dnscreds:write` | 复制DNS 服务商凭据 |
+| PUT | `/api/dnscreds/credentials/{key}` | `dnscreds:write` | 修改 DNS 服务商凭据 |
+| DELETE | `/api/dnscreds/credentials/{key}` | `dnscreds:write` | 删除 DNS 服务商凭据 |
+| PUT | `/api/dnscreds/credentials/{key}/enable` | `dnscreds:write` | 启用或停用DNS 服务商凭据 |
+| PUT | `/api/dnscreds/credentials-order` | `dnscreds:write` | 调整DNS 服务商凭据排序 |
+| PUT | `/api/dnscreds/credentials-enable` | `dnscreds:write` | 批量启用或停用DNS 服务商凭据 |
+| POST | `/api/dnscreds/credentials-delete` | `dnscreds:write` | 批量删除DNS 服务商凭据 |
+| GET | `/api/dnscreds/credentials/{key}/secrets` | `dnscreds:write` | 查看密钥明文 |
+| GET | `/api/dnscreds/providers` | `dnscreds:read` | 获取 DNS 服务商列表 |
 
 ## 文件服务共享用户
 
@@ -1049,6 +1261,19 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/logs` | `logs:read` | 查看系统日志 |
 | GET | `/api/logs/sources` | `logs:read` | 列出系统日志的全部来源 |
 | GET | `/api/logs/export` | `logs:read` | 导出系统日志 |
+| GET | `/api/logs/context` | `logs:read` | 查看系统日志的前后文 |
+| GET | `/api/logs/multi` | `logs:read` | 跨模块查询运行日志 |
+| GET | `/api/logs/multi/export` | `logs:read` | 跨模块导出运行日志 |
+| GET | `/api/logs/stats` | `logs:read` | 系统日志异常概览 |
+| GET | `/api/logs/storage` | `logs:read` | 查看运行日志的存储状态 |
+| GET | `/api/logs/debug` | `logs:read` | 查看系统日志的临时调试状态 |
+| POST | `/api/logs/debug` | `logs:write` | 临时开启系统日志的调试级别 |
+| DELETE | `/api/logs/debug` | `logs:write` | 结束系统日志的临时调试 |
+| POST | `/api/logs/redact` | `logs:read` | 脱敏日志片段 |
+| GET | `/api/logs/timeline` | `logs:read` | 查询故障时间线 |
+| GET | `/api/logs/timeline/objects` | `logs:read` | 列出故障时间线可选的对象 |
+| GET | `/api/instances` | `instances:read` | 读取实例收藏 |
+| PUT | `/api/instances` | `instances:write` | 保存实例收藏 |
 | GET | `/api/system/settings` | 仅登录会话 | 读取全局设置 |
 | PUT | `/api/system/settings` | 仅登录会话 | 保存全局设置 |
 | GET | `/api/system/settings/secrets` | 仅登录会话 | 查看第三方登录 Client Secret 明文 |
@@ -1068,8 +1293,10 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/metrics` | `metrics:read` | Prometheus 全局指标 |
 | GET | `/api/history` | 仅登录会话 | 列出配置历史版本 |
 | GET | `/api/history/{name}/{id}/diff` | 仅登录会话 | 比较历史版本与当前配置 |
+| GET | `/api/history/{name}/{id}/changes` | 仅登录会话 | 回滚到历史版本的对象级变化 |
 | POST | `/api/history/{name}/{id}/restore` | 仅登录会话 | 回滚配置到历史版本 |
 | POST | `/api/system/restore` | 仅登录会话 | 从备份恢复配置 |
+| POST | `/api/system/restore/check` | 仅登录会话 | 恢复预检 |
 | POST | `/api/system/restart` | 仅登录会话 | 重启 Gately |
 | GET | `/api/system/confirm` | 仅登录会话 | 查看待确认的配置变更 |
 | GET | `/api/system/confirm/connect` | 仅登录会话 | 确认配置变更 |
@@ -1079,6 +1306,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/system/changeset/apply` | 仅登录会话 | 批量修改全部生效 |
 | POST | `/api/system/changeset/discard` | 仅登录会话 | 放弃批量修改 |
 | GET | `/api/system/access-path` | 仅登录会话 | 查看当前访问路径 |
+| GET | `/api/system/refs/{kind}/{key}` | 仅登录会话 | 查看对象的引用与变更影响 |
 | POST | `/api/system/access-path/check` | 仅登录会话 | 检查修改是否影响当前访问路径 |
 | POST | `/api/system/selfcheck` | 仅登录会话 | 网络与配置自检 |
 | GET | `/api/system/public-ip` | `status:read` | 查看本机公网地址 |
@@ -1312,6 +1540,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 字段 | 类型 |
 | --- | --- |
+| `credentialKey` | string |
 | `credentials` | `dnsprovider.Credentials` |
 | `enable` | boolean |
 | `forceInterval` | integer |
@@ -1347,6 +1576,17 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `records` | 数组 of string |
 | `task` | `ddns.Task` |
 
+### dnscreds.Credential
+
+| 字段 | 类型 |
+| --- | --- |
+| `credentials` | `dnsprovider.Credentials` |
+| `enable` | boolean |
+| `key` | string |
+| `name` | string |
+| `provider` | string |
+| `remark` | string |
+
 ### dnsprovider.Credentials
 
 | 字段 | 类型 |
@@ -1354,6 +1594,40 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `extra` | 映射 of string |
 | `id` | string |
 | `secret` | string |
+
+### dnsprovider.Field
+
+| 字段 | 类型 |
+| --- | --- |
+| `key` | string |
+| `label` | string |
+| `multiline` | boolean |
+| `options` | 数组 of `dnsprovider.Option` |
+| `placeholder` | string |
+| `required` | boolean |
+
+### dnsprovider.Meta
+
+| 字段 | 类型 |
+| --- | --- |
+| `docUrl` | string |
+| `extra` | 数组 of `dnsprovider.Field` |
+| `idLabel` | string |
+| `name` | string |
+| `secretLabel` | string |
+| `supportsAcme` | boolean |
+| `supportsDelete` | boolean |
+| `supportsLine` | boolean |
+| `supportsProxied` | boolean |
+| `supportsRemark` | boolean |
+| `title` | string |
+
+### dnsprovider.Option
+
+| 字段 | 类型 |
+| --- | --- |
+| `label` | string |
+| `value` | string |
 
 ### easytier.Instance
 
@@ -2219,6 +2493,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `error` | string |
 | `ok` | boolean |
 | `queued` | boolean |
+| `rid` | string |
 | `rule` | string |
 | `time` | 时间 (RFC 3339) |
 | `title` | string |
@@ -2545,12 +2820,62 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `timedOut` | boolean |
 | `truncated` | boolean |
 
+### sitediag.Check
+
+| 字段 | 类型 |
+| --- | --- |
+| `at` | 时间 (RFC 3339) |
+| `durationMs` | integer |
+| `evidence` | 数组 of `sitediag.Evidence` |
+| `id` | string |
+| `links` | 数组 of `sitediag.Link` |
+| `status` | string |
+
+### sitediag.Evidence
+
+| 字段 | 类型 |
+| --- | --- |
+| `code` | string |
+| `params` | 映射 of string |
+| `status` | string |
+
+### sitediag.External
+
+| 字段 | 类型 |
+| --- | --- |
+| `configured` | boolean |
+| `evidence` | 数组 of `sitediag.Evidence` |
+
+### sitediag.Link
+
+| 字段 | 类型 |
+| --- | --- |
+| `kind` | string |
+| `query` | string |
+
+### sitediag.Report
+
+| 字段 | 类型 |
+| --- | --- |
+| `checks` | 数组 of `sitediag.Check` |
+| `domain` | string |
+| `domains` | 数组 of string |
+| `external` | `sitediag.External` |
+| `finishedAt` | 时间 (RFC 3339) |
+| `listener` | string |
+| `site` | string |
+| `startedAt` | 时间 (RFC 3339) |
+| `status` | string |
+| `trust` | 数组 of string |
+| `vantage` | string |
+
 ### ssl.ACMEConfig
 
 | 字段 | 类型 |
 | --- | --- |
 | `ca` | string |
 | `challenge` | string |
+| `credentialKey` | string |
 | `credentials` | `dnsprovider.Credentials` |
 | `directoryUrl` | string |
 | `disableAuthoritativeCheck` | boolean |
@@ -2593,6 +2918,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `updatedAt` | 时间 (RFC 3339) |
 | `urlHeaders` | string |
 | `urlProxy` | string |
+
+### ssl.CertMatch
+
+| 字段 | 类型 |
+| --- | --- |
+| `key` | string |
+| `name` | string |
 
 ### ssl.Deploy
 
@@ -2863,6 +3195,106 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `proxy` | string |
 | `type` | string |
 
+### uptime.Incident
+
+| 字段 | 类型 |
+| --- | --- |
+| `afterMaintenance` | boolean |
+| `monitor` | string |
+| `name` | string |
+| `notified` | boolean |
+| `reason` | string |
+| `state` | string |
+| `suppressed` | boolean |
+| `time` | 时间 (RFC 3339) |
+
+### uptime.Monitor
+
+| 字段 | 类型 |
+| --- | --- |
+| `enable` | boolean |
+| `expectStatus` | string |
+| `group` | string |
+| `ignoreTLS` | boolean |
+| `interval` | integer |
+| `key` | string |
+| `keyword` | string |
+| `method` | string |
+| `name` | string |
+| `notify` | boolean |
+| `remark` | string |
+| `retries` | integer |
+| `target` | string |
+| `timeout` | integer |
+| `type` | string |
+
+### uptime.Result
+
+| 字段 | 类型 |
+| --- | --- |
+| `code` | integer |
+| `err` | string |
+| `ms` | integer |
+| `ok` | boolean |
+
+### uptime.Sample
+
+| 字段 | 类型 |
+| --- | --- |
+| `code` | integer |
+| `err` | string |
+| `k` | string |
+| `m` | boolean |
+| `ms` | integer |
+| `ok` | boolean |
+| `t` | 时间 (RFC 3339) |
+
+### uptime.SamplesResp
+
+| 字段 | 类型 |
+| --- | --- |
+| `samples` | 数组 of `uptime.Sample` |
+| `truncated` | boolean |
+
+### uptime.Settings
+
+| 字段 | 类型 |
+| --- | --- |
+| `concurrency` | integer |
+| `enable` | boolean |
+| `maxStorageMB` | integer |
+| `retentionDays` | integer |
+
+### uptime.StatusSummary
+
+| 字段 | 类型 |
+| --- | --- |
+| `activeWindows` | 数组 of string |
+| `down` | integer |
+| `enable` | boolean |
+| `offset` | string |
+| `paused` | integer |
+| `running` | boolean |
+| `storageBytes` | integer |
+| `timezone` | string |
+| `total` | integer |
+| `up` | integer |
+
+### uptime.Window
+
+| 字段 | 类型 |
+| --- | --- |
+| `days` | 数组 of integer |
+| `duration` | integer |
+| `enable` | boolean |
+| `end` | string |
+| `key` | string |
+| `kind` | string |
+| `monitors` | 数组 of string |
+| `name` | string |
+| `remark` | string |
+| `start` | string |
+
 ### waf.Instance
 
 | 字段 | 类型 |
@@ -3013,6 +3445,27 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `enabled` | boolean |
 | `entries` | integer |
 | `maxBytes` | integer |
+
+### webservice.CertImpact
+
+| 字段 | 类型 |
+| --- | --- |
+| `cert` | string |
+| `revision` | string |
+| `sites` | 数组 of `webservice.CertImpactSite` |
+
+### webservice.CertImpactSite
+
+| 字段 | 类型 |
+| --- | --- |
+| `alternative` | `ssl.CertMatch` |
+| `default` | boolean |
+| `domain` | string |
+| `enabled` | boolean |
+| `listener` | string |
+| `listenerName` | string |
+| `site` | string |
+| `siteName` | string |
 
 ### webservice.ClientTimeouts
 
@@ -3202,6 +3655,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `accessPort` | integer |
 | `accessScheme` | string |
 | `autoFirewall` | boolean |
+| `countries` | 数组 of string |
+| `countryMode` | string |
 | `default` | `webservice.Site` |
 | `ech` | `webservice.ECHSettings` |
 | `enable` | boolean |
@@ -3227,6 +3682,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `accessPort` | integer |
 | `accessScheme` | string |
 | `autoFirewall` | boolean |
+| `countries` | 数组 of string |
+| `countryMode` | string |
 | `default` | `webservice.Site` |
 | `ech` | `webservice.ECHSettings` |
 | `enable` | boolean |
@@ -3543,6 +4000,59 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `redirect` | boolean |
 | `to` | string |
 
+### webservice.RouteMatchListener
+
+| 字段 | 类型 |
+| --- | --- |
+| `cert` | `webservice.SiteCert` |
+| `entry` | string |
+| `error` | string |
+| `listener` | string |
+| `listenerName` | string |
+| `location` | string |
+| `outcome` | string |
+| `port` | integer |
+| `redirectTo` | string |
+| `rule` | string |
+| `running` | boolean |
+| `site` | `webservice.RouteMatchSite` |
+| `status` | integer |
+| `steps` | 数组 of `webservice.RouteMatchStep` |
+
+### webservice.RouteMatchResult
+
+| 字段 | 类型 |
+| --- | --- |
+| `candidates` | 数组 of `webservice.RouteMatchListener` |
+| `clientIp` | string |
+| `host` | string |
+| `method` | string |
+| `path` | string |
+| `port` | integer |
+| `revision` | string |
+| `scheme` | string |
+| `url` | string |
+
+### webservice.RouteMatchSite
+
+| 字段 | 类型 |
+| --- | --- |
+| `default` | boolean |
+| `domain` | string |
+| `key` | string |
+| `matchKind` | string |
+| `name` | string |
+| `type` | string |
+
+### webservice.RouteMatchStep
+
+| 字段 | 类型 |
+| --- | --- |
+| `code` | string |
+| `params` | 映射 of string |
+| `runtime` | boolean |
+| `verdict` | string |
+
 ### webservice.Settings
 
 | 字段 | 类型 |
@@ -3657,6 +4167,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `waf` | string |
 | `webAuth` | boolean |
 
+### webservice.SiteBatchCountry
+
+| 字段 | 类型 |
+| --- | --- |
+| `countries` | 数组 of string |
+| `mode` | string |
+
 ### webservice.SiteBatchOptions
 
 | 字段 | 类型 |
@@ -3664,6 +4181,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `accessLog` | boolean |
 | `compress` | boolean |
 | `cors` | boolean |
+| `country` | `webservice.SiteBatchCountry` |
 | `denyClose` | boolean |
 | `errorPage` | `webservice.ErrorPageStyle` |
 | `forwardedHeaders` | boolean |
@@ -3740,6 +4258,17 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `topCountries` | 数组 of `webservice.TopItem` |
 | `topIps` | 数组 of `webservice.TopItem` |
 | `upstreams` | 数组 of `webservice.UpstreamStatus` |
+
+### webservice.SiteTemplateView
+
+| 字段 | 类型 |
+| --- | --- |
+| `key` | string |
+| `listener` | string |
+| `listenerName` | string |
+| `name` | string |
+| `omitted` | 数组 of string |
+| `site` | 映射 of 任意 |
 
 ### webservice.SunPanelIconStats
 
@@ -3990,6 +4519,15 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | --- | --- |
 | `banKey` | string |
 | `closed` | integer |
+
+### webservice.diagnoseRequest
+
+| 字段 | 类型 |
+| --- | --- |
+| `domain` | string |
+| `listener` | string |
+| `publicIps` | 数组 of string |
+| `site` | string |
 
 ### webservice.geoipDownload
 

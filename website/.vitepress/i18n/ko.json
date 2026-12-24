@@ -60,10 +60,12 @@
       "modules/nettools": "네트워크 진단",
       "modules/notify": "알림 센터",
       "modules/perf": "성능 모니터링",
+      "modules/uptime": "가용성 모니터링",
       "modules/backup": "설정 백업",
       "modules/tools": "파일 및 운영 도구",
       "guide/security": "보안 모델 및 개인정보 약속",
       "guide/audit": "감사 로그와 설정 기록",
+      "guide/timeline": "장애 타임라인과 인스턴스 즐겨찾기",
       "guide/hardening": "보안 강화 가이드",
       "guide/verify": "릴리스 검증",
       "reference/api": "API 토큰 및 OpenAPI",
@@ -99,8 +101,8 @@
   "home": {
     "pill": "무료 오픈소스 · Apache-2.0",
     "announce": {
-      "text": "v0.7.7 출시: Tailscale Serve / Funnel, DHCPv6 임대 기반 DDNS, 전역 내부망 대역 →",
-      "link": "/ko/news/v0.7.7"
+      "text": "v0.8.0 출시: 실행 로그 전면 개편, Docker와 Web 터미널 경험 재설계, 화면 다듬기 →",
+      "link": "/ko/news/v0.8.0"
     },
     "titleLine1": "셀프 호스팅 서비스를 위한 단일 관문",
     "titleLine2": "리버스 프록시, HTTPS, DDNS, NAT 통과, WAF, 차단을 하나의 바이너리로",

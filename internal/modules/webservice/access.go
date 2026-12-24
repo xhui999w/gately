@@ -96,30 +96,39 @@ func randomToken() string {
 	return hex.EncodeToString(b)
 }
 
-// validateAccess 校验并规范化站点的国家过滤、路径规则与分享链接。
-func (s *Site) validateAccess() error {
-	switch s.CountryMode {
+// normalizeCountryFilter 校验国家过滤模式，返回转为大写并去重后的国家代码；启用过滤时至少要有一个代码。
+func normalizeCountryFilter(mode string, countries []string) ([]string, error) {
+	switch mode {
 	case CountryOff, CountryAllow, CountryDeny:
 	default:
-		return fmt.Errorf("未知的国家过滤模式 %q", s.CountryMode)
+		return nil, fmt.Errorf("未知的国家过滤模式 %q", mode)
 	}
 	var codes []string
 	seen := map[string]bool{}
-	for _, c := range s.Countries {
+	for _, c := range countries {
 		c = strings.ToUpper(strings.TrimSpace(c))
 		if c == "" || seen[c] {
 			continue
 		}
 		if len(c) != 2 || c[0] < 'A' || c[0] > 'Z' || c[1] < 'A' || c[1] > 'Z' {
-			return fmt.Errorf("国家代码 %q 无效，需为两位 ISO 代码（如 CN、US）", c)
+			return nil, fmt.Errorf("国家代码 %q 无效，需为两位 ISO 代码（如 CN、US）", c)
 		}
 		seen[c] = true
 		codes = append(codes, c)
 	}
-	s.Countries = codes
-	if s.CountryMode != CountryOff && len(codes) == 0 {
-		return errors.New("启用国家过滤时至少填写一个国家代码")
+	if mode != CountryOff && len(codes) == 0 {
+		return nil, errors.New("启用国家过滤时至少填写一个国家代码")
 	}
+	return codes, nil
+}
+
+// validateAccess 校验并规范化站点的国家过滤、路径规则与分享链接。
+func (s *Site) validateAccess() error {
+	codes, err := normalizeCountryFilter(s.CountryMode, s.Countries)
+	if err != nil {
+		return err
+	}
+	s.Countries = codes
 
 	rules := map[string]bool{}
 	for i := range s.Rules {
@@ -257,17 +266,22 @@ func (h *siteHandler) needAuth(rule *compiledRule) bool {
 }
 
 // countryAllowed 按国家过滤设置判断客户端是否允许访问。
-// 内网地址始终放行；数据库未加载时放行（避免误锁全部访客），界面会提示。
 func (h *siteHandler) countryAllowed(a netip.Addr) bool {
-	if h.site.CountryMode == CountryOff || geoip.IsLocal(a) {
+	return countryPermits(h.site.CountryMode, h.countries, a)
+}
+
+// countryPermits 按国家过滤模式与国家代码集合判断地址是否允许访问，站点与监听器共用。
+// 内网地址始终放行；数据库未加载时放行（避免误锁全部访客），界面会提示。
+func countryPermits(mode string, countries map[string]bool, a netip.Addr) bool {
+	if mode == CountryOff || geoip.IsLocal(a) {
 		return true
 	}
 	if !geoip.Default.Info().Loaded {
 		return true
 	}
 	code := geoip.Default.Country(a)
-	in := h.countries[code]
-	if h.site.CountryMode == CountryAllow {
+	in := countries[code]
+	if mode == CountryAllow {
 		return in
 	}
 	// 黑名单模式下，库中查不到的地址放行

@@ -114,7 +114,8 @@ func (m *Module) Init(env module.Env) error {
 	m.log = m.logs.Logger("性能监控")
 	if m.src.Host == nil {
 		c := sysstat.New(env.Store.Dir())
-		m.src.Host = c.Snapshot
+		// 周期采样用轻量版本：不枚举网卡、不读静态信息，性能监控用不到这些字段
+		m.src.Host = c.HostSample
 	}
 	if _, err := m.store.Load(ID, &m.cfg); err != nil {
 		return err
@@ -180,7 +181,8 @@ func (m *Module) sampleOnce() {
 	m.mu.Unlock()
 	for _, e := range m.eng.tick(m.now(), host, sites, rules) {
 		if m.log != nil {
-			m.log.Warnf("%s", e.Title+"："+e.Message)
+			// 附带告警规则 key，规则改名后仍能找到它的日志
+			m.log.With(logbuf.Fields{logbuf.FieldObj: e.Fields["rule"]}).Warnf("%s", e.Title+"："+e.Message)
 		}
 		m.publish(e)
 	}

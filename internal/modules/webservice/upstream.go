@@ -90,11 +90,13 @@ const (
 
 // pool 管理站点的后端集合、选择策略与健康状态。
 type pool struct {
-	ups     []*upstream
-	policy  string
-	rr      atomic.Uint64
-	hc      HealthCheck
-	site    string
+	ups    []*upstream
+	policy string
+	rr     atomic.Uint64
+	hc     HealthCheck
+	site   string
+	// siteKey 为站点的稳定 key，随上游事件发布，故障时间线据此（配合监听器 key）区分同名站点
+	siteKey string
 	skipTLS bool
 	// h2c 为 true 时 http:// 后端的 HTTP 检查按明文 HTTP/2 发送（后端只讲 h2c 时 HTTP/1.1 检查必然失败）
 	h2c bool
@@ -106,10 +108,12 @@ type pool struct {
 	started sync.Once
 	// scope、match 为该组后端所属的分流（见 UpstreamStatus），站点后端为空
 	scope, match string
+	// dial 不为空时健康检查直连后端改用它拨号（站点体检据此登记探测连接），经代理时不使用
+	dial func(ctx context.Context, network, addr string) (net.Conn, error)
 }
 
 func newPool(s Site, log *logbuf.Logger) (*pool, error) {
-	p := &pool{policy: s.LBPolicy, hc: s.Health, site: siteLabel(s), skipTLS: s.InsecureSkipVerify, h2c: s.UpstreamH2C, proxyProto: s.SendProxyProtocol, proxy: s.UpstreamProxy, log: log}
+	p := &pool{policy: s.LBPolicy, hc: s.Health, site: siteLabel(s), siteKey: s.Key, skipTLS: s.InsecureSkipVerify, h2c: s.UpstreamH2C, proxyProto: s.SendProxyProtocol, proxy: s.UpstreamProxy, log: log}
 	for _, t := range s.Targets {
 		spec, err := parseUpstream(t)
 		if err != nil {
@@ -218,14 +222,26 @@ func (p *pool) setDown(u *upstream, down bool, reason string) {
 		p.log.Warnf("后端 %s 不可用：%s", u.url.Host, reason)
 		events.Publish(events.Event{Type: events.UpstreamDown, Source: p.site, Level: events.LevelError,
 			Title: "上游不可用：" + u.url.Host, Message: p.site + " 的后端 " + u.displayURL() + " 不可用：" + reason,
-			Fields: map[string]string{"upstream": u.displayURL()}})
+			Fields: p.eventFields(u)})
 		return
 	}
 	u.retryAt.Store(0)
 	p.log.Infof("后端 %s 已恢复", u.url.Host)
 	events.Publish(events.Event{Type: events.UpstreamUp, Source: p.site, Level: events.LevelInfo,
 		Title: "上游已恢复：" + u.url.Host, Message: p.site + " 的后端 " + u.displayURL() + " 已恢复",
-		Fields: map[string]string{"upstream": u.displayURL()}})
+		Fields: p.eventFields(u)})
+}
+
+// eventFields 返回上游事件的字段：后端地址，以及所属监听器与站点的稳定 key（有时才带）。
+func (p *pool) eventFields(u *upstream) map[string]string {
+	f := map[string]string{"upstream": u.displayURL()}
+	if lk := p.log.Field(logbuf.FieldListener); lk != "" {
+		f["listener"] = lk
+	}
+	if p.siteKey != "" {
+		f["siteKey"] = p.siteKey
+	}
+	return f
 }
 
 // fail 记录一次代理失败（被动检查）。
@@ -328,6 +344,8 @@ func (p *pool) probe(ctx context.Context, u *upstream) error {
 		var err error
 		if pu, _ := proxyx.Resolve(p.proxy); pu != nil {
 			c, err = proxyx.DialUpstream(ctx, p.proxy, host, 0)
+		} else if p.dial != nil {
+			c, err = p.dial(ctx, "tcp", host)
 		} else {
 			c, err = (&net.Dialer{}).DialContext(ctx, "tcp", host)
 		}
@@ -349,6 +367,8 @@ func (p *pool) probe(ctx context.Context, u *upstream) error {
 		tr.DialContext = func(ctx context.Context, _, addr string) (net.Conn, error) {
 			return proxyx.DialUpstream(ctx, p.proxy, addr, 0)
 		}
+	} else if p.dial != nil {
+		tr.DialContext = p.dial
 	}
 	if p.h2c && u.url.Scheme == "http" {
 		var protos http.Protocols

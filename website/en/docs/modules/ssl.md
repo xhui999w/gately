@@ -34,6 +34,8 @@ Request headers and passwords in the URL are sent only to the host you entered: 
 
 Choose DNS-01 as the certificate's "Method" and pick a DNS provider. During issuance, Gately adds the `_acme-challenge` TXT record through the provider's API and deletes it after validation.
 
+The DNS provider credentials can come from a [saved credential](./ddns#saved-credentials): several certificates and DDNS tasks share one, and an edit takes effect at the next issuance.
+
 "Root domain" is the DNS zone that holds the record. When it is left empty, Gately looks up the authoritative zone of the validation record with an SOA query, so a subdomain delegated to another DNS provider (for example `web.example.com` hosted apart from `example.com`) and multi-level suffixes such as `example.com.cn` are detected correctly. If the lookup fails, the zone is inferred from the domain name and the reason is logged. You can also fill in the root domain yourself, for example `web.example.com`.
 
 When `_acme-challenge` has a CNAME, Gately follows it by default and writes the TXT record at the name it points to, so validation can be delegated to another domain. A CNAME that comes from a wildcard record (for example `*.example.com` pointing to `example.com`) is detected automatically: such a CNAME is only a side effect of the wildcard, so Gately does not follow it and writes the TXT record at `_acme-challenge.example.com`, noting this in the log. To always write the record at `_acme-challenge` itself, check "Do not follow the CNAME of _acme-challenge" under "CNAME".
@@ -90,6 +92,10 @@ Under the certificate's "Auto deploy" you can add several deployment targets, wh
 Auto deploy never trusts an unknown host: connect to the selected SSH connection once in Web Terminal to record its host key before anything is pushed. Failed deployments are retried every hour and raise a "Certificate: deployment failed" event, which you can subscribe to in the [Notification Center](/en/docs/modules/notify). "Deploy now" on the certificate card ignores the retry interval, deploys to all enabled targets right away and shows the result for each target.
 
 When you edit a certificate, deployments whose target settings did not change are not run again; changing the remote directory, command or containers triggers one new deployment.
+
+## Impact before deleting or disabling a certificate {#impact}
+
+Before deleting or disabling a certificate (the web service module must be enabled), the confirmation dialog lists the site domains that currently get HTTPS from this certificate, and the certificate the handshake will use instead once it is gone. Domains without a replacement certificate are marked, and those domains will no longer be able to establish HTTPS connections. The replacement is computed with the same rules as the handshake: an exact domain wins, then the wildcard certificate one level up, and when several certificates cover the same domain the one expiring latest is chosen. When disabling, the dialog appears only if there are references. The references are checked once more on confirmation; if the configuration changed in between, the list is refreshed and a second confirmation is required. The endpoint is `GET /api/webservice/cert-impact?cert=<cert key>`.
 
 ## Security note
 

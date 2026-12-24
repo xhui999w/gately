@@ -3,7 +3,7 @@
     <PageHeader :title="t('storage.title')" doc="modules/tools" :desc="t('storage.desc')" :icon="HardDrive">
       <CompactToggle v-model="compact" />
       <ListTools :gl="gl" :placeholder="t('groupSort.search')" />
-      <el-button type="primary" :icon="Plus" @click="openEditor()">{{ t('storage.addMount') }}</el-button>
+      <el-button v-if="!readonly" type="primary" :icon="Plus" @click="openEditor()">{{ t('storage.addMount') }}</el-button>
     </PageHeader>
 
     <GroupedList :gl="gl" :error="loadError" @retry="load" :compact="compact" grid :empty-text="t('storage.empty')">
@@ -25,14 +25,12 @@
             <SortMoves :gl="gl" :it="it" />
           </template>
           <template v-else #actions>
-            <el-switch :model-value="m.enable" :aria-label="t('common.toggleItem', { name: m.name || '-' })" size="small" @change="(v: boolean) => toggle(m, v)" />
-            <el-button text size="small" :icon="Pencil" @click="openEditor(m)">{{ t('common.edit') }}</el-button>
-            <el-button text size="small" :icon="CopyPlus" @click="openEditor(m, true)">{{ t('common.duplicate') }}</el-button>
-            <el-popconfirm :title="t('storage.confirmRemove')" @confirm="remove(m)">
-              <template #reference>
-                <el-button text size="small" type="danger" :icon="Trash2">{{ t('storage.remove') }}</el-button>
-              </template>
-            </el-popconfirm>
+            <el-switch :model-value="m.enable" :disabled="readonly" :aria-label="t('common.toggleItem', { name: m.name || '-' })" size="small" @change="(v: boolean) => toggle(m, v)" />
+            <el-button text size="small" :icon="readonly ? Eye : Pencil" @click="openEditor(m)">{{ editText }}</el-button>
+            <el-button v-if="!readonly" text size="small" :icon="CopyPlus" @click="openEditor(m, true)">{{ t('common.duplicate') }}</el-button>
+            <el-button text size="small" :icon="ScrollText" @click="openObjectLogs(objectTarget('storage', m, { text: true }))">{{ t('logx.object.menu') }}</el-button>
+            <!-- 删除前列出引用这个挂载的对象（定时备份、证书部署、使用同一目录的文件服务等），确认后才删除 -->
+            <el-button v-if="!readonly" text size="small" type="danger" :icon="Trash2" @click="remove(m)">{{ t('storage.remove') }}</el-button>
             <!-- 当前正在浏览的挂载点显示「收起」，再点一次关闭目录面板 -->
             <el-button v-if="current?.key === m.key" size="small" :icon="FolderClosed" @click="closeBrowser">{{ t('common.collapse') }}</el-button>
             <el-button v-else type="primary" size="small" :icon="FolderOpen" :disabled="!m.enable" @click="browse(m)">{{ t('storage.browse') }}</el-button>
@@ -46,7 +44,7 @@
         <div class="g-card-title"><FolderOpen :size="16" />{{ current.name }}</div>
         <div class="toolbar">
           <el-button size="small" :icon="RefreshCw" @click="refresh">{{ t('common.refresh') }}</el-button>
-          <template v-if="!current.readOnly">
+          <template v-if="!current.readOnly && !readonly">
             <el-button size="small" :icon="FolderPlus" @click="newFolder">{{ t('storage.newFolder') }}</el-button>
             <el-button size="small" type="primary" :icon="Upload" :loading="uploading" @click="pickFiles">{{ t('common.upload') }}</el-button>
           </template>
@@ -79,7 +77,7 @@
           <el-table-column :label="t('common.actions')" width="150" align="right">
             <template #default="{ row }">
               <el-button v-if="!row.isDir" text size="small" :icon="Download" :aria-label="t('common.download')" @click="download(row)" />
-              <template v-if="!current.readOnly">
+              <template v-if="!current.readOnly && !readonly">
                 <el-button text size="small" :icon="Pencil" :aria-label="t('storage.rename')" @click="rename(row)" />
                 <el-popconfirm :title="row.isDir ? t('storage.confirmDeleteDir', { name: row.name }) : t('storage.confirmDeleteFile', { name: row.name })" @confirm="del(row)">
                   <template #reference>
@@ -94,9 +92,9 @@
       </div>
     </div>
 
-    <el-dialog v-model="editorVisible" :title="editing.key ? t('storage.editMount') : t('storage.addMount')" width="540px" :fullscreen="isMobile">
+    <el-dialog v-model="editorVisible" :title="readonly ? t('viewState.viewItem') : editing.key ? t('storage.editMount') : t('storage.addMount')" width="540px" :fullscreen="isMobile" :before-close="editorGuard.beforeClose">
       <CopyHint :from="copyFrom" secrets />
-      <el-form :model="editing" label-width="110px" :label-position="labelPosition">
+      <el-form :model="editing" label-width="110px" :label-position="labelPosition" :disabled="readonly">
         <el-form-item :label="t('common.name')"><el-input v-model="editing.name" /></el-form-item>
         <GroupInput v-model="editing.group" :groups="gl.groupNames.value" />
         <el-form-item :label="t('storage.type')">
@@ -131,8 +129,7 @@
         <el-form-item :label="t('common.remark')"><el-input v-model="editing.remark" /></el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editorVisible = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" @click="save">{{ t('common.save') }}</el-button>
+        <EditFooter :saving="saving" @cancel="editorGuard.close()" @save="save" />
       </template>
     </el-dialog>
   </div>
@@ -142,7 +139,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
-import { Cloud, CopyPlus, Download, File, Folder, FolderClosed, FolderOpen, FolderPlus, HardDrive, Pencil, Plus, RefreshCw, Server, Trash2, Upload, X } from 'lucide-vue-next'
+import { Cloud, CopyPlus, Download, Eye, File, Folder, FolderClosed, FolderOpen, FolderPlus, HardDrive, Pencil, Plus, RefreshCw, ScrollText, Server, Trash2, Upload, X } from 'lucide-vue-next'
+import { objectTarget, openObjectLogs } from '../objectLogs'
 import { api, errorText } from '../api'
 import SecretInput from '../components/SecretInput.vue'
 import ConfigDirHint from '../components/ConfigDirHint.vue'
@@ -164,6 +162,10 @@ import StatusBadge from '../components/StatusBadge.vue'
 import CopyHint from '../components/CopyHint.vue'
 import { createItem, uniqueName, type CopySource } from '../copyDraft'
 import { useFormLayout } from '../composables/useIsMobile'
+import EditFooter from '../components/EditFooter.vue'
+import { useEditGuard } from '../composables/useEditGuard'
+import { isReadonly as readonly } from '../nav'
+import { confirmImpact } from '../composables/useImpactConfirm'
 
 interface Mount {
   key?: string
@@ -205,6 +207,10 @@ const gl = useGroupedList<Mount>({
 })
 const editorVisible = ref(false)
 const editing = ref<Mount>(empty())
+const saving = ref(false)
+// 编辑弹窗的未保存保护；只读查看时不拦截关闭
+const editorGuard = useEditGuard({ visible: editorVisible, value: () => editing.value, disabled: () => readonly.value })
+const editText = computed(() => (readonly.value ? t('viewState.view') : t('common.edit')))
 // 复制条目时的模板，普通新增与编辑时为 null
 const copyFrom = ref<CopySource | null>(null)
 // 查看密钥明文时取自哪个条目：复制时为模板，提交占位符即沿用模板的密钥
@@ -283,6 +289,7 @@ function openEditor(m?: Mount, copy = false) {
 }
 
 async function save() {
+  saving.value = true
   try {
     const { key, ...body } = editing.value
     if (key) {
@@ -294,10 +301,16 @@ async function save() {
     await load()
   } catch (e) {
     ElMessage.error((e as Error).message)
+  } finally {
+    saving.value = false
   }
 }
 
 async function toggle(m: Mount, enable: boolean) {
+  // 停用前列出受影响的引用；没有引用时直接停用
+  if (!enable && !(await confirmImpact({ kind: 'storage', key: m.key ?? '', name: m.name, action: 'disable' }))) {
+    return
+  }
   try {
     await api.put(`/api/storage/mounts/${m.key}/enable`, { enable })
     if (!enable && current.value?.key === m.key) {
@@ -310,6 +323,9 @@ async function toggle(m: Mount, enable: boolean) {
 }
 
 async function remove(m: Mount) {
+  if (!(await confirmImpact({ kind: 'storage', key: m.key ?? '', name: m.name, action: 'delete', message: t('storage.confirmRemove') }))) {
+    return
+  }
   try {
     await api.del(`/api/storage/mounts/${m.key}`)
     if (current.value?.key === m.key) {
@@ -437,11 +453,11 @@ onMounted(load)
 /* 空状态占满整行网格，才能在页面中水平居中 */
 .toolbar {
   display: flex;
-  gap: 8px;
+  gap: var(--g-space-3);
   flex-wrap: wrap;
 }
 .crumbs {
-  margin-bottom: 12px;
+  margin-bottom: var(--g-space-5);
 }
 .crumb,
 .name {
@@ -450,11 +466,11 @@ onMounted(load)
 .name {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--g-space-2);
 }
 .name:hover,
 .crumb:hover {
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
 }
 .ico {
   flex: none;
@@ -465,9 +481,9 @@ onMounted(load)
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--g-radius);
   background: var(--el-fill-color);
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
 }
 .active {
   outline: 2px solid var(--el-color-primary);

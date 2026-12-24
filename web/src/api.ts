@@ -14,9 +14,10 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+// onResponse 可选：拿到响应后回调（例如读取日志接口的 X-Log-* 响应头），只在请求成功时调用
+async function request<T>(method: string, url: string, body?: unknown, signal?: AbortSignal, onResponse?: (resp: Response) => void): Promise<T> {
   // 带上界面语言，后端据此翻译错误说明与状态文案
-  const init: RequestInit = { method, credentials: 'same-origin', headers: { 'Accept-Language': i18n.global.locale.value } }
+  const init: RequestInit = { method, credentials: 'same-origin', headers: { 'Accept-Language': i18n.global.locale.value }, signal }
   if (body instanceof FormData) {
     init.body = body
   } else if (body !== undefined) {
@@ -76,6 +77,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   if (unexpected) {
     throw new ApiError(t('common.unexpectedResponse'), resp.status)
   }
+  onResponse?.(resp)
   return data as T
 }
 
@@ -121,9 +123,24 @@ export async function getIfChanged<T>(url: string, etag: string): Promise<Condit
   return { status: resp.status, etag: resp.headers.get('ETag') ?? '', data: JSON.parse(text) as T }
 }
 
+// WithHeaders 为同时返回响应头的 GET 结果
+export interface WithHeaders<T> {
+  data: T
+  headers: Headers
+}
+
 export const api = {
-  get: <T>(url: string) => request<T>('GET', url),
-  post: <T>(url: string, body?: unknown) => request<T>('POST', url, body),
+  get: <T>(url: string, signal?: AbortSignal) => request<T>('GET', url, undefined, signal),
+  // getWithHeaders 与 get 相同，另外返回响应头（日志接口在响应头里给出水位等元数据，响应体协议不变）
+  getWithHeaders: async <T>(url: string, signal?: AbortSignal): Promise<WithHeaders<T>> => {
+    let headers = new Headers()
+    const data = await request<T>('GET', url, undefined, signal, (r) => {
+      headers = r.headers
+    })
+    return { data, headers }
+  },
+  // signal 可选：用于关闭对话框时取消进行中的请求（如站点体检）
+  post: <T>(url: string, body?: unknown, signal?: AbortSignal) => request<T>('POST', url, body, signal),
   put: <T>(url: string, body?: unknown) => request<T>('PUT', url, body),
   // DELETE 允许携带 JSON 请求体（如批量删除文件）
   del: <T>(url: string, body?: unknown) => request<T>('DELETE', url, body),
@@ -218,6 +235,8 @@ export interface LogEntry {
   message: string
   // 可选的结构化字段：ip、host、site、status、method、path、rule 等，可按字段过滤
   fields?: Record<string, string>
+  // 跨模块查询时日志所属的模块 ID
+  module?: string
 }
 
 export interface ImportReport {

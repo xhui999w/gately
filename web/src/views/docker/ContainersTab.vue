@@ -1,22 +1,34 @@
 <template>
   <div>
+    <!-- 工具区：手机上搜索与状态下拉共用一行，检查更新、项目分组与批量选择收进「更多」 -->
     <div class="toolbar g-sticky-bar g-sticky-desktop">
       <el-input v-model="keyword" :placeholder="t('docker.container.list.search')" clearable :prefix-icon="Search" class="t-search" />
-      <el-radio-group v-model="stateFilter" class="t-filter">
-        <el-radio-button value="all">{{ t('docker.container.list.all') }}</el-radio-button>
-        <el-radio-button value="running">{{ t('common.running') }}</el-radio-button>
-        <el-radio-button value="stopped">{{ t('common.stopped') }}</el-radio-button>
-        <el-radio-button value="problem">{{ t('docker.container.list.problem') }}</el-radio-button>
-        <el-radio-button value="upgrade">{{ t('dockerUpdate.filterUpgradable') }} {{ upgradable.length }}</el-radio-button>
-      </el-radio-group>
-      <el-checkbox v-model="grouped">{{ t('docker.container.list.groupByProject') }}</el-checkbox>
-      <CompactToggle v-model="compact" />
-      <div class="t-ops">
-        <el-button type="primary" :icon="Plus" @click="openForm()">{{ t('docker.container.list.newContainer') }}</el-button>
-        <el-button :icon="SearchCheck" :loading="checkingAll" :disabled="flowBusy" @click="checkAll">{{ t('docker.container.list.checkAll') }}</el-button>
-        <el-button :icon="ArrowUpCircle" :disabled="!selected.length || flowBusy" @click="upgradeSelected">{{ selected.length ? t('docker.container.list.upgradeSelectedCount', { count: selected.length }) : t('docker.container.list.upgradeSelected') }}</el-button>
-        <el-button :icon="RefreshCw" :loading="loading" @click="load">{{ t('common.refresh') }}</el-button>
-      </div>
+      <RangeSwitch v-model="stateFilter" class="t-filter" :options="stateOptions" :label="t('common.status')" />
+      <!-- 已暂停、已创建、重启中经「更多状态」定位（手机上并入状态下拉） -->
+      <el-dropdown v-if="!isMobile" trigger="click" @command="(v: string) => (stateFilter = v)">
+        <el-button :type="extraActive ? 'primary' : undefined" :plain="extraActive" data-testid="more-states">{{ extraActive ? extraLabel : t('dockerUx.filter.moreStates') }}<ChevronDown :size="14" class="dd-icon" /></el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item v-for="o in extraOptions" :key="o.value" :command="o.value">{{ o.label }}</el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+      <template v-if="!isMobile">
+        <el-checkbox v-model="grouped">{{ t('docker.container.list.groupByProject') }}</el-checkbox>
+        <CompactToggle v-model="compact" />
+        <div v-if="!readonly && !engineFirstDown" class="t-ops">
+          <el-button v-if="!readonly && !engineFirstDown" :icon="SearchCheck" :loading="checkingAll" :disabled="flowBusy || !online" @click="checkAll">{{ t('docker.container.list.checkAll') }}</el-button>
+        </div>
+      </template>
+      <MoreActions v-else-if="mobileMore.length" header :items="mobileMore" class="t-more" />
+    </div>
+
+    <!-- 批量操作条：有勾选（手机上进入批量选择）后才出现；清空入口始终在条上，折叠的组里也可能有勾选项 -->
+    <div v-if="!readonly && (selected.length || batchMode)" class="sel-bar" data-testid="selection-bar">
+      <span class="sel-count">{{ t('dockerUx.selection.count', { count: selected.length }) }}</span>
+      <el-button type="primary" :icon="ArrowUpCircle" data-testid="upgrade-selected" :disabled="!selected.length || flowBusy || !online" @click="upgradeSelected">{{ selected.length ? t('docker.container.list.upgradeSelectedCount', { count: selected.length }) : t('docker.container.list.upgradeSelected') }}</el-button>
+      <el-button v-if="selected.length" :icon="X" data-testid="clear-selection" @click="clearSelection">{{ t('dockerUx.selection.clear') }}</el-button>
+      <el-button v-if="batchMode" text data-testid="batch-done" @click="exitBatch">{{ t('dockerUx.selection.done') }}</el-button>
     </div>
 
     <UpdateBanner
@@ -36,22 +48,33 @@
       @close="closeFlow"
     />
 
-    <div v-loading="loading && !containers.length" class="groups">
-      <el-empty v-if="!loading && !filtered.length" :description="t('docker.container.list.empty')" />
+    <ListSkeleton v-if="loading && !containers.length" />
+    <div class="groups">
+      <!-- 连不上 Docker 时页面顶部已有错误说明，列表不再显示空状态，以免误以为条目都没了 -->
+      <LoadError v-if="loadErr && !containers.length" :error="loadErr" @retry="load" />
+      <LoadError v-else-if="loadErr" bar :error="loadErr" @retry="load" />
+      <EmptyState v-else-if="!loading && !filtered.length && containers.length" :description="t('dockerUx.list.noMatch')" size="md" data-testid="no-match">
+        <template #actions><el-button @click="clearFilters">{{ t('dockerUx.list.clearFilters') }}</el-button></template>
+      </EmptyState>
+      <EmptyState v-else-if="!loading && !containers.length && !dockerError" :description="t('docker.container.list.empty')" size="md">
+        <template v-if="!readonly" #actions><el-button type="primary" :icon="Plus" @click="openForm()">{{ t('docker.container.list.newContainer') }}</el-button></template>
+      </EmptyState>
       <div v-for="g in groups" :key="g.key" class="group">
         <button v-if="grouped" type="button" class="g-head" @click="toggle(g.key)">
           <ChevronRight :size="16" class="chev" :class="{ open: !collapsed[g.key] }" />
           <span class="g-name">{{ g.name }}</span>
-          <span class="g-count">{{ t('docker.container.list.groupCount', { total: g.items.length, running: g.items.filter((c) => c.state === 'running').length }) }}</span>
+          <span class="g-count">{{ t('dockerUx.list.groupRunning', { running: g.running, total: g.items.length }) }}</span>
+          <span v-if="g.problems" class="g-prob" role="button" tabindex="0" data-testid="group-problems" @click.stop="stateFilter = 'problem'" @keydown.enter.stop.prevent="stateFilter = 'problem'">{{ t('dockerUx.list.groupProblems', { count: g.problems }) }}</span>
           <span v-if="groupUpgradable(g.items)" class="g-upd">{{ t('dockerUpdate.groupUpgradable', { count: groupUpgradable(g.items) }) }}</span>
+          <span v-if="countSelected(g.items, selectedIds)" class="g-sel" data-testid="group-selected">{{ t('dockerUx.selection.groupSelected', { count: countSelected(g.items, selectedIds) }) }}</span>
         </button>
         <div v-show="!grouped || !collapsed[g.key]" class="card-list" :class="{ 'is-compact': compact }">
-          <ContainerCard v-for="c in g.items" :key="c.id" :c="c" :selected="selectedIds.has(c.id)" :hide-project="grouped" :compact="compact" :flow="flowByName.get(c.name)" @command="onCommand" @select="onSelect" />
+          <ContainerCard v-for="c in g.items" :key="c.id" :c="c" :selected="selectedIds.has(c.id)" :hide-project="grouped" :compact="compact" :flow="flowByName.get(c.name)" :readonly="readonly" :selectable="!readonly && (!isMobile || batchMode)" :online="online" :pending="!!pending[c.id]" @command="onCommand" @select="onSelect" />
         </div>
       </div>
     </div>
 
-    <ContainerDetail v-model="detailVisible" :container="detailTarget" :initial-tab="detailTab" />
+    <BatchUpgradeDialog v-model="batchVisible" :plan="batchPlan" :submitting="submitting" :changed="batchChanged" @confirm="confirmBatch" />
     <ContainerForm v-model="formVisible" :edit-id="formEditId" :edit-name="formEditName" @saved="load" />
 
     <el-dialog v-model="delVisible" :title="t('docker.container.list.deleteTitle')" width="440px" :fullscreen="false" append-to-body>
@@ -82,41 +105,101 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowUpCircle, ChevronRight, Plus, RefreshCw, Search, SearchCheck } from 'lucide-vue-next'
+import { ArrowUpCircle, CheckSquare, ChevronDown, ChevronRight, FolderTree, Plus, Search, SearchCheck, X } from 'lucide-vue-next'
 import { api } from '../../api'
 import { useFormLayout } from '../../composables/useIsMobile'
 import CompactToggle from '../../components/CompactToggle.vue'
 import { useCompactView } from '../../composables/useCompactView'
 import RestartOverlay from '../../components/RestartOverlay.vue'
 import ContainerCard from './ContainerCard.vue'
-import ContainerDetail from './ContainerDetail.vue'
-import ContainerForm from './ContainerForm.vue'
+import RangeSwitch from '../../components/RangeSwitch.vue'
+import { MAX_BATCH, buildBatchPlan, countSelected, pruneSelection, scopeKey, verifyBatch, withRebuilt, type BatchKind, type BatchPlan } from './batchPlan'
 import { isProblem } from './format'
-import { reportError } from './state'
+import { matchesState } from './containerActions'
+import { isReadonly as readonly } from '../../nav'
+import { reportError, dockerError, errors, lastOkAt, containerList } from './state'
+import { DETAIL_HOST } from './detailHost'
+import LoadError from '../../components/LoadError.vue'
+import MoreActions, { type MoreItem } from '../../components/MoreActions.vue'
 import { cancelTask, trackedTasks, trackTask } from './tasks'
-import type { ContainerView } from './types'
+import type { ContainerView, DockerTask } from './types'
 import UpdateBanner, { type BannerPhase } from './UpdateBanner.vue'
-import { checkProgress, dockerFlow, retryIds, summarize, syncFlow, toFlowItems, upgradableIds, type FlowItem, type FlowSummary } from './upgradeFlow'
+import { checkProgress, dockerFlow, retryIds, summarize, syncFlow, toFlowItems, upgradableIds, type FlowItem, type FlowSummary, type TaskItem } from './upgradeFlow'
+import EmptyState from '../../components/EmptyState.vue'
+import ListSkeleton from '../../components/ListSkeleton.vue'
 
 const { t } = useI18n()
+// 批量升级确认框与容器表单按需加载
+const BatchUpgradeDialog = defineAsyncComponent(() => import('./BatchUpgradeDialog.vue'))
+const ContainerForm = defineAsyncComponent(() => import('./ContainerForm.vue'))
 
 const { isMobile, labelPosition } = useFormLayout()
 const containers = ref<ContainerView[]>([])
 const loading = ref(false)
 const keyword = ref('')
 const stateFilter = ref('all')
+// 容器状态筛选：五个选项在手机上会折成两行，由 RangeSwitch 改为下拉
+const stateOptions = computed(() => [
+  { value: 'all', label: t('docker.container.list.all') },
+  { value: 'running', label: t('common.running') },
+  { value: 'stopped', label: t('common.stopped') },
+  { value: 'problem', label: t('docker.container.list.problem') },
+  { value: 'upgrade', label: `${t('dockerUpdate.filterUpgradable')} ${upgradable.value.length}` },
+  ...(isMobile.value ? extraOptions.value : []),
+])
+// 更多状态：桌面在下拉按钮里，手机并入状态下拉
+const extraOptions = computed(() => [
+  { value: 'paused', label: t('docker.state.paused') },
+  { value: 'created', label: t('docker.state.created') },
+  { value: 'restarting', label: t('docker.state.restarting') },
+])
+const extraActive = computed(() => extraOptions.value.some((o) => o.value === stateFilter.value))
+const extraLabel = computed(() => extraOptions.value.find((o) => o.value === stateFilter.value)?.label ?? '')
+// online 为引擎可用：失联时保留列表与查看入口，写动作置灰
+const online = computed(() => !dockerError.value)
+// engineFirstDown 为首次进入就连不上引擎（从未成功读取过）：收起依赖引擎的动作
+const engineFirstDown = computed(() => !!dockerError.value && !lastOkAt.value)
+// loadErr 为容器列表读取失败（引擎失联时由页面顶部统一提示，这里不重复）
+const loadErr = computed(() => (dockerError.value ? '' : errors.containers ?? ''))
+// batchMode 为手机上的批量选择模式：进入后卡片才显示勾选框
+const batchMode = ref(false)
+
+function exitBatch() {
+  batchMode.value = false
+  clearSelection()
+}
+
+function clearFilters() {
+  keyword.value = ''
+  stateFilter.value = 'all'
+}
+
+// 手机「更多」：检查全部更新、项目分组开关、批量选择
+const mobileMore = computed<MoreItem[]>(() => {
+  const items: MoreItem[] = []
+  if (!readonly.value && !engineFirstDown.value) {
+    items.push({ key: 'check', label: t('docker.container.list.checkAll'), icon: SearchCheck, disabled: flowBusy.value || !online.value, run: checkAll })
+  }
+  items.push({ key: 'group', label: grouped.value ? t('dockerUx.list.ungroup') : t('docker.container.list.groupByProject'), icon: FolderTree, run: () => (grouped.value = !grouped.value) })
+  if (!readonly.value) {
+    items.push({ key: 'batch', label: batchMode.value ? t('dockerUx.selection.done') : t('dockerUx.selection.batch'), icon: CheckSquare, run: () => (batchMode.value ? exitBatch() : (batchMode.value = true)) })
+  }
+  return items
+})
+
+// pending 记录每行提交中的请求（容器 ID -> true），成功后以服务端回读为准
+const pending = reactive<Record<string, boolean>>({})
 const grouped = ref(true)
 const compact = useCompactView('docker.containers')
 const collapsed = reactive<Record<string, boolean>>({})
 const selectedIds = ref(new Set<string>())
 const checkingAll = ref(false)
 
-const detailVisible = ref(false)
-const detailTarget = ref<ContainerView>()
-const detailTab = ref('overview')
+// 详情抽屉由 Docker 页面统一承载（与 Compose、卷、网络共用）
+const host = inject(DETAIL_HOST)
 const formVisible = ref(false)
 const formEditId = ref<string>()
 const formEditName = ref('')
@@ -195,13 +278,8 @@ function cancelFlow() {
 const filtered = computed(() => {
   const k = keyword.value.trim().toLowerCase()
   return containers.value.filter((c) => {
-    if (stateFilter.value === 'running' && c.state !== 'running') {
-      return false
-    }
-    if (stateFilter.value === 'stopped' && c.state === 'running') {
-      return false
-    }
-    if (stateFilter.value === 'problem' && !isProblem(c)) {
+    // 「已停止」精确匹配 exited；暂停、重启中等不再混入（矩阵见 containerActions.ts）
+    if (!matchesState(c, stateFilter.value, isProblem)) {
       return false
     }
     // 可升级：升级过程中与结束后仍显示本轮处理过的容器，便于看到每个的结果
@@ -214,7 +292,7 @@ const filtered = computed(() => {
 
 const groups = computed(() => {
   if (!grouped.value) {
-    return filtered.value.length ? [{ key: '*', name: '', items: filtered.value }] : []
+    return filtered.value.length ? [{ key: '*', name: '', items: filtered.value, running: 0, problems: 0 }] : []
   }
   const map = new Map<string, ContainerView[]>()
   for (const c of filtered.value) {
@@ -231,7 +309,10 @@ const groups = computed(() => {
     }
     return a.localeCompare(b)
   })
-  return keys.map((key) => ({ key: key || '__none', name: key || t('docker.container.list.standalone'), items: map.get(key)! }))
+  return keys.map((key) => {
+    const items = map.get(key)!
+    return { key: key || '__none', name: key || t('docker.container.list.standalone'), items, running: items.filter((c) => c.state === 'running').length, problems: items.filter((c) => isProblem(c)).length }
+  })
 })
 
 function toggle(key: string) {
@@ -248,15 +329,33 @@ function onSelect(id: string, v: boolean) {
   selectedIds.value = s
 }
 
+function clearSelection() {
+  selectedIds.value = new Set()
+}
+
+// 关键词或状态筛选变化时清空勾选：屏幕上看不到的勾选项不应继续留在「升级选中」里；
+// 折叠分组只改变展示，不清空
+watch(
+  () => scopeKey(keyword.value, stateFilter.value),
+  () => {
+    const n = selectedIds.value.size
+    if (n) {
+      clearSelection()
+      ElMessage.info(t('dockerUx.selection.cleared', { count: n }))
+    }
+  },
+)
+
 async function load() {
   loading.value = true
   try {
     containers.value = (await api.get<ContainerView[]>('/api/docker/containers')) ?? []
-    reportError('')
-    const alive = new Set(containers.value.map((c) => c.id))
-    selectedIds.value = new Set(Array.from(selectedIds.value).filter((id) => alive.has(id)))
+    containerList.value = containers.value
+    reportError('', 'containers')
+    // 按 ID 保存选择，刷新时剔除已不存在的容器
+    selectedIds.value = pruneSelection(selectedIds.value, containers.value)
   } catch (e) {
-    reportError((e as Error).message)
+    reportError((e as Error).message, 'containers')
   } finally {
     loading.value = false
   }
@@ -269,18 +368,23 @@ function openForm(c?: ContainerView) {
 }
 
 function openDetail(c: ContainerView, tab: string) {
-  detailTarget.value = c
-  detailTab.value = tab
-  detailVisible.value = true
+  host?.openContainer(c.id, tab)
 }
 
+// simpleAction 发出一次启停类请求：同一行提交中时忽略重复点击，成功后重新读取列表，以服务端状态为准
 async function simpleAction(c: ContainerView, action: string) {
+  if (pending[c.id]) {
+    return
+  }
+  pending[c.id] = true
   try {
     await api.post(`/api/docker/containers/${c.id}/${action}`)
     ElMessage.success(t('docker.container.list.executed'))
     await load()
   } catch (e) {
     ElMessage.error((e as Error).message)
+  } finally {
+    delete pending[c.id]
   }
 }
 
@@ -296,10 +400,13 @@ async function confirmThen(msg: string, title: string, fn: () => Promise<void>) 
 async function onCommand(c: ContainerView, cmd: string) {
   switch (cmd) {
     case 'start':
-    case 'restart':
     case 'pause':
     case 'unpause':
       await simpleAction(c, cmd)
+      break
+    case 'restart':
+      // 重启会短暂中断服务：写明目标后再执行
+      await confirmThen(t('dockerUx.action.restartConfirm', { name: c.name }), t('dockerUx.action.restartTitle'), () => simpleAction(c, 'restart'))
       break
     case 'stop':
       await confirmThen(t('docker.container.list.stopConfirm', { name: c.name }), t('docker.container.list.stopTitle'), () => simpleAction(c, 'stop'))
@@ -450,52 +557,141 @@ async function checkAll() {
   }
 }
 
-function upgradeSelected() {
-  return batchUpgrade(selected.value, t('docker.container.list.batchConfirm', { count: selected.value.length }), t('docker.container.list.batchTitle'))
-}
+// ---------- 批量升级：勾选、确认和提交用同一份名单 ----------
 
-// 全部升级：升级所有有新版本的容器
-function upgradeAll() {
-  return batchUpgrade(upgradable.value, t('dockerUpdate.upgradeAllConfirm', { count: upgradable.value.length }), t('docker.container.list.batchTitle'))
-}
+const batchVisible = ref(false)
+const batchPlan = ref<BatchPlan | null>(null)
+// batchChanged 为提交前复核发现名单变化时的说明，展示在确认框里
+const batchChanged = ref('')
+// batchRequest 记录本次确认的范围与原始请求，复核失败时据此重新生成预览
+let batchRequest: { kind: BatchKind; ids: string[]; reasons: Record<string, string>; names: Record<string, string> } | null = null
+// batchBase 为生成当前预览时用的容器列表快照：确认框打开期间后台刷新 containers 不影响复核基准，
+// 否则已消失的 ID 会在并入同名新容器时被悄悄剔出名单，复核也看不到
+let batchBase: ContainerView[] = []
 
-// 重试上一轮升级失败或被跳过的容器（它们仍是原容器，ID 不变），上一轮已经确认过，不再询问
-function retryFailed() {
-  const ids = retryIds(flowItems.value).filter((id) => containers.value.some((c) => c.id === id))
-  if (ids.length) {
-    return batchUpgrade(ids)
-  }
-}
-
-// batchUpgrade 提交批量升级任务；传入 confirmMsg 时先让用户确认
-async function batchUpgrade(ids: string[], confirmMsg?: string, title?: string) {
-  if (!ids.length || flowBusy.value) {
+// openBatch 冻结名单并打开确认框；不发任何写请求，取消即零请求
+function openBatch(kind: BatchKind, ids: string[], reasons: Record<string, string> = {}, names: Record<string, string> = {}) {
+  if (flowBusy.value || batchVisible.value) {
     return
   }
-  if (ids.length > MAX_BATCH) {
+  const visible = new Set(filtered.value.map((c) => c.id))
+  const plan = buildBatchPlan(kind, ids, containers.value, { visible, reasons, names })
+  if (plan.tooMany) {
     ElMessage.warning(t('dockerUpdate.tooMany', { max: MAX_BATCH }))
     return
   }
-  const withSelf = containers.value.some((c) => c.self && ids.includes(c.id))
-  if (confirmMsg) {
-    let msg = confirmMsg
-    if (withSelf) {
-      msg += ' ' + t('docker.container.list.batchSelfNote')
-    }
-    try {
-      await ElMessageBox.confirm(msg, title ?? t('docker.container.list.batchTitle'), { type: 'warning' })
-    } catch {
-      return
+  if (!plan.ids.length && !plan.rebuilt.length) {
+    ElMessage.info(t('dockerUx.batch.nothing'))
+    return
+  }
+  batchRequest = { kind, ids, reasons, names }
+  batchBase = containers.value
+  batchChanged.value = ''
+  batchPlan.value = plan
+  batchVisible.value = true
+}
+
+function upgradeSelected() {
+  openBatch('selected', selected.value)
+}
+
+// 升级全部可更新项：范围是所有有新版本的容器（含当前筛选外的），确认框里写明筛选外的数量
+function upgradeAll() {
+  openBatch('all', upgradable.value)
+}
+
+// 重试上一轮失败或被跳过的容器：按原 ID 重新校验，显示上轮原因；同名新 ID 交给用户重新选择
+function retryFailed() {
+  const f = flow.value
+  if (!f) {
+    return
+  }
+  const reasons: Record<string, string> = {}
+  for (const it of flowItems.value) {
+    if (it.error) {
+      reasons[it.id] = it.error
     }
   }
-  if (flowBusy.value) {
+  openBatch('retry', retryIds(flowItems.value), reasons, f.names)
+}
+
+// retryTask 从任务记录重试：先读取最新列表，再按原 ID 生成名单（带上轮原因），同名新 ID 交给用户重新选择
+async function retryTask(task: DockerTask & { items?: TaskItem[] }) {
+  await load()
+  const items = task.items ?? []
+  const ids = items.filter((it) => it.state === 'failed' || it.state === 'skipped').map((it) => it.id)
+  const reasons: Record<string, string> = {}
+  for (const it of items) {
+    if (it.error) {
+      reasons[it.id] = it.error
+    }
+  }
+  // 名称取本页这一轮的记录；不是本页发起的任务时用当前列表里还在的容器名
+  const names: Record<string, string> = flow.value?.taskId === task.id ? { ...flow.value.names } : {}
+  for (const c of containers.value) {
+    names[c.id] = names[c.id] ?? c.name
+  }
+  openBatch('retry', ids, reasons, names)
+}
+
+// confirmBatch 提交前重新读取列表，复核冻结名单的目标、忙碌状态与自身标记；有变化时回到预览让用户重新确认
+async function confirmBatch(picked: Set<string>) {
+  const plan = batchPlan.value
+  if (!plan || submitting.value || flowBusy.value) {
     return
   }
   submitting.value = true
   try {
+    const before = batchBase
+    const finalPlan = withRebuilt(plan, picked, before)
+    let fresh: ContainerView[]
+    try {
+      fresh = (await api.get<ContainerView[]>('/api/docker/containers')) ?? []
+    } catch (e) {
+      ElMessage.error((e as Error).message)
+      return
+    }
+    containers.value = fresh
+    containerList.value = fresh
+    selectedIds.value = pruneSelection(selectedIds.value, fresh)
+    const v = verifyBatch(finalPlan.ids, before, fresh)
+    if (!v.ok) {
+      // 名单有变化：用同样的请求范围按最新列表重新生成预览，不提交
+      const req = batchRequest
+      const ids = req ? Array.from(new Set([...req.ids, ...picked])) : finalPlan.ids
+      const visible = new Set(filtered.value.map((c) => c.id))
+      batchPlan.value = buildBatchPlan(finalPlan.kind, ids, fresh, { visible, reasons: req?.reasons, names: req?.names })
+      batchBase = fresh
+      batchChanged.value = t('dockerUx.batch.changed', { missing: v.missing.length, busy: v.busy.length, self: v.selfChanged.length })
+      return
+    }
+    const ok = await submitBatch(finalPlan.ids, fresh)
+    if (ok) {
+      batchVisible.value = false
+      if (finalPlan.kind === 'selected') {
+        clearSelection()
+      }
+    }
+  } finally {
+    submitting.value = false
+  }
+}
+
+// submitBatch 按确认过的 ID 清单提交批量升级任务，返回是否已提交
+async function submitBatch(ids: string[], list: ContainerView[]): Promise<boolean> {
+  if (!ids.length) {
+    return false
+  }
+  // 预览行数没超但并入重新选中的同名新容器后超过上限：明确提示，不要像点了没反应
+  if (ids.length > MAX_BATCH) {
+    ElMessage.warning(t('dockerUpdate.tooMany', { max: MAX_BATCH }))
+    return false
+  }
+  const withSelf = list.some((c) => c.self && ids.includes(c.id))
+  try {
     const r = await api.post<{ task: string }>('/api/docker/containers/upgrade-batch', { ids })
     const names: Record<string, string> = {}
-    for (const c of containers.value) {
+    for (const c of list) {
       names[c.id] = c.name
     }
     flow.value = { kind: 'upgrade', taskId: r.task, names, runningTotal: 0, status: 'running', error: '', lines: [], items: ids.map((id) => ({ id, state: 'pending' as const })) }
@@ -511,17 +707,15 @@ async function batchUpgrade(ids: string[], confirmMsg?: string, title?: string) 
       // 没轮询到 done 时 Gately 已重启（标签页在后台被节流或网络慢），新进程里查不到旧任务，同样显示等待层
       overlay.value?.start(t('docker.container.list.selfUpgradeRestarting'))
     } : undefined, true)
+    return true
   } catch (e) {
     ElMessage.error((e as Error).message)
-  } finally {
-    submitting.value = false
+    return false
   }
 }
 
-// 与后端一次批量升级的数量上限一致
-const MAX_BATCH = 200
-
-defineExpose({ reload: load })
+// reload 供页头「刷新」调用；create 供页头「新建」
+defineExpose({ reload: load, create: () => openForm(), retryTask })
 onMounted(load)
 </script>
 
@@ -530,32 +724,61 @@ onMounted(load)
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  margin-bottom: 12px;
+  gap: var(--g-space-3) var(--g-space-5);
+  margin-bottom: var(--g-space-5);
 }
 .t-search {
   width: 240px;
 }
+.sel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--g-space-3);
+  margin-bottom: var(--g-space-5);
+  padding: var(--g-space-3) var(--g-space-4);
+  border-radius: var(--g-radius-sm);
+  background: var(--el-fill-color-light);
+}
+.sel-bar .el-button + .el-button {
+  margin-left: 0;
+}
+.sel-count {
+  margin-right: auto;
+  font-weight: 600;
+}
+.g-prob {
+  padding: 0 var(--g-space-2);
+  border-radius: var(--g-radius-xs);
+  font-size: var(--g-fs-sm);
+  color: var(--el-color-danger);
+  background: var(--el-color-danger-light-9);
+  cursor: pointer;
+}
+.g-prob:focus-visible {
+  outline: none;
+  box-shadow: var(--g-focus-ring);
+}
 .t-ops {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--g-space-3);
   margin-left: auto;
 }
 .t-ops .el-button + .el-button {
   margin-left: 0;
 }
 .group + .group {
-  margin-top: 16px;
+  margin-top: var(--g-space-6);
 }
 .g-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--g-space-3);
   width: 100%;
   min-height: 40px;
-  padding: 4px 4px;
-  margin-bottom: 8px;
+  padding: var(--g-space-1) var(--g-space-1);
+  margin-bottom: var(--g-space-3);
   border: none;
   background: transparent;
   color: var(--el-text-color-primary);
@@ -575,47 +798,55 @@ onMounted(load)
   word-break: break-all;
 }
 .g-count {
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .g-upd {
-  padding: 0 6px;
+  padding: 0 var(--g-space-2);
   border: 1px solid var(--el-text-color-primary);
-  border-radius: 4px;
-  font-size: 12px;
+  border-radius: var(--g-radius-xs);
+  font-size: var(--g-fs-sm);
   font-weight: 600;
   line-height: 18px;
 }
+.g-sel {
+  padding: 0 var(--g-space-2);
+  border-radius: var(--g-radius-xs);
+  font-size: var(--g-fs-sm);
+  background: var(--el-color-primary-light-9);
+  color: var(--g-text-primary);
+}
+.dd-icon {
+  margin-left: var(--g-space-1);
+}
 .dlg-text {
-  margin: 0 0 12px;
+  margin: 0 0 var(--g-space-5);
   line-height: 1.6;
   word-break: break-all;
 }
 @media (max-width: 767.98px) {
+  /* 搜索框占满剩余宽度，状态下拉与「更多」紧随其后，三者同一行 */
+  .toolbar {
+    flex-wrap: nowrap;
+    gap: var(--g-space-3);
+  }
   .t-search {
-    width: 100%;
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
   }
   .t-filter {
-    width: 100%;
+    flex: 0 1 auto;
+    max-width: 40%;
   }
-  .t-filter :deep(.el-radio-button) {
-    flex: 1;
+  .t-more {
+    flex: 0 0 auto;
   }
-  .t-filter :deep(.el-radio-button__inner) {
-    width: 100%;
-    min-height: 40px;
-    line-height: 26px;
-  }
-  .t-ops {
-    width: 100%;
-    margin-left: 0;
-  }
-  .t-ops .el-button {
-    flex: 1 1 40%;
+  .sel-bar .el-button {
     min-height: 40px;
   }
   .toolbar :deep(input) {
-    font-size: 16px;
+    font-size: var(--g-fs-lg);
   }
 }
 </style>

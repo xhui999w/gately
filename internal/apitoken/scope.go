@@ -23,6 +23,8 @@ const (
 	DomainMetrics = "metrics"
 	// DomainFileUsers 对应 WebDAV、FTP、SMB 共用的文件服务共享用户接口 /api/fileusers
 	DomainFileUsers = "fileusers"
+	// DomainDNSCreds 对应 DDNS 与证书共用的 DNS 服务商凭据接口 /api/dnscreds
+	DomainDNSCreds = "dnscreds"
 )
 
 // Denied 表示接口永远禁止令牌访问，只能使用登录会话。
@@ -127,10 +129,21 @@ func Required(method, path string) string {
 		return Any
 	case "/api/status", "/api/system/info", "/api/system/update", "/api/system/update/state", "/api/system/public-ip", "/api/system/nettraffic":
 		return DomainStatus + ":" + LevelRead
-	case "/api/logs", "/api/logs/sources", "/api/logs/export":
+	case "/api/logs", "/api/logs/sources", "/api/logs/export", "/api/logs/context", "/api/logs/multi", "/api/logs/stats", "/api/logs/multi/export", "/api/logs/storage":
 		return DomainLogs + ":" + LevelRead
+	case "/api/logs/debug":
+		// 系统日志的临时调试：查看只需读权限，开启与结束会改变日志级别，需要写权限
+		return DomainLogs + ":" + level
+	case "/api/logs/redact":
+		// 脱敏复制只处理请求里带来的文本、不读写任何数据，与查看日志同样只需读权限（只读账号也能用）
+		if method == http.MethodPost {
+			return DomainLogs + ":" + LevelRead
+		}
 	case "/api/import/lucky":
 		return DomainImport + ":" + LevelWrite
+	}
+	if need, ok := explainScope(method, path); ok {
+		return need
 	}
 	rest := strings.TrimPrefix(path, "/api/")
 	mod, tail, _ := strings.Cut(rest, "/")
@@ -147,7 +160,7 @@ func Required(method, path string) string {
 	}
 	// 模块日志属于只读信息，清空日志属于写操作。导出日志与查看日志是同样的数据，
 	// 虽然路径含 export 片段（其他模块的 export 是镜像、数据卷导出），仍只需读权限
-	if level == LevelRead && (tail == "logs/export" || tail == "logs/sources") {
+	if level == LevelRead && (tail == "logs/export" || tail == "logs/sources" || tail == "logs/context" || tail == "logs/stats") {
 		return mod + ":" + LevelRead
 	}
 	if level == LevelRead {
@@ -159,6 +172,37 @@ func Required(method, path string) string {
 		}
 	}
 	return mod + ":" + level
+}
+
+// explainScope 返回配置可解释性接口所需的权限：结果包含多个模块的对象，需要所涉各模块的读权限。
+// 引用与变更影响 /api/system/refs/{类型}/{key} 按对象类型区分；证书变更影响 /api/webservice/cert-impact 列出站点与证书。
+// 不是这两类接口时 ok 为 false。
+func explainScope(method, path string) (need string, ok bool) {
+	if rest, found := strings.CutPrefix(path, "/api/system/refs/"); found {
+		if method != http.MethodGet {
+			return Denied, true
+		}
+		kind, _, _ := strings.Cut(rest, "/")
+		switch kind {
+		case "waf":
+			return "waf:read,webservice:read", true
+		case "listener":
+			return "webservice:read,protoroute:read,portforward:read", true
+		case "channel", "notifyRule":
+			return "notify:read", true
+		case "site":
+			return "webservice:read,perf:read", true
+		case "storage":
+			return "storage:read,backup:read,ssl:read,webdav:read,ftp:read,smb:read,fileusers:read,filebrowser:read,webservice:read", true
+		case "rclone":
+			return "rclone:read,webdav:read,ftp:read,smb:read,fileusers:read,filebrowser:read,webservice:read,ssl:read,storage:read", true
+		}
+		return Denied, true
+	}
+	if path == "/api/webservice/cert-impact" && method == http.MethodGet {
+		return "webservice:read,ssl:read", true
+	}
+	return "", false
 }
 
 // wolTerminalScope 返回网络唤醒中涉及 Web 终端 SSH 连接的接口所需的权限，其他接口返回空串。

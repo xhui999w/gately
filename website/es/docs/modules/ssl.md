@@ -34,6 +34,8 @@ Las cabeceras de la solicitud y las contraseñas de la URL solo se envían al ho
 
 Elige DNS-01 en el «Método» del certificado y selecciona un proveedor de DNS. Durante la emisión, Gately añade el registro TXT `_acme-challenge` mediante la API del proveedor y lo elimina al terminar la validación.
 
+Las credenciales del proveedor DNS pueden ser una [credencial guardada](./ddns#saved-credentials): varios certificados y tareas DDNS comparten una, y los cambios se aplican en la siguiente emisión.
+
 El «Dominio raíz» es la zona DNS que contiene el registro. Si se deja vacío, Gately busca la zona autoritativa del registro de validación con una consulta SOA, de modo que se detectan correctamente un subdominio delegado a otro proveedor de DNS (por ejemplo, `web.example.com` alojado aparte de `example.com`) y los sufijos de varios niveles como `example.com.cn`. Si la consulta falla, la zona se deduce del nombre de dominio y el motivo queda registrado en el log. También puedes indicar el dominio raíz manualmente, por ejemplo `web.example.com`.
 
 Cuando `_acme-challenge` tiene un CNAME, Gately lo sigue por defecto y escribe el registro TXT en el nombre al que apunta, para poder delegar la validación a otro dominio. Un CNAME que proviene de un registro comodín (por ejemplo `*.example.com` apuntando a `example.com`) se detecta automáticamente: es solo un efecto secundario del comodín, así que Gately no lo sigue, escribe el TXT en `_acme-challenge.example.com` y lo indica en el registro. Para escribir siempre en `_acme-challenge`, marque «No seguir el CNAME de _acme-challenge» en «CNAME».
@@ -90,6 +92,10 @@ En el «Despliegue automático» del certificado puedes añadir varios destinos 
 El despliegue automático nunca confía en un host desconocido: la conexión SSH elegida debe haberse abierto una vez desde el Terminal web para registrar la clave del host antes de que se envíe nada. Si un despliegue falla, se reintenta cada hora y se emite el evento «Certificado: despliegue fallido», al que puedes suscribirte en el [Centro de notificaciones](/es/docs/modules/notify). El botón «Desplegar ahora» de la tarjeta del certificado ignora el intervalo de reintento, despliega de inmediato en todos los destinos activados y muestra el resultado de cada uno.
 
 Al editar un certificado, los despliegues cuyos ajustes de destino no han cambiado no se repiten; si cambias el directorio remoto, el comando o los contenedores, se vuelve a desplegar una vez.
+
+## Impacto antes de eliminar o desactivar un certificado {#impact}
+
+Antes de eliminar o desactivar un certificado (el módulo de servicio web debe estar activado), el cuadro de confirmación enumera los dominios de sitios que obtienen HTTPS de este certificado y el certificado que usará el handshake en su lugar cuando desaparezca. Los dominios sin certificado de sustitución aparecen marcados y dejarán de poder establecer conexiones HTTPS. El certificado de sustitución se calcula con las mismas reglas que el handshake: gana el dominio exacto, después el certificado comodín del nivel superior y, cuando varios certificados cubren el mismo dominio, se elige el que caduca más tarde. Al desactivar, el cuadro aparece solo si hay referencias. Las referencias se comprueban una vez más al confirmar; si la configuración cambió entretanto, la lista se actualiza y se pide una segunda confirmación. El endpoint es `GET /api/webservice/cert-impact?cert=<clave del certificado>`.
 
 ## Nota de seguridad
 

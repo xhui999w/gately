@@ -34,6 +34,8 @@ Anfrage-Header und Passwörter in der URL gehen nur an den eingetragenen Host: B
 
 Wählen Sie im Zertifikat unter „Validierungsmethode“ DNS-01 und einen DNS-Anbieter. Bei der Ausstellung legt Gately den TXT-Eintrag `_acme-challenge` über die API des Anbieters an und löscht ihn nach der Validierung wieder.
 
+Die Zugangsdaten des DNS-Anbieters können aus [gespeicherten Zugangsdaten](./ddns#saved-credentials) stammen: Mehrere Zertifikate und DDNS-Aufgaben teilen sich einen Eintrag, Änderungen gelten ab der nächsten Ausstellung.
+
 „Hauptdomain“ ist die DNS-Zone, in der der Eintrag liegt. Bleibt das Feld leer, ermittelt Gately die autoritative Zone des Validierungseintrags per SOA-Abfrage. Dadurch werden auch Subdomains, die an einen anderen DNS-Anbieter delegiert sind (zum Beispiel `web.example.com` getrennt von `example.com` gehostet), und mehrstufige Endungen wie `example.com.cn` korrekt erkannt. Schlägt die Abfrage fehl, wird die Zone aus dem Domainnamen abgeleitet und der Grund protokolliert. Sie können die Hauptdomain auch selbst eintragen, zum Beispiel `web.example.com`.
 
 Hat `_acme-challenge` einen CNAME, folgt Gately ihm standardmäßig und legt den TXT-Eintrag unter dem Zielnamen an, damit die Validierung an eine andere Domain delegiert werden kann. Ein CNAME aus einem Wildcard-Eintrag (zum Beispiel `*.example.com` auf `example.com`) wird automatisch erkannt: Er ist nur eine Nebenwirkung des Wildcards, daher folgt Gately ihm nicht, legt den TXT-Eintrag unter `_acme-challenge.example.com` an und vermerkt das im Protokoll. Soll der Eintrag immer unter `_acme-challenge` selbst liegen, aktivieren Sie unter „CNAME“ die Option „CNAME von _acme-challenge nicht folgen“.
@@ -90,6 +92,10 @@ Unter „Automatische Bereitstellung“ eines Zertifikats lassen sich mehrere Be
 Die automatische Bereitstellung vertraut keinem unbekannten Host: Mit der gewählten SSH-Verbindung muss zuerst einmal im Web-Terminal verbunden werden, damit der Host-Schlüssel gespeichert ist; erst dann wird übertragen. Fehlgeschlagene Bereitstellungen werden stündlich wiederholt und lösen das Ereignis „Zertifikat: Bereitstellung fehlgeschlagen“ aus, das Sie in der [Benachrichtigungszentrale](/de/docs/modules/notify) abonnieren können. „Jetzt bereitstellen“ auf der Zertifikatskarte ignoriert das Wiederholungsintervall, stellt sofort auf alle aktivierten Ziele bereit und zeigt das Ergebnis je Ziel an.
 
 Beim Bearbeiten eines Zertifikats werden Bereitstellungen, deren Zieleinstellungen unverändert sind, nicht erneut ausgeführt; nach einer Änderung von entferntem Verzeichnis, Befehl oder Containern wird einmal neu bereitgestellt.
+
+## Auswirkungen vor dem Löschen oder Deaktivieren eines Zertifikats {#impact}
+
+Vor dem Löschen oder Deaktivieren eines Zertifikats (das Webdienst-Modul muss aktiviert sein) listet der Bestätigungsdialog die Site-Domains auf, die derzeit über dieses Zertifikat HTTPS erhalten, sowie das Zertifikat, das der Handshake danach stattdessen verwendet. Domains ohne Ersatzzertifikat werden markiert; sie können dann keine HTTPS-Verbindungen mehr aufbauen. Das Ersatzzertifikat wird nach denselben Regeln wie beim Handshake bestimmt: Eine exakte Domain hat Vorrang, danach das Platzhalterzertifikat der übergeordneten Ebene, und decken mehrere Zertifikate dieselbe Domain ab, wird das mit dem spätesten Ablauf gewählt. Beim Deaktivieren erscheint der Dialog nur, wenn Referenzen existieren. Die Referenzen werden bei der Bestätigung noch einmal geprüft; hat sich die Konfiguration in der Zwischenzeit geändert, wird die Liste aktualisiert und eine erneute Bestätigung verlangt. Der Endpunkt ist `GET /api/webservice/cert-impact?cert=<Zertifikat-Key>`.
 
 ## Sicherheitshinweis
 

@@ -47,7 +47,7 @@ function copy() {
 .url-link-a {
   min-width: 0;
   overflow-wrap: anywhere;
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
   text-decoration: none;
 }
 .url-link-a:hover,
@@ -68,7 +68,7 @@ function copy() {
   transition: opacity 0.15s;
 }
 .url-link-copy:hover {
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
   background: var(--el-fill-color);
 }
 /* 桌面端默认在悬停或键盘聚焦时显示，触屏或指定时始终显示。 */

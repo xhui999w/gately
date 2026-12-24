@@ -63,14 +63,14 @@
             </div>
           </div>
         </div>
-        <el-empty v-if="!procs.processes.length" :description="t('docker.container.stats.noProcesses')" :image-size="50" />
+        <EmptyState v-if="!procs.processes.length" :description="t('docker.container.stats.noProcesses')" size="sm" />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Cpu, RefreshCw } from 'lucide-vue-next'
@@ -80,10 +80,12 @@ import { useIsMobile } from '../../composables/useIsMobile'
 import { usePolling } from '../../composables/usePolling'
 import { formatBytes } from './format'
 import type { ContainerStats } from './types'
+import EmptyState from '../../components/EmptyState.vue'
 
 const { t } = useI18n()
 
-const props = defineProps<{ containerId: string }>()
+// active 为监控标签当前可见（且容器运行中）：隐藏时停止采样
+const props = withDefaults(defineProps<{ containerId: string; active?: boolean }>(), { active: true })
 const isMobile = useIsMobile()
 const CAP = 60
 
@@ -101,7 +103,7 @@ const bwRate = ref<number>()
 const procs = ref<{ titles: string[]; processes: string[][] }>({ titles: [], processes: [] })
 let prev: { at: number; s: ContainerStats } | undefined
 // docker stats 单次采样本身要 1~2 秒：用统一轮询，上一次未返回时跳过本轮，标签页在后台时暂停
-const { start: startPolling } = usePolling(() => sample(), 2000)
+const { start: startPolling, stop: stopPolling } = usePolling(() => sample(), 2000)
 let warned = false
 
 // 多核 CPU 占用可能超过 100%，纵轴上限随数据放大
@@ -156,33 +158,52 @@ async function loadProcs() {
 }
 
 onMounted(() => {
-  sample()
-  loadProcs()
-  startPolling()
+  if (props.active) {
+    sample()
+    loadProcs()
+    startPolling()
+  }
 })
+
+// 切到其他标签时停止采样，回来时立即采一次再继续；两次采样间隔变长时速率按实际间隔计算
+watch(
+  () => props.active,
+  (v) => {
+    if (v) {
+      sample()
+      if (!procs.value.titles.length) {
+        loadProcs()
+      }
+      startPolling()
+    } else {
+      stopPolling()
+      prev = undefined
+    }
+  },
+)
 </script>
 
 <style scoped>
 .tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: var(--g-space-5);
+  margin-bottom: var(--g-space-6);
 }
 .tile {
   border: 1px solid var(--g-border);
   border-radius: var(--g-radius);
-  padding: 12px 14px;
+  padding: var(--g-space-5) 14px;
   min-width: 0;
 }
 .t-label {
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .t-value {
   font-size: 22px;
   font-weight: 700;
-  margin: 2px 0 6px;
+  margin: var(--g-space-0) 0 var(--g-space-2);
   font-variant-numeric: tabular-nums;
   word-break: break-all;
 }
@@ -191,13 +212,13 @@ onMounted(() => {
   line-height: 1.8;
 }
 .t-value small {
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   font-weight: 400;
   color: var(--el-text-color-secondary);
 }
 .t-sub {
-  margin-top: 4px;
-  font-size: 12px;
+  margin-top: var(--g-space-1);
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
   word-break: break-all;
 }
@@ -207,12 +228,12 @@ onMounted(() => {
 .tbl {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
 }
 .tbl th,
 .tbl td {
   text-align: left;
-  padding: 6px 10px;
+  padding: var(--g-space-2) var(--g-space-4);
   border-bottom: 1px solid var(--g-border);
   white-space: nowrap;
 }
@@ -223,17 +244,17 @@ onMounted(() => {
 .pcards {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--g-space-3);
 }
 .pcard {
   border: 1px solid var(--g-border);
   border-radius: var(--g-radius-sm);
-  padding: 8px 10px;
+  padding: var(--g-space-3) var(--g-space-4);
 }
 .pline {
   display: flex;
-  gap: 8px;
-  font-size: 12px;
+  gap: var(--g-space-3);
+  font-size: var(--g-fs-sm);
   line-height: 1.7;
 }
 .pk {

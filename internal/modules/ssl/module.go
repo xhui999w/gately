@@ -23,6 +23,7 @@ import (
 
 	"github.com/wangwanjie/gately/internal/config"
 	"github.com/wangwanjie/gately/internal/crud"
+	"github.com/wangwanjie/gately/internal/dnscreds"
 	"github.com/wangwanjie/gately/internal/dnsprovider"
 	"github.com/wangwanjie/gately/internal/hooktest"
 	"github.com/wangwanjie/gately/internal/httpx"
@@ -53,6 +54,8 @@ type CertState struct {
 	LastAttempt time.Time `json:"lastAttempt,omitzero"`
 	NextRetry   time.Time `json:"nextRetry,omitzero"`
 	MappingNote string    `json:"mappingNote,omitempty"`
+	// LastRun 为最近一轮签发的执行 ID：这轮签发、保存与随后部署的日志都带同一个 rid，界面据此查看「本轮签发」的全过程
+	LastRun string `json:"lastRun,omitempty"`
 	// Deploys 为各部署目标的运行状态，与 Cert.Deploys 按下标对应
 	Deploys []DeployState `json:"deploys,omitempty"`
 
@@ -122,6 +125,7 @@ func (m *Module) Init(env module.Env) error {
 		}
 	}
 	m.rebuildTLSLocked()
+	dnscreds.Default.SetUsers(ID, credentialUsers(m.cfg.Certs))
 	// lego 的过程日志写入本模块日志（调试级别），方便排查签发问题
 	legolog.Logger = stdlog.New(logWriter{m.logs}, "", 0)
 	return nil
@@ -160,7 +164,12 @@ func (m *Module) Stop() error {
 }
 
 func (m *Module) saveLocked() error {
-	return m.store.Save(ID, m.cfg)
+	if err := m.store.Save(ID, m.cfg); err != nil {
+		// 保存失败时调用方会恢复修改前的列表，引用登记保持不变
+		return err
+	}
+	dnscreds.Default.SetUsers(ID, credentialUsers(m.cfg.Certs))
+	return nil
 }
 
 func (m *Module) stateLocked(key string) *CertState {
@@ -189,6 +198,11 @@ func label(c *Cert) string {
 		return c.ACME.Domains[0]
 	}
 	return c.Key
+}
+
+// certLog 返回证书的日志写入器：来源为证书名称，并附带证书 key，改名后仍能找到它的日志。
+func (m *Module) certLog(c *Cert) *logbuf.Logger {
+	return m.logs.Logger(label(c)).With(logbuf.Fields{logbuf.FieldObj: c.Key})
 }
 
 func (m *Module) scheduler(ctx context.Context) {
@@ -293,7 +307,7 @@ func (m *Module) checkAll(force bool) {
 			}
 			m.warnExpiringLocked(c, now)
 			if ok, reason := m.needsRenewal(c, now); ok {
-				m.logs.Logger(label(c)).Infof("需要签发：%s", reason)
+				m.certLog(c).Infof("需要签发：%s", reason)
 				// 排队时即标记，避免手动续签与定时检查重复签发同一证书
 				st.Obtaining = true
 				due = append(due, c.Key)
@@ -364,10 +378,20 @@ func (m *Module) obtainNow(key string) {
 	if a, ok := m.cfg.Accounts[accountKey(cfg.directoryURL(), cfg.Email)]; ok {
 		acc = &a
 	}
-	log := m.logs.Logger(label(c))
+	// 本轮签发的执行 ID：签发、保存与随后的部署日志都带上它；stage 字段区分阶段，result 区分结果
+	rid := logbuf.NewRID()
+	st.LastRun = rid
+	log := m.certLog(c).With(logbuf.Fields{logbuf.FieldRID: rid})
+	issueLog := log.With(logbuf.Fields{"stage": "issue"})
 	m.mu.Unlock()
 
-	res, err := obtain(cfg, acc, log)
+	issueLog.Infof("开始签发")
+	// 引用已保存凭据时在签发前解析，解析结果只用于本次签发，cfg 是副本，不影响下面的配置比较
+	var res *obtainResult
+	err := cfg.resolveCredential()
+	if err == nil {
+		res, err = obtain(cfg, acc, issueLog)
+	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -383,13 +407,14 @@ func (m *Module) obtainNow(key string) {
 			backoff = shortLivedBackoff
 		}
 		st.NextRetry = time.Now().Add(backoff)
-		log.Errorf("%v", err)
+		issueLog.With(logbuf.Fields{"result": "fail"}).Errorf("%v", err)
 		events.Publish(events.Event{
 			Type:    events.SSLRenewFailed,
 			Source:  label(c),
 			Level:   events.LevelError,
 			Title:   "证书签发或续期失败：" + label(c),
 			Message: err.Error(),
+			Fields:  map[string]string{"rid": rid},
 		})
 		if res != nil && res.Account != nil {
 			_ = m.saveLocked()
@@ -408,11 +433,11 @@ func (m *Module) obtainNow(key string) {
 	st.LastError = ""
 	st.NextRetry = time.Time{}
 	if err := m.saveLocked(); err != nil {
-		log.Errorf("保存证书失败: %v", err)
+		log.With(logbuf.Fields{"stage": "save", "result": "fail"}).Errorf("保存证书失败: %v", err)
 		return
 	}
 	if info, err := certInfo(c.CertPEM); err == nil {
-		log.Infof("证书签发成功，有效期至 %s", info.NotAfter.Local().Format("2006-01-02 15:04"))
+		issueLog.With(logbuf.Fields{"result": "ok"}).Infof("证书签发成功，有效期至 %s", info.NotAfter.Local().Format("2006-01-02 15:04"))
 	}
 	m.rebuildTLSLocked()
 	m.applyMappingLocked(c, true)
@@ -459,9 +484,9 @@ func (m *Module) reloadFileLocked(c *Cert) {
 	c.UpdatedAt = time.Now()
 	_ = m.saveLocked()
 	if c.Source == SourceFnOS {
-		m.logs.Logger(label(c)).Infof("已从飞牛系统加载新证书：%s", certFile)
+		m.certLog(c).Infof("已从飞牛系统加载新证书：%s", certFile)
 	} else {
-		m.logs.Logger(label(c)).Infof("已从文件加载新证书")
+		m.certLog(c).Infof("已从文件加载新证书")
 	}
 	m.rebuildTLSLocked()
 	m.applyMappingLocked(c, true)
@@ -497,7 +522,7 @@ func (m *Module) applyMappingLocked(c *Cert, runScript bool) {
 		st.MappingNote = ""
 		return
 	}
-	log := m.logs.Logger(label(c))
+	log := m.certLog(c)
 	if err := os.MkdirAll(c.Mapping.Dir, 0o755); err != nil {
 		st.MappingNote = "创建目录失败: " + err.Error()
 		log.Errorf("%s", st.MappingNote)
@@ -560,24 +585,28 @@ func writeFileAtomic(path string, data []byte, mode os.FileMode) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-// rebuildTLSLocked 根据启用的证书重建 SNI 索引。
+// certCandidate 是 SNI 索引中某个名称选中的证书。
+type certCandidate struct {
+	cert     *tls.Certificate
+	notAfter time.Time
+	// key / name 为证书在配置中的 key 与名称，供变更影响分析说明选中的是哪一张
+	key, name string
+}
+
+// selectCerts 按启用的证书计算每个名称选用的证书：exact 为精确名称，wild 为 *.后缀 的后缀，ip 为第一张（到期最晚的）IP 证书。
 // 多张证书覆盖同一域名时选用到期时间最晚的一张（到期时间相同取列表中靠前的），
-// 这样列表排序与分组只影响展示，不会改变实际使用的证书。
-func (m *Module) rebuildTLSLocked() {
-	type candidate struct {
-		cert     *tls.Certificate
-		notAfter time.Time
-	}
-	exact := map[string]candidate{}
-	wild := map[string]candidate{}
-	var ipDefault candidate
+// 这样列表排序与分组只影响展示，不会改变实际使用的证书。skip 非空时跳过该 key 的证书，用于计算删除或停用它之后的替代证书。
+// 握手使用的索引（rebuildTLSLocked）与变更影响分析（CertFor）共用这一个函数。
+func selectCerts(certs []Cert, skip string, now time.Time) (exact, wild map[string]certCandidate, ip certCandidate) {
+	exact = map[string]certCandidate{}
+	wild = map[string]certCandidate{}
 	// better 判断新证书是否应替换已选中的证书
-	better := func(cur candidate, notAfter time.Time) bool {
+	better := func(cur certCandidate, notAfter time.Time) bool {
 		return cur.cert == nil || notAfter.After(cur.notAfter)
 	}
-	for i := range m.cfg.Certs {
-		c := &m.cfg.Certs[i]
-		if !c.Enable || c.CertPEM == "" || c.KeyPEM == "" {
+	for i := range certs {
+		c := &certs[i]
+		if !c.Enable || c.CertPEM == "" || c.KeyPEM == "" || (skip != "" && c.Key == skip) {
 			continue
 		}
 		pair, err := tls.X509KeyPair([]byte(c.CertPEM), []byte(c.KeyPEM))
@@ -589,14 +618,19 @@ func (m *Module) rebuildTLSLocked() {
 			continue
 		}
 		// 已过期的证书不参与选择
-		if time.Now().After(info.NotAfter) {
+		if now.After(info.NotAfter) {
 			continue
 		}
-		cand := candidate{cert: &pair, notAfter: info.NotAfter}
+		// 显示名用备注，没有备注时用证书的第一个域名
+		name := c.Remark
+		if name == "" && len(info.Domains) > 0 {
+			name = info.Domains[0]
+		}
+		cand := certCandidate{cert: &pair, notAfter: info.NotAfter, key: c.Key, name: name}
 		for _, d := range info.Domains {
 			d = strings.ToLower(d)
-			if _, ok := parseIPIdentifier(d); ok && better(ipDefault, info.NotAfter) {
-				ipDefault = cand
+			if _, ok := parseIPIdentifier(d); ok && better(ip, info.NotAfter) {
+				ip = cand
 			}
 			if strings.HasPrefix(d, "*.") {
 				if better(wild[d[2:]], info.NotAfter) {
@@ -607,6 +641,12 @@ func (m *Module) rebuildTLSLocked() {
 			}
 		}
 	}
+	return exact, wild, ip
+}
+
+// rebuildTLSLocked 根据启用的证书重建 SNI 索引，选择规则见 selectCerts。
+func (m *Module) rebuildTLSLocked() {
+	exact, wild, ipDefault := selectCerts(m.cfg.Certs, "", time.Now())
 	exactIdx := make(map[string]*tls.Certificate, len(exact))
 	for d, c := range exact {
 		exactIdx[d] = c.cert
@@ -620,22 +660,37 @@ func (m *Module) rebuildTLSLocked() {
 	m.tlsMu.Unlock()
 }
 
-// GetCertificate 按 SNI 选择证书，供 Web 服务模块的 tls.Config 使用。
-func (m *Module) GetCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
-	name := strings.ToLower(strings.TrimSuffix(hello.ServerName, "."))
+// normalizeSNI 统一 SNI 的写法：小写、去掉末尾的点，IP 地址转为证书索引中的规范写法。
+func normalizeSNI(name string) string {
+	name = strings.ToLower(strings.TrimSuffix(name, "."))
 	// 个别客户端会把 IP 地址放进 SNI，统一成证书索引中的规范写法
 	if ip, ok := parseIPIdentifier(name); ok {
 		name = ip.String()
 	}
-	m.tlsMu.RLock()
-	defer m.tlsMu.RUnlock()
-	if c, ok := m.tlsIndex[name]; ok {
-		return c, nil
+	return name
+}
+
+// pickByName 按名称在索引中查找证书：先精确名称，再上一级的通配证书（*.example.com 只覆盖一级子域名）。
+func pickByName[T any](exact, wild map[string]T, name string) (T, bool) {
+	if c, ok := exact[name]; ok {
+		return c, true
 	}
 	if i := strings.IndexByte(name, '.'); i > 0 {
-		if c, ok := m.wildcard[name[i+1:]]; ok {
-			return c, nil
+		if c, ok := wild[name[i+1:]]; ok {
+			return c, true
 		}
+	}
+	var zero T
+	return zero, false
+}
+
+// GetCertificate 实现 tls.Config.GetCertificate。
+func (m *Module) GetCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+	name := normalizeSNI(hello.ServerName)
+	m.tlsMu.RLock()
+	defer m.tlsMu.RUnlock()
+	if c, ok := pickByName(m.tlsIndex, m.wildcard, name); ok {
+		return c, nil
 	}
 	if name == "" {
 		// 按 IP 地址访问时客户端不发送 SNI：先按连接的本机地址选择 IP 证书，
@@ -652,6 +707,27 @@ func (m *Module) GetCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, e
 		}
 	}
 	return nil, fmt.Errorf("没有匹配 %q 的证书", name)
+}
+
+// CertMatch 是 CertFor 的结果：选中证书的 key 与名称。
+type CertMatch struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}
+
+// CertFor 返回握手时会为各 SNI 名称选用的证书，键为传入的名称；without 非空时按删除或停用该证书之后的配置计算（替代证书）。
+// 与握手使用相同的选择（selectCerts）与查找（normalizeSNI、pickByName）规则。没有匹配证书的名称不在结果中。
+func (m *Module) CertFor(names []string, without string) map[string]CertMatch {
+	m.mu.Lock()
+	exact, wild, _ := selectCerts(m.cfg.Certs, without, time.Now())
+	m.mu.Unlock()
+	out := map[string]CertMatch{}
+	for _, n := range names {
+		if c, ok := pickByName(exact, wild, normalizeSNI(n)); ok {
+			out[n] = CertMatch{Key: c.key, Name: c.name}
+		}
+	}
+	return out
 }
 
 // HasCertificate 判断是否有覆盖该域名的证书。

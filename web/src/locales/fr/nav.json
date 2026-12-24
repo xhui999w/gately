@@ -163,17 +163,28 @@
       "title": "Performances",
       "desc": "Tendances de performances et alertes par seuil"
     },
+    "uptime": {
+      "title": "Surveillance de disponibilité",
+      "desc": "Sonde l'état en ligne et la latence des cibles"
+    },
     "logsHub": {
       "title": "Journaux"
     },
     "logs": {
-      "title": "Journaux système"
+      "title": "Journaux d'exécution"
     },
     "audit": {
       "title": "Journal d'audit"
     },
     "history": {
       "title": "Historique de configuration"
+    },
+    "timeline": {
+      "title": "Chronologie des incidents"
+    },
+    "instances": {
+      "title": "Instances favorites",
+      "desc": "Ouvrez d'autres instances Gately en un clic"
     },
     "apiTokens": {
       "title": "Jetons d'API"

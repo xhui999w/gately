@@ -1,0 +1,191 @@
+{
+  "selection": {
+    "clear": "Clear selection",
+    "groupSelected": "{count} selected",
+    "cleared": "Filter changed, cleared {count} selected item(s)",
+    "count": "{count} selected",
+    "done": "Done",
+    "batch": "Select multiple"
+  },
+  "batch": {
+    "titleSelected": "Upgrade selected containers",
+    "titleAll": "Upgrade all updatable containers",
+    "titleRetry": "Retry failed and skipped",
+    "scopeSelected": "The {count} selected containers will be upgraded one by one. Related services are briefly interrupted; the old container is restored if the new one fails to start.",
+    "scopeAll": "All {count} updatable containers will be upgraded one by one. Related services are briefly interrupted; the old container is restored if the new one fails to start.",
+    "scopeAllOutside": "All {count} updatable containers will be upgraded one by one, including {outside} outside the current filter. Related services are briefly interrupted.",
+    "scopeRetry": "The {count} containers that failed or were skipped last time will be upgraded again; their original IDs were checked.",
+    "busyNote": "{count} container(s) are being upgraded or rebuilt and will be skipped by the server",
+    "selfTag": "Gately itself",
+    "busyTag": "Busy",
+    "outsideTag": "Outside filter",
+    "lastReason": "Last reason: {reason}",
+    "rebuiltTitle": "These containers were rebuilt with new IDs. Tick them again to upgrade:",
+    "missing": "{count} container(s) no longer exist and will be skipped",
+    "confirm": "Upgrade {count}",
+    "nothing": "No containers to upgrade",
+    "changed": "The list changed while confirming ({missing} gone, {busy} busy, {self} with a changed self flag). It has been refreshed; please confirm again"
+  },
+  "filter": {
+    "moreStates": "More states"
+  },
+  "action": {
+    "exitCode": "Exit code {code}",
+    "unhealthyHint": "Health check failing; see the logs and overview for the reason",
+    "hintBusy": "The container is being upgraded or rebuilt; try again later",
+    "hintOffline": "The Docker engine is unavailable; actions resume once it reconnects",
+    "hintPending": "The previous action is still being submitted",
+    "restartTitle": "Confirm restart",
+    "restartConfirm": "Container {name} will be restarted; its service is briefly interrupted.",
+    "projectRestartConfirm": "The {count} containers of Compose project {name} (services: {services}) will be restarted; services are briefly interrupted.",
+    "pausedTermHint": "The container is paused: resume it to use the terminal and stats"
+  },
+  "term": {
+    "shell": "Shell",
+    "idle": "Not connected",
+    "connecting": "Connecting",
+    "connected": "Connected",
+    "closed": "Disconnected",
+    "failed": "Connection failed",
+    "frozen": "Frozen",
+    "newSession": "New terminal",
+    "reconnect": "Reconnect",
+    "frozenStopped": "The container is no longer running; terminal input is frozen.",
+    "frozenGone": "The container no longer exists (it may have been rebuilt); terminal input is frozen.",
+    "newSessionLine": "— New terminal session: the previous shell is not restored after a reload or disconnect —",
+    "closeTitle": "Disconnect container terminal",
+    "closeConfirm": "Closing disconnects the container terminal of {name}; any interactive program in it ends.",
+    "closeOk": "Disconnect and close",
+    "keepOpen": "Keep using",
+    "find": "Find",
+    "findPrev": "Previous",
+    "findNext": "Next",
+    "findNone": "No results",
+    "fontSmaller": "Smaller text",
+    "fontLarger": "Larger text",
+    "paste": "Paste",
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Exit full screen"
+  },
+  "guard": {
+    "discardMessage": "Discard your changes to {target}?",
+    "keepEditing": "Keep editing",
+    "discard": "Discard changes",
+    "replaceSample": "There is already content. Inserting the sample replaces all of it. Replace?"
+  },
+  "list": {
+    "noMatch": "No containers match the filter",
+    "clearFilters": "Clear filters",
+    "groupRunning": "Running {running}/{total}",
+    "groupProblems": "Problems {count}",
+    "ungroup": "Don’t group by project",
+    "morePorts": "{count} more"
+  },
+  "engine": {
+    "stale": "Showing the last successful read from {time}; changes are paused",
+    "showDetail": "Technical details",
+    "hideDetail": "Hide details",
+    "copyDetail": "Copy details"
+  },
+  "logs": {
+    "count": "{total} lines loaded",
+    "countMatched": "{matched} matches / {total} lines loaded",
+    "context": "Show context",
+    "paused": "Following paused · Show latest",
+    "empty": "The container has no output yet",
+    "noMatch": "No log lines match “{keyword}”",
+    "copyResult": "Copy result",
+    "copySelection": "Copy selection",
+    "gap": "… {count} lines hidden …"
+  },
+  "link": {
+    "gone": "The container no longer exists (it may have been rebuilt). Refresh and try again",
+    "viewLogs": "View logs",
+    "openLogs": "Open this instance’s logs"
+  },
+  "issue": {
+    "restarting": "The container keeps restarting",
+    "unhealthy": "Health check failing",
+    "restarts": "Restarted {count} times",
+    "exitCode": "Last exit code {code}",
+    "killed": "Last exit code 137 (killed, e.g. SIGKILL or memory limit)"
+  },
+  "port": {
+    "copy": "Copy mapping",
+    "open": "Open",
+    "target": "Address",
+    "invalid": "Only http or https addresses can be opened",
+    "copyOnly": "UDP or unpublished ports cannot be opened in a browser; copy the mapping instead",
+    "fromEngine": "Host from the remote Docker engine: {host}",
+    "fromBinding": "Host from the port binding: {host}",
+    "fromPage": "Host from the current admin address: {host}; change it when going through a reverse proxy or remote engine",
+    "loopback": "The port is bound to loopback only and may be unreachable from other devices"
+  },
+  "rebuild": {
+    "composeOwned": "This container belongs to Compose project {project}. A change made here may be overwritten the next time the project is deployed; editing the project configuration is recommended.",
+    "editProject": "Edit project configuration",
+    "noChanges": "No configuration changes detected; the container will still be rebuilt with the current settings.",
+    "hidden": "Content hidden",
+    "area": {
+      "image": "Image",
+      "ports": "Ports",
+      "mounts": "Mounts",
+      "network": "Network",
+      "permission": "Permissions",
+      "resources": "Resource limits",
+      "env": "Environment (keys only)",
+      "command": "Command and entrypoint",
+      "labels": "Labels",
+      "restart": "Restart policy",
+      "other": "Other"
+    },
+    "kind": {
+      "added": "Added",
+      "removed": "Removed",
+      "changed": "Changed"
+    }
+  },
+  "compose": {
+    "modified": "Unsaved changes",
+    "cursor": "Line {line}, column {col}",
+    "lintNote": "Basic check only; not validated by docker compose",
+    "atLine": "Line {line}: {message}",
+    "lint": {
+      "empty": "The configuration cannot be empty",
+      "tab": "Indentation cannot use tabs; use spaces",
+      "noServices": "No top-level services section found"
+    },
+    "reapply": "Re-apply the saved version",
+    "backupNote": "Saving keeps the previous file as a .bak backup; a failed apply does not restore the file or roll back container data.",
+    "applyFailedAsk": "The configuration of project {project} was saved but applying it failed: {error}. Re-apply the saved version?",
+    "phase": {
+      "saved": "Saved",
+      "applying": "Saved, applying",
+      "checkFailed": "Saved but not applied: {error}",
+      "applyFailed": "Saved but applying failed: {error}",
+      "notSaved": "Not saved: {error}",
+      "unknown": "The save result is unknown and could not be re-checked; refresh later to see the file",
+      "applyFailedTitle": "Apply failed"
+    }
+  },
+  "task": {
+    "entry": "Tasks",
+    "entryLabel": "Background tasks: {running} running, {failed} failed",
+    "retry": "Retry {count}",
+    "stopping": "Stop requested",
+    "partial": "Partly done"
+  },
+  "cleanup": {
+    "noRefs": "No container currently references these volumes.",
+    "resultDeleted": "Deleted {count}, freed about {size}",
+    "estimated": " (estimated from sizes before cleanup)",
+    "skip": {
+      "inUse": "{name}: started being used by a container while confirming; skipped",
+      "gone": "{name}: no longer exists; skipped"
+    },
+    "failedItem": "{name}: delete failed ({error})",
+    "globalImages": "This is an engine-wide cleanup: it deletes every dangling image on the engine, not only those in the current list or filter (about {count} images, {size} by the current list).",
+    "globalNetworks": "This is an engine-wide cleanup: it deletes every custom network no container uses; built-in networks are kept (about {count} by the current list).",
+    "globalScope": "This is an engine-wide cleanup and is not limited to the objects shown on this page."
+  }
+}

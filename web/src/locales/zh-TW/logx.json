@@ -1,0 +1,360 @@
+{
+  "levelLabel": "日誌等級",
+  "rangeLabel": "時間範圍",
+  "boundary": {
+    "start": "從現在看",
+    "startTip": "只看此刻之後的新日誌，方便修改設定後重新測試；歷史記錄保持原樣，隨時可以恢復顯示",
+    "active": "只看 {time} 之後",
+    "reset": "日誌來源已重置（服務重新啟動），已改為依時間顯示",
+    "showHistory": "顯示歷史",
+    "unsupported": "目前的後端版本不支援檢視邊界"
+  },
+  "more": {
+    "exportCsv": "匯出 CSV（試算表軟體）",
+    "exportJsonl": "匯出 JSON Lines",
+    "exportTxt": "匯出純文字",
+    "copyView": "複製目前顯示的日誌"
+  },
+  "marker": {
+    "add": "插入測試分隔線",
+    "default": "測試 {n} · {time}",
+    "rename": "重新命名分隔線",
+    "renamePrompt": "分隔線名稱（只保存在本次檢視中）",
+    "renameInvalid": "請輸入 1～80 個字元",
+    "remove": "移除分隔線"
+  },
+  "density": {
+    "comfortable": "舒適",
+    "compact": "緊湊",
+    "raw": "原始文字",
+    "requests": "請求表格"
+  },
+  "view": {
+    "wrap": "自動換行",
+    "ms": "顯示毫秒",
+    "merge": "合併相鄰重複"
+  },
+  "clear": {
+    "menu": "清空{module}全部日誌",
+    "title": "清空{module}全部日誌",
+    "body": "將刪除{module}所有物件的日誌，包括記憶體中的記錄、已寫入磁碟的歷史與封存。",
+    "bodyWeb": "將刪除 Web 服務所有監聽器和站點的日誌，包括記憶體中的記錄、已寫入磁碟的歷史與封存。",
+    "note": "目前的篩選條件僅用於查詢，不影響刪除範圍。此操作無法復原。",
+    "failed": "清空失敗：{error}。日誌保持原樣，可以重試。",
+    "confirm": "清空全部日誌",
+    "done": "已清空{module}全部日誌"
+  },
+  "live": {
+    "live": "即時",
+    "browsing": "瀏覽中",
+    "paused": "已暫停",
+    "pausedCount": "已暫停 · {n} 筆新日誌",
+    "pausedOverflow": "已暫停 · 超過 {n} 筆新日誌",
+    "history": "歷史查詢",
+    "error": "更新失敗",
+    "loading": "載入中",
+    "pauseTip": "暫停：凍結目前內容，新日誌先暫存",
+    "resumeTip": "恢復即時更新",
+    "failed": "更新失敗，顯示的是 {time} 的資料：{error}",
+    "sourceReset": "日誌來源已重置（服務重新啟動或序號回退），已重新載入"
+  },
+  "select": {
+    "count": "已選 {n} 筆",
+    "copy": "複製選取項目",
+    "clear": "取消選取",
+    "copyContext": "複製含上下各 5 筆",
+    "redacted": "遮蔽後複製…"
+  },
+  "empty": {
+    "loading": "正在載入…",
+    "forbidden": "沒有檢視此模組日誌的權限",
+    "error": "載入失敗",
+    "boundary": "{time} 之後還沒有新日誌，正在等待…"
+  },
+  "gap": {
+    "text": "此處有未載入的日誌",
+    "load": "載入"
+  },
+  "group": {
+    "expand": "展開",
+    "collapse": "收合這 {n} 筆相同日誌",
+    "copyOne": "複製單筆",
+    "copyAll": "複製整組"
+  },
+  "row": {
+    "expand": "展開全文（{n} 字）",
+    "collapse": "收合",
+    "stack": "堆疊",
+    "copy": "複製",
+    "detail": "詳情"
+  },
+  "level": {
+    "debug": "除錯",
+    "info": "資訊",
+    "warn": "警告",
+    "error": "錯誤"
+  },
+  "field": {
+    "ip": "IP",
+    "host": "網域",
+    "site": "站點",
+    "status": "狀態碼",
+    "method": "方法",
+    "path": "路徑",
+    "rule": "規則",
+    "user": "使用者",
+    "deny": "攔截原因",
+    "admin": "後台使用者",
+    "dur": "耗時",
+    "upstream": "後端",
+    "rid": "關聯 ID",
+    "listener": "監聽器",
+    "obj": "物件 ID",
+    "stage": "階段",
+    "result": "結果",
+    "target": "連線目標",
+    "reason": "原因",
+    "tool": "工具"
+  },
+  "deny": {
+    "ban": "已封鎖",
+    "ip": "IP 存取控制",
+    "country": "國家過濾",
+    "rateLimit": "限流",
+    "waf": "WAF"
+  },
+  "detail": {
+    "title": "日誌詳情",
+    "copyMessage": "複製內文",
+    "copyLine": "複製完整記錄",
+    "copyJson": "複製 JSON",
+    "message": "訊息",
+    "text": "原文",
+    "time": "時間",
+    "module": "模組",
+    "source": "來源",
+    "related": "檢視關聯記錄"
+  },
+  "listSep": "、",
+  "source": {
+    "recent": "最近查看",
+    "general": "一般",
+    "unavailable": "連結中的模組「{module}」目前無法使用（未建置、已停用或沒有權限），已切換到「系統」",
+    "dropped": "已移除不適用於該模組的條件：{fields}"
+  },
+  "query": {
+    "title": "常用查詢",
+    "none": "尚無已儲存的查詢",
+    "save": "儲存目前查詢",
+    "link": "複製查詢連結",
+    "manage": "管理常用查詢",
+    "name": "名稱",
+    "full": "儲存完整條件（含關鍵字、IP、網域、站點、來源）",
+    "fullTip": "預設只儲存模組、等級、時間範圍與狀態碼；完整條件可能包含個人資訊，只儲存在本瀏覽器、依帳號區分",
+    "willSave": "將儲存",
+    "linkTip": "連結只包含模組、等級、時間範圍與狀態碼，不含關鍵字、IP 等可能涉及隱私的條件；開啟連結的人仍需登入並具有該模組的檢視權限",
+    "included": "連結包含",
+    "fullShort": "完整條件",
+    "saveFailed": "瀏覽器儲存空間無法使用，未能儲存",
+    "saved": "已儲存"
+  },
+  "share": {
+    "title": "遮蔽後複製",
+    "tip": "共 {n} 筆（選取項目及前後文）。IP、網域、使用者、路徑、URL 參數、憑證、Cookie 與 Authorization 已替換，同一批次相同的值使用同一個代號。複製前請再檢查一遍。",
+    "failed": "遮蔽失敗：{error}。選取內容保持不變，可以重試。",
+    "copy": "複製遮蔽後的內容"
+  },
+  "context": {
+    "title": "前後文",
+    "strict": "只看符合目前條件的記錄",
+    "gone": "這筆記錄已被清空或輪替，下方是序號附近的記錄",
+    "earlier": "更早 20 筆",
+    "later": "更晚 20 筆"
+  },
+  "filter": {
+    "apply": "查看結果"
+  },
+  "object": {
+    "menu": "日誌",
+    "title": "{name} 的日誌",
+    "nameMatched": "部分較早的日誌沒有物件 ID，依名稱「{name}」關聯：同名物件的記錄可能混在一起，改名或刪除前的記錄可能查不到",
+    "openPage": "在執行記錄中開啟",
+    "chip": "物件：{name}",
+    "ridChip": "關聯 ID：{rid}",
+    "relatedTitle": "關聯記錄 {rid}"
+  },
+  "web": {
+    "quick": "依請求結果篩選",
+    "slow": "慢請求 ≥ 1 秒",
+    "slowChip": "耗時 ≥ {ms} 毫秒"
+  },
+  "multi": {
+    "all": "全部有權限的模組",
+    "modules": "要合併檢視的模組",
+    "toggle": "跨模組",
+    "toggleTip": "在同一時間軸上合併多個模組的執行記錄",
+    "missing": "部分模組沒有回傳結果：{list}",
+    "reason": {
+      "disabled": "未開啟",
+      "forbidden": "沒有權限",
+      "timeout": "查詢逾時",
+      "unknown": "不存在"
+    },
+    "exportTip": "跨模組匯出目前條件下的日誌（最多 20 萬筆）"
+  },
+  "stage": {
+    "issue": "簽發",
+    "save": "儲存",
+    "deploy": "部署"
+  },
+  "result": {
+    "ok": "成功",
+    "fail": "失敗",
+    "canceled": "已取消"
+  },
+  "ssl": {
+    "lastRun": "本輪簽發",
+    "runTitle": "{name} · 本輪簽發",
+    "runNote": "本輪簽發、儲存與各部署目標的記錄帶同一個執行 ID，依階段與結果標註：簽發成功但部署失敗時可以分別看到",
+    "noRun": "這張憑證還沒有簽發記錄"
+  },
+  "cron": {
+    "runLogs": "本次執行記錄",
+    "runTitle": "{name} · {time} 的執行"
+  },
+  "notify": {
+    "relatedTip": "檢視觸發這則通知的工作或請求，以及投遞、重試與補送記錄",
+    "noRid": "較早的記錄或未帶執行 ID 的事件沒有關聯記錄"
+  },
+  "guard": {
+    "why": "為什麼",
+    "whyNote": "依位址篩選入侵防護日誌：包含觸發計數的記錄與封鎖記錄；路徑探測類封鎖可在詳情裡檢視觸發它的那次請求"
+  },
+  "audit": {
+    "module": "模組",
+    "actor": "操作者",
+    "result": "結果",
+    "ok": "成功",
+    "fail": "失敗",
+    "verb": {
+      "login": "登入成功",
+      "loginFailed": "登入失敗",
+      "create": "新增",
+      "update": "修改",
+      "delete": "刪除",
+      "run": "執行 {action}",
+      "enable": "啟用或停用",
+      "view": "檢視",
+      "other": "操作"
+    }
+  },
+  "history": {
+    "logs": "前後日誌",
+    "logsTitle": "{name} 在 {time} 前後 5 分鐘的日誌"
+  },
+  "timeline": {
+    "logLevel": "執行記錄等級",
+    "logLevels": {
+      "warn": "日誌：警告及以上",
+      "info": "日誌：資訊及以上",
+      "debug": "日誌：除錯及以上"
+    },
+    "scope": "執行記錄：查詢了 {modules} 個模組，{level}，每個模組最多 {n} 筆，找到 {found} 筆",
+    "capped": "；有模組達到上限，更早的日誌沒有列出",
+    "includeInfo": "包含資訊等級",
+    "raw": "原始記錄",
+    "version": "對應的設定版本"
+  },
+  "stats": {
+    "title": "異常概覽",
+    "tip": "統計符合目前條件的最近日誌：等級分佈、時間分布、來源排行與高頻錯誤",
+    "scope": "統計範圍：符合目前條件的最近 {n} 筆日誌（{from} – {to}）",
+    "none": "沒有符合目前條件的日誌",
+    "truncated": "只統計了最近 {max} 筆，更早的日誌未計入",
+    "levels": "等級分佈（點擊篩選）",
+    "timeline": "時間分布（灰：其他，橙：警告，紅：錯誤）",
+    "sources": "來源排行（點擊篩選）",
+    "top": "高頻警告與錯誤（點擊依此類錯誤篩選）"
+  },
+  "export": {
+    "menu": "匯出…",
+    "title": "匯出日誌",
+    "scope": "範圍",
+    "scopeAll": "目前條件的全部歷史（含已寫入磁碟與封存）",
+    "scopeView": "目前顯示的 {n} 筆",
+    "scopeSelected": "已選的 {n} 筆",
+    "withContext": "包含上下各 5 筆",
+    "format": "格式",
+    "redacted": "遮蔽後匯出",
+    "redactedTip": "與「遮蔽後複製」規則相同：位址、網域、使用者、路徑、URL 參數與憑據替換為代號，同一檔案中相同的值使用同一個代號",
+    "download": "下載",
+    "empty": "沒有可匯出的日誌",
+    "help": {
+      "all": "由伺服器串流產生，包含日誌檔案與壓縮封存中的歷史，遵守目前篩選與檢視邊界；大範圍匯出可能需要一些時間",
+      "view": "只匯出頁面上已載入並顯示的日誌（不含合併折疊前未載入的部分）",
+      "selected": "匯出選取的原始記錄，可附帶上下文"
+    }
+  },
+  "debug": {
+    "start": "暫時開啟除錯日誌（{n} 分鐘）",
+    "stop": "結束暫時除錯（至 {time}）",
+    "active": "除錯日誌開啟至 {time}，到期後自動恢復為 {level} 等級",
+    "end": "立即結束",
+    "started": "已開啟除錯日誌，至 {time} 自動恢復"
+  },
+  "storage": {
+    "settingsTab": "設定",
+    "tab": "儲存狀態",
+    "memoryOnly": "未開啟寫入磁碟：日誌只保存在記憶體裡，重新啟動後遺失",
+    "lowDisk": "日誌所在分割區剩餘空間不足（剩餘 {free}），可能無法繼續寫入",
+    "writeError": "{module} 的日誌寫入磁碟失敗（{time}）：{error}",
+    "dir": "日誌目錄",
+    "disk": "分割區剩餘 {free} / 共 {total}",
+    "total": "日誌檔案合計 {size}",
+    "policy": "每個模組記憶體 {lines} 筆 · 單一檔案 {file} MB · 存取日誌保留 {days} 天、最多 {access}",
+    "debugUntil": "除錯至 {time}",
+    "writeFailed": "寫入磁碟失敗",
+    "notPersisted": "未寫入磁碟",
+    "memory": "記憶體 {n}/{cap} 筆",
+    "range": "最早 {from}，最新 {to}",
+    "noRecords": "暫無記錄",
+    "files": "{n} 個檔案",
+    "archived": "按天封存，保留 {days} 天",
+    "whyTitle": "查不到某段日誌時，可能的原因：",
+    "why": {
+      "notCollected": "未採集：該等級低於目前生效等級，或功能本身不寫入此類日誌（可暫時開啟除錯日誌）",
+      "expired": "已過期：超出記憶體筆數或檔案大小上限後被輪替，或超過存取日誌的保留天數後被清除",
+      "filtered": "已篩選：被目前篩選、檢視邊界或隱藏開關排除，重設篩選或顯示歷史即可看到",
+      "failed": "查詢失敗：網路中斷、權限不足或寫入磁碟失敗，頁面會顯示具體原因"
+    }
+  },
+  "proc": {
+    "tail": "最近行數",
+    "service": "服務",
+    "allServices": "全部服務",
+    "stream": "輸出",
+    "streamAll": "全部輸出",
+    "stdout": "標準輸出",
+    "stderr": "標準錯誤",
+    "stderrShort": "錯誤輸出",
+    "exited": "容器已於 {time} 退出，退出碼 {code}",
+    "oom": "因記憶體不足被終止",
+    "restarts": "已自動重新啟動 {n} 次",
+    "lastLines": "下面是退出前的最後 {n} 行"
+  },
+  "nettools": {
+    "copyReport": "複製報告",
+    "related": "相關記錄",
+    "relatedNote": "運行日誌只記錄每次診斷的開始與結果；逐行輸出與掃描結果在診斷頁面的結果裡",
+    "scopeNote": "以上是本次診斷的互動結果，只保存在記憶體中（最近的若干次）；運行日誌只記錄診斷的開始與結果，可點「相關記錄」查看",
+    "reportHeading": "Gately 網路診斷報告",
+    "reportTask": "診斷",
+    "reportStatus": "狀態",
+    "reportStarted": "開始",
+    "reportFinished": "結束",
+    "reportDuration": "耗時",
+    "reportError": "錯誤",
+    "reportOutput": "輸出",
+    "reportHosts": "掃描結果"
+  }
+}

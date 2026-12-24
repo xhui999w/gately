@@ -1,11 +1,7 @@
 <template>
   <div>
     <PageHeader :title="t('perf.title')" doc="modules/perf" :desc="t('perf.desc')" :icon="Gauge">
-      <el-radio-group v-model="range" size="small" @change="loadOverview">
-        <el-radio-button value="60s">{{ t('perf.range60s') }}</el-radio-button>
-        <el-radio-button value="1h">{{ t('perf.range1h') }}</el-radio-button>
-        <el-radio-button value="24h">{{ t('perf.range24h') }}</el-radio-button>
-      </el-radio-group>
+      <RangeSwitch v-model="range" size="small" :options="rangeOptions" @change="loadOverview" />
       <el-button type="primary" :icon="Plus" @click="openRule()">{{ t('perf.addRule') }}</el-button>
     </PageHeader>
 
@@ -119,6 +115,7 @@
             <template v-else #actions>
               <el-button text size="small" :icon="Pencil" @click="openRule(r)">{{ t('common.edit') }}</el-button>
               <el-button text size="small" :icon="CopyPlus" @click="openRule(r, true)">{{ t('common.duplicate') }}</el-button>
+              <el-button text size="small" :icon="ScrollText" @click="openObjectLogs(objectTarget('perf', r, { text: true }))">{{ t('logx.object.menu') }}</el-button>
               <el-popconfirm :title="t('perf.confirmDeleteRule')" @confirm="removeRule(r)">
                 <template #reference>
                   <el-button text size="small" type="danger" :icon="Trash2">{{ t('common.delete') }}</el-button>
@@ -200,13 +197,15 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
-import { CopyPlus, Gauge, Pencil, Plus, Trash2 } from 'lucide-vue-next'
+import { CopyPlus, Gauge, Pencil, Plus, ScrollText, Trash2 } from 'lucide-vue-next'
+import { objectTarget, openObjectLogs } from '../objectLogs'
 import { api, errorText } from '../api'
 import { moduleEnabled } from '../nav'
 import PageHeader from '../components/PageHeader.vue'
 import EntityCard from '../components/EntityCard.vue'
 import GroupedList from '../components/GroupedList.vue'
 import LoadError from '../components/LoadError.vue'
+import RangeSwitch from '../components/RangeSwitch.vue'
 import GroupInput from '../components/GroupInput.vue'
 import ListTools from '../components/ListTools.vue'
 import SortCheck from '../components/SortCheck.vue'
@@ -319,6 +318,12 @@ const webEnabled = computed(() => moduleEnabled('webservice'))
 const notifyEnabled = computed(() => moduleEnabled('notify'))
 
 const range = ref<'60s' | '1h' | '24h'>('1h')
+// 时间范围选项：手机上显示为下拉（RangeSwitch）
+const rangeOptions = computed(() => [
+  { value: '60s', label: t('perf.range60s') },
+  { value: '1h', label: t('perf.range1h') },
+  { value: '24h', label: t('perf.range24h') },
+])
 const overview = ref<Overview>()
 const sites = ref<SiteView[]>([])
 const processes = ref<ManagedRow[]>([])
@@ -739,49 +744,49 @@ onMounted(async () => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: var(--g-space-3) var(--g-space-5);
 }
 .section-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--g-space-3);
 }
 .section {
-  margin: 22px 0 10px;
-  font-size: 15px;
+  margin: var(--g-space-7) 0 var(--g-space-4);
+  font-size: var(--g-fs-base);
   font-weight: 600;
 }
 .charts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 12px;
+  gap: var(--g-space-5);
 }
 .chart-card {
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
-  padding: 10px 12px 8px;
+  border-radius: var(--g-radius);
+  padding: var(--g-space-4) var(--g-space-5) var(--g-space-3);
 }
 .chart-head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  font-size: 13px;
-  margin-bottom: 6px;
+  font-size: var(--g-fs-md);
+  margin-bottom: var(--g-space-2);
 }
 .chart-head b {
-  font-size: 16px;
+  font-size: var(--g-fs-lg);
   font-variant-numeric: tabular-nums;
 }
 .chart-latest {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--g-space-3);
   min-width: 0;
 }
 .chart-extra {
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-color-success);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -789,18 +794,18 @@ onMounted(async () => {
 .alerts {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-bottom: 8px;
+  gap: var(--g-space-2);
+  margin-bottom: var(--g-space-3);
 }
 .alert {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
-  padding: 8px 12px;
-  border-radius: 8px;
+  gap: var(--g-space-2) var(--g-space-5);
+  padding: var(--g-space-3) var(--g-space-5);
+  border-radius: var(--g-radius-sm);
   border: 1px solid var(--el-border-color-lighter);
-  font-size: 13px;
+  font-size: var(--g-fs-md);
 }
 .alert.error {
   border-color: var(--el-color-danger-light-5);
@@ -812,7 +817,7 @@ onMounted(async () => {
 }
 .meta {
   color: var(--el-text-color-secondary);
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
 }
 .bad {
   color: var(--el-color-danger);
@@ -823,27 +828,27 @@ onMounted(async () => {
 .cond {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--g-space-3);
 }
 .tpl-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--g-space-2);
 }
 .notify-hint {
-  margin-bottom: 10px;
+  margin-bottom: var(--g-space-4);
 }
 .notify-hint a {
-  margin-left: 6px;
+  margin-left: var(--g-space-2);
 }
 .form-help {
-  margin-top: 6px;
+  margin-top: var(--g-space-2);
 }
 .procs-card {
   overflow: hidden;
 }
 .procs-card .g-card-head {
   min-height: 0;
-  padding: 8px 16px;
+  padding: var(--g-space-3) var(--g-space-6);
 }
 </style>

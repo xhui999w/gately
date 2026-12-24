@@ -59,6 +59,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `notify` | Central de notificações | `notify:read`、`notify:write` |
 | `ntfy` | ntfy | `ntfy:read`、`ntfy:write` |
 | `perf` | Desempenho | `perf:read`、`perf:write` |
+| `uptime` | Monitoramento de disponibilidade | `uptime:read`、`uptime:write` |
 | `nettools` | Diagnóstico de rede | `nettools:read`、`nettools:write` |
 | `backup` | Backup de configuração | `backup:read`、`backup:write` |
 | `status` | Estado do sistema | `status:read` |
@@ -66,6 +67,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `metrics` | Métricas (Prometheus) | `metrics:read` |
 | `import` | Importação de configuração do Lucky | `import:write` |
 | `fileusers` | Usuários compartilhados dos serviços de arquivos | `fileusers:read`、`fileusers:write` |
+| `dnscreds` | Credenciais de provedores DNS | `dnscreds:read`、`dnscreds:write` |
 
 Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou `*` significa leitura e escrita em todos os módulos.
 
@@ -76,6 +78,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/portforward/logs` | `portforward:read` | Ver logs de execução do módulo |
 | GET | `/api/portforward/logs/sources` | `portforward:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/portforward/logs/export` | `portforward:read` | Exportar logs do módulo |
+| GET | `/api/portforward/logs/context` | `portforward:read` | Ver o contexto de um log de módulo |
+| GET | `/api/portforward/logs/stats` | `portforward:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/portforward/logs/debug` | `portforward:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/portforward/logs/debug` | `portforward:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/portforward/logs/debug` | `portforward:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/portforward/logs` | `portforward:write` | Limpar logs de execução do módulo |
 | GET | `/api/portforward/rules` | `portforward:read` | Listar Regra de encaminhamento de portas |
 | POST | `/api/portforward/rules` | `portforward:write` | Adicionar Regra de encaminhamento de portas |
@@ -97,6 +104,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/protoroute/logs` | `protoroute:read` | Ver logs de execução do módulo |
 | GET | `/api/protoroute/logs/sources` | `protoroute:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/protoroute/logs/export` | `protoroute:read` | Exportar logs do módulo |
+| GET | `/api/protoroute/logs/context` | `protoroute:read` | Ver o contexto de um log de módulo |
+| GET | `/api/protoroute/logs/stats` | `protoroute:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/protoroute/logs/debug` | `protoroute:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/protoroute/logs/debug` | `protoroute:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/protoroute/logs/debug` | `protoroute:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/protoroute/logs` | `protoroute:write` | Limpar logs de execução do módulo |
 | GET | `/api/protoroute/rules` | `protoroute:read` | Listar regra de roteamento por protocolo |
 | POST | `/api/protoroute/rules` | `protoroute:write` | Adicionar regra de roteamento por protocolo |
@@ -118,6 +130,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/ddns/logs` | `ddns:read` | Ver logs de execução do módulo |
 | GET | `/api/ddns/logs/sources` | `ddns:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/ddns/logs/export` | `ddns:read` | Exportar logs do módulo |
+| GET | `/api/ddns/logs/context` | `ddns:read` | Ver o contexto de um log de módulo |
+| GET | `/api/ddns/logs/stats` | `ddns:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/ddns/logs/debug` | `ddns:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/ddns/logs/debug` | `ddns:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/ddns/logs/debug` | `ddns:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/ddns/logs` | `ddns:write` | Limpar logs de execução do módulo |
 | GET | `/api/ddns/tasks` | `ddns:read` | Listar Tarefa DDNS |
 | POST | `/api/ddns/tasks` | `ddns:write` | Adicionar Tarefa DDNS |
@@ -150,6 +167,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/stun/logs` | `stun:read` | Ver logs de execução do módulo |
 | GET | `/api/stun/logs/sources` | `stun:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/stun/logs/export` | `stun:read` | Exportar logs do módulo |
+| GET | `/api/stun/logs/context` | `stun:read` | Ver o contexto de um log de módulo |
+| GET | `/api/stun/logs/stats` | `stun:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/stun/logs/debug` | `stun:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/stun/logs/debug` | `stun:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/stun/logs/debug` | `stun:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/stun/logs` | `stun:write` | Limpar logs de execução do módulo |
 | GET | `/api/stun/rules` | `stun:read` | Listar Regra STUN |
 | POST | `/api/stun/rules` | `stun:write` | Adicionar Regra STUN |
@@ -174,6 +196,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/tailscale/logs` | `tailscale:read` | Ver logs de execução do módulo |
 | GET | `/api/tailscale/logs/sources` | `tailscale:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/tailscale/logs/export` | `tailscale:read` | Exportar logs do módulo |
+| GET | `/api/tailscale/logs/context` | `tailscale:read` | Ver o contexto de um log de módulo |
+| GET | `/api/tailscale/logs/stats` | `tailscale:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/tailscale/logs/debug` | `tailscale:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/tailscale/logs/debug` | `tailscale:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/tailscale/logs/debug` | `tailscale:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/tailscale/logs` | `tailscale:write` | Limpar logs de execução do módulo |
 | GET | `/api/tailscale/instances` | `tailscale:read` | Listar instância do Tailscale |
 | POST | `/api/tailscale/instances` | `tailscale:write` | Adicionar uma instância do Tailscale |
@@ -209,6 +236,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/netbird/logs` | `netbird:read` | Ver logs de execução do módulo |
 | GET | `/api/netbird/logs/sources` | `netbird:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/netbird/logs/export` | `netbird:read` | Exportar logs do módulo |
+| GET | `/api/netbird/logs/context` | `netbird:read` | Ver o contexto de um log de módulo |
+| GET | `/api/netbird/logs/stats` | `netbird:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/netbird/logs/debug` | `netbird:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/netbird/logs/debug` | `netbird:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/netbird/logs/debug` | `netbird:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/netbird/logs` | `netbird:write` | Limpar logs de execução do módulo |
 | GET | `/api/netbird/instances` | `netbird:read` | Listar Instância do NetBird |
 | POST | `/api/netbird/instances` | `netbird:write` | Adicionar uma instância do NetBird |
@@ -242,6 +274,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/easytier/logs` | `easytier:read` | Ver logs de execução do módulo |
 | GET | `/api/easytier/logs/sources` | `easytier:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/easytier/logs/export` | `easytier:read` | Exportar logs do módulo |
+| GET | `/api/easytier/logs/context` | `easytier:read` | Ver o contexto de um log de módulo |
+| GET | `/api/easytier/logs/stats` | `easytier:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/easytier/logs/debug` | `easytier:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/easytier/logs/debug` | `easytier:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/easytier/logs/debug` | `easytier:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/easytier/logs` | `easytier:write` | Limpar logs de execução do módulo |
 | GET | `/api/easytier/instances` | `easytier:read` | Listar Instância do EasyTier |
 | POST | `/api/easytier/instances` | `easytier:write` | Adicionar uma instância do EasyTier |
@@ -274,6 +311,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/wireguard/logs` | `wireguard:read` | Ver logs de execução do módulo |
 | GET | `/api/wireguard/logs/sources` | `wireguard:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/wireguard/logs/export` | `wireguard:read` | Exportar logs do módulo |
+| GET | `/api/wireguard/logs/context` | `wireguard:read` | Ver o contexto de um log de módulo |
+| GET | `/api/wireguard/logs/stats` | `wireguard:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/wireguard/logs/debug` | `wireguard:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/wireguard/logs/debug` | `wireguard:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/wireguard/logs/debug` | `wireguard:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/wireguard/logs` | `wireguard:write` | Limpar logs de execução do módulo |
 | GET | `/api/wireguard/instances` | `wireguard:read` | Listar Interface WireGuard |
 | POST | `/api/wireguard/instances` | `wireguard:write` | Adicionar interface WireGuard |
@@ -301,6 +343,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/frp/logs` | `frp:read` | Ver logs de execução do módulo |
 | GET | `/api/frp/logs/sources` | `frp:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/frp/logs/export` | `frp:read` | Exportar logs do módulo |
+| GET | `/api/frp/logs/context` | `frp:read` | Ver o contexto de um log de módulo |
+| GET | `/api/frp/logs/stats` | `frp:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/frp/logs/debug` | `frp:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/frp/logs/debug` | `frp:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/frp/logs/debug` | `frp:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/frp/logs` | `frp:write` | Limpar logs de execução do módulo |
 | GET | `/api/frp/clients` | `frp:read` | Listar Cliente frp |
 | POST | `/api/frp/clients` | `frp:write` | Adicionar Cliente frp |
@@ -357,6 +404,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/cloudflared/logs` | `cloudflared:read` | Ver logs de execução do módulo |
 | GET | `/api/cloudflared/logs/sources` | `cloudflared:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/cloudflared/logs/export` | `cloudflared:read` | Exportar logs do módulo |
+| GET | `/api/cloudflared/logs/context` | `cloudflared:read` | Ver o contexto de um log de módulo |
+| GET | `/api/cloudflared/logs/stats` | `cloudflared:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/cloudflared/logs/debug` | `cloudflared:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/cloudflared/logs/debug` | `cloudflared:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/cloudflared/logs/debug` | `cloudflared:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/cloudflared/logs` | `cloudflared:write` | Limpar logs de execução do módulo |
 | GET | `/api/cloudflared/tunnels` | `cloudflared:read` | Listar Túnel Cloudflare |
 | POST | `/api/cloudflared/tunnels` | `cloudflared:write` | Adicionar Túnel Cloudflare |
@@ -389,6 +441,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/ssl/logs` | `ssl:read` | Ver logs de execução do módulo |
 | GET | `/api/ssl/logs/sources` | `ssl:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/ssl/logs/export` | `ssl:read` | Exportar logs do módulo |
+| GET | `/api/ssl/logs/context` | `ssl:read` | Ver o contexto de um log de módulo |
+| GET | `/api/ssl/logs/stats` | `ssl:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/ssl/logs/debug` | `ssl:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/ssl/logs/debug` | `ssl:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/ssl/logs/debug` | `ssl:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/ssl/logs` | `ssl:write` | Limpar logs de execução do módulo |
 | GET | `/api/ssl/certs` | `ssl:read` | Listar Certificado |
 | POST | `/api/ssl/certs` | `ssl:write` | Adicionar Certificado |
@@ -418,6 +475,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/waf/logs` | `waf:read` | Ver logs de execução do módulo |
 | GET | `/api/waf/logs/sources` | `waf:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/waf/logs/export` | `waf:read` | Exportar logs do módulo |
+| GET | `/api/waf/logs/context` | `waf:read` | Ver o contexto de um log de módulo |
+| GET | `/api/waf/logs/stats` | `waf:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/waf/logs/debug` | `waf:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/waf/logs/debug` | `waf:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/waf/logs/debug` | `waf:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/waf/logs` | `waf:write` | Limpar logs de execução do módulo |
 | GET | `/api/waf/instances` | `waf:read` | Listar Instância WAF |
 | POST | `/api/waf/instances` | `waf:write` | Adicionar Instância WAF |
@@ -440,6 +502,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/webservice/logs` | `webservice:read` | Ver logs de execução do módulo |
 | GET | `/api/webservice/logs/sources` | `webservice:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/webservice/logs/export` | `webservice:read` | Exportar logs do módulo |
+| GET | `/api/webservice/logs/context` | `webservice:read` | Ver o contexto de um log de módulo |
+| GET | `/api/webservice/logs/stats` | `webservice:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/webservice/logs/debug` | `webservice:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/webservice/logs/debug` | `webservice:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/webservice/logs/debug` | `webservice:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/webservice/logs` | `webservice:write` | Limpar logs de execução do módulo |
 | GET | `/api/webservice/listeners` | `webservice:read` | Listar Escuta do serviço web |
 | POST | `/api/webservice/listeners` | `webservice:write` | Adicionar Escuta do serviço web |
@@ -499,6 +566,9 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/webservice/stats` | `webservice:read` | Estatísticas por minuto do site (?listener=&site=&minutes=) |
 | GET | `/api/webservice/metrics` | `webservice:read` | Métricas em formato de texto do Prometheus |
 | GET | `/api/webservice/topology` | `webservice:read` | Instantâneo da topologia dos Serviços Web |
+| GET | `/api/webservice/route-match` | `webservice:read` | Teste de correspondência de rota de uma requisição: dado um endereço de acesso (?url=&method=&listener=&ip=), retorna o listener, o site, a regra de caminho e o motivo pelos quais a requisição entraria; o resultado vem dos listeners em execução e coincide com o tratamento real, e as etapas que dependem do endereço do visitante, do estado de login etc. são marcadas como decididas em tempo de execução |
+| GET | `/api/webservice/cert-impact` | `webservice:read,ssl:read` | Impacto da mudança de certificado (?cert=key do certificado): lista os domínios de sites atendidos por HTTPS com esse certificado e os certificados que o handshake usaria após excluí-lo ou desativá-lo (vazio se não houver substituto) |
+| GET | `/api/webservice/site-templates` | `webservice:read` | Usa um site existente como modelo: lista as configurações que um site de proxy reverso pode reaproveitar (site, com a mesma estrutura da configuração do site), sem a key, o nome, os domínios, os backends, as observações, as contas e senhas, os links de compartilhamento, os backends por caminho, a distribuição por usuário, o proxy de saída, o ícone do site e a entrada "Liberar após login"; omitted são os campos que o site define mas o modelo não inclui |
 | GET | `/api/webservice/visitors` | `webservice:read` | Lista da auditoria de visitantes |
 | GET | `/api/webservice/visitors/detail` | `webservice:read` | Registro de auditoria de um visitante |
 | POST | `/api/webservice/visitors/delete` | `webservice:write` | Excluir registros da auditoria de visitantes |
@@ -510,6 +580,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/webservice/loginpage` | `webservice:read` | Ler a aparência das páginas de autenticação web (login, alteração de senha, gerenciamento de Passkey) e a lista de estilos integrados |
 | PUT | `/api/webservice/loginpage` | `webservice:write` | Salvar a aparência das páginas de autenticação web: estilo, cor principal, imagem de fundo, logotipo, título, descrição, marca no rodapé e CSS personalizado |
 | POST | `/api/webservice/loginpage/preview` | `webservice:write` | Gerar prévias da página de login para uma aparência (mesmo não salva); se styles estiver vazio, são gerados o estilo padrão e todos os estilos integrados |
+| POST | `/api/webservice/diagnose` | `webservice:write` | Verificação do site |
 | GET | `/api/webservice/connections` | `webservice:read` | Requisições em andamento e requisições longas encerradas recentemente de um site (?listener=&site=&q=) |
 | POST | `/api/webservice/connections/close` | `webservice:write` | Encerrar uma solicitação em andamento em um site, bloqueando opcionalmente o endereço de origem (banSeconds -1 significa permanente) |
 | GET | `/api/webservice/bans` | `webservice:read` | IPs atualmente bloqueados |
@@ -527,6 +598,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/guard/logs` | `guard:read` | Ver logs de execução do módulo |
 | GET | `/api/guard/logs/sources` | `guard:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/guard/logs/export` | `guard:read` | Exportar logs do módulo |
+| GET | `/api/guard/logs/context` | `guard:read` | Ver o contexto de um log de módulo |
+| GET | `/api/guard/logs/stats` | `guard:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/guard/logs/debug` | `guard:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/guard/logs/debug` | `guard:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/guard/logs/debug` | `guard:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/guard/logs` | `guard:write` | Limpar logs de execução do módulo |
 | GET | `/api/guard/jails` | `guard:read` | Listar regra de prevenção de intrusões |
 | POST | `/api/guard/jails` | `guard:write` | Adicionar regra de prevenção de intrusões |
@@ -555,6 +631,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/knock/logs` | `knock:read` | Ver logs de execução do módulo |
 | GET | `/api/knock/logs/sources` | `knock:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/knock/logs/export` | `knock:read` | Exportar logs do módulo |
+| GET | `/api/knock/logs/context` | `knock:read` | Ver o contexto de um log de módulo |
+| GET | `/api/knock/logs/stats` | `knock:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/knock/logs/debug` | `knock:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/knock/logs/debug` | `knock:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/knock/logs/debug` | `knock:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/knock/logs` | `knock:write` | Limpar logs de execução do módulo |
 | GET | `/api/knock/rules` | `knock:read` | Listar Regras de port knocking |
 | POST | `/api/knock/rules` | `knock:write` | Adicionar Regras de port knocking |
@@ -580,6 +661,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/wol/logs` | `wol:read` | Ver logs de execução do módulo |
 | GET | `/api/wol/logs/sources` | `wol:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/wol/logs/export` | `wol:read` | Exportar logs do módulo |
+| GET | `/api/wol/logs/context` | `wol:read` | Ver o contexto de um log de módulo |
+| GET | `/api/wol/logs/stats` | `wol:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/wol/logs/debug` | `wol:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/wol/logs/debug` | `wol:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/wol/logs/debug` | `wol:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/wol/logs` | `wol:write` | Limpar logs de execução do módulo |
 | GET | `/api/wol/devices` | `wol:read` | Listar Despertar dispositivo |
 | POST | `/api/wol/devices` | `wol:write,webterminal:write` | Adicionar Despertar dispositivo |
@@ -615,6 +701,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/webterminal/logs` | `webterminal:read` | Ver logs de execução do módulo |
 | GET | `/api/webterminal/logs/sources` | `webterminal:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/webterminal/logs/export` | `webterminal:read` | Exportar logs do módulo |
+| GET | `/api/webterminal/logs/context` | `webterminal:read` | Ver o contexto de um log de módulo |
+| GET | `/api/webterminal/logs/stats` | `webterminal:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/webterminal/logs/debug` | `webterminal:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/webterminal/logs/debug` | `webterminal:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/webterminal/logs/debug` | `webterminal:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/webterminal/logs` | `webterminal:write` | Limpar logs de execução do módulo |
 | GET | `/api/webterminal/connections` | `webterminal:read` | Listar Conexão de terminal |
 | POST | `/api/webterminal/connections` | `webterminal:write` | Adicionar Conexão de terminal |
@@ -684,6 +775,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/cron/logs` | `cron:read` | Ver logs de execução do módulo |
 | GET | `/api/cron/logs/sources` | `cron:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/cron/logs/export` | `cron:read` | Exportar logs do módulo |
+| GET | `/api/cron/logs/context` | `cron:read` | Ver o contexto de um log de módulo |
+| GET | `/api/cron/logs/stats` | `cron:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/cron/logs/debug` | `cron:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/cron/logs/debug` | `cron:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/cron/logs/debug` | `cron:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/cron/logs` | `cron:write` | Limpar logs de execução do módulo |
 | GET | `/api/cron/tasks` | `cron:read` | Listar Tarefa agendada |
 | POST | `/api/cron/tasks` | `cron:write` | Adicionar Tarefa agendada |
@@ -706,6 +802,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/docker/logs` | `docker:read` | Ver logs de execução do módulo |
 | GET | `/api/docker/logs/sources` | `docker:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/docker/logs/export` | `docker:read` | Exportar logs do módulo |
+| GET | `/api/docker/logs/context` | `docker:read` | Ver o contexto de um log de módulo |
+| GET | `/api/docker/logs/stats` | `docker:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/docker/logs/debug` | `docker:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/docker/logs/debug` | `docker:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/docker/logs/debug` | `docker:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/docker/logs` | `docker:write` | Limpar logs de execução do módulo |
 | GET | `/api/docker/tasks` | `docker:read` | Listar tarefas em segundo plano |
 | GET | `/api/docker/tasks/{id}` | `docker:read` | Ver progresso e saída das tarefas em segundo plano |
@@ -780,6 +881,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/webdav/logs` | `webdav:read` | Ver logs de execução do módulo |
 | GET | `/api/webdav/logs/sources` | `webdav:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/webdav/logs/export` | `webdav:read` | Exportar logs do módulo |
+| GET | `/api/webdav/logs/context` | `webdav:read` | Ver o contexto de um log de módulo |
+| GET | `/api/webdav/logs/stats` | `webdav:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/webdav/logs/debug` | `webdav:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/webdav/logs/debug` | `webdav:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/webdav/logs/debug` | `webdav:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/webdav/logs` | `webdav:write` | Limpar logs de execução do módulo |
 | GET | `/api/webdav/settings` | `webdav:read` | Ler configurações do WebDAV |
 | GET | `/api/webdav/settings/secrets` | `webdav:write` | Ver senhas dos usuários locais em texto puro |
@@ -794,6 +900,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/ftp/logs` | `ftp:read` | Ver logs de execução do módulo |
 | GET | `/api/ftp/logs/sources` | `ftp:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/ftp/logs/export` | `ftp:read` | Exportar logs do módulo |
+| GET | `/api/ftp/logs/context` | `ftp:read` | Ver o contexto de um log de módulo |
+| GET | `/api/ftp/logs/stats` | `ftp:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/ftp/logs/debug` | `ftp:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/ftp/logs/debug` | `ftp:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/ftp/logs/debug` | `ftp:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/ftp/logs` | `ftp:write` | Limpar logs de execução do módulo |
 | GET | `/api/ftp/settings` | `ftp:read` | Ler configurações do FTP |
 | GET | `/api/ftp/settings/secrets` | `ftp:write` | Ver senhas dos usuários locais em texto puro |
@@ -808,6 +919,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/smb/logs` | `smb:read` | Ver logs de execução do módulo |
 | GET | `/api/smb/logs/sources` | `smb:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/smb/logs/export` | `smb:read` | Exportar logs do módulo |
+| GET | `/api/smb/logs/context` | `smb:read` | Ver o contexto de um log de módulo |
+| GET | `/api/smb/logs/stats` | `smb:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/smb/logs/debug` | `smb:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/smb/logs/debug` | `smb:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/smb/logs/debug` | `smb:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/smb/logs` | `smb:write` | Limpar logs de execução do módulo |
 | GET | `/api/smb/settings` | `smb:read` | Obter configurações do SMB |
 | GET | `/api/smb/settings/secrets` | `smb:write` | Ver senhas dos usuários locais em texto puro |
@@ -822,6 +938,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/filebrowser/logs` | `filebrowser:read` | Ver logs de execução do módulo |
 | GET | `/api/filebrowser/logs/sources` | `filebrowser:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/filebrowser/logs/export` | `filebrowser:read` | Exportar logs do módulo |
+| GET | `/api/filebrowser/logs/context` | `filebrowser:read` | Ver o contexto de um log de módulo |
+| GET | `/api/filebrowser/logs/stats` | `filebrowser:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/filebrowser/logs/debug` | `filebrowser:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/filebrowser/logs/debug` | `filebrowser:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/filebrowser/logs/debug` | `filebrowser:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/filebrowser/logs` | `filebrowser:write` | Limpar logs de execução do módulo |
 | GET | `/api/filebrowser/instances` | `filebrowser:read` | Listar Instância do File Browser |
 | POST | `/api/filebrowser/instances` | `filebrowser:write` | Adicionar Instância do File Browser |
@@ -852,6 +973,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/storage/logs` | `storage:read` | Ver logs de execução do módulo |
 | GET | `/api/storage/logs/sources` | `storage:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/storage/logs/export` | `storage:read` | Exportar logs do módulo |
+| GET | `/api/storage/logs/context` | `storage:read` | Ver o contexto de um log de módulo |
+| GET | `/api/storage/logs/stats` | `storage:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/storage/logs/debug` | `storage:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/storage/logs/debug` | `storage:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/storage/logs/debug` | `storage:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/storage/logs` | `storage:write` | Limpar logs de execução do módulo |
 | GET | `/api/storage/mounts` | `storage:read` | Listar Montagens de armazenamento |
 | POST | `/api/storage/mounts` | `storage:write` | Adicionar Montagens de armazenamento |
@@ -878,6 +1004,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/rclone/logs` | `rclone:read` | Ver logs de execução do módulo |
 | GET | `/api/rclone/logs/sources` | `rclone:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/rclone/logs/export` | `rclone:read` | Exportar logs do módulo |
+| GET | `/api/rclone/logs/context` | `rclone:read` | Ver o contexto de um log de módulo |
+| GET | `/api/rclone/logs/stats` | `rclone:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/rclone/logs/debug` | `rclone:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/rclone/logs/debug` | `rclone:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/rclone/logs/debug` | `rclone:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/rclone/logs` | `rclone:write` | Limpar logs de execução do módulo |
 | GET | `/api/rclone/mounts` | `rclone:read` | Listar Entrada |
 | POST | `/api/rclone/mounts` | `rclone:write` | Adicionar Entrada |
@@ -908,6 +1039,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/notify/logs` | `notify:read` | Ver logs de execução do módulo |
 | GET | `/api/notify/logs/sources` | `notify:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/notify/logs/export` | `notify:read` | Exportar logs do módulo |
+| GET | `/api/notify/logs/context` | `notify:read` | Ver o contexto de um log de módulo |
+| GET | `/api/notify/logs/stats` | `notify:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/notify/logs/debug` | `notify:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/notify/logs/debug` | `notify:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/notify/logs/debug` | `notify:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/notify/logs` | `notify:write` | Limpar logs de execução do módulo |
 | GET | `/api/notify/channels` | `notify:read` | Listar Canais de notificação |
 | POST | `/api/notify/channels` | `notify:write` | Adicionar Canais de notificação |
@@ -946,6 +1082,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/ntfy/logs` | `ntfy:read` | Ver logs de execução do módulo |
 | GET | `/api/ntfy/logs/sources` | `ntfy:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/ntfy/logs/export` | `ntfy:read` | Exportar logs do módulo |
+| GET | `/api/ntfy/logs/context` | `ntfy:read` | Ver o contexto de um log de módulo |
+| GET | `/api/ntfy/logs/stats` | `ntfy:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/ntfy/logs/debug` | `ntfy:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/ntfy/logs/debug` | `ntfy:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/ntfy/logs/debug` | `ntfy:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/ntfy/logs` | `ntfy:write` | Limpar logs de execução do módulo |
 | GET | `/api/ntfy/server` | `ntfy:read` | Ler a configuração e o estado do servidor ntfy |
 | PUT | `/api/ntfy/server` | `ntfy:write` | Salvar a configuração do servidor ntfy e iniciá-lo ou pará-lo conforme necessário |
@@ -968,6 +1109,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/perf/logs` | `perf:read` | Ver logs de execução do módulo |
 | GET | `/api/perf/logs/sources` | `perf:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/perf/logs/export` | `perf:read` | Exportar logs do módulo |
+| GET | `/api/perf/logs/context` | `perf:read` | Ver o contexto de um log de módulo |
+| GET | `/api/perf/logs/stats` | `perf:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/perf/logs/debug` | `perf:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/perf/logs/debug` | `perf:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/perf/logs/debug` | `perf:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/perf/logs` | `perf:write` | Limpar logs de execução do módulo |
 | GET | `/api/perf/rules` | `perf:read` | Listar Regras de alerta de desempenho |
 | POST | `/api/perf/rules` | `perf:write` | Adicionar Regras de alerta de desempenho |
@@ -985,6 +1131,46 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/perf/alerts` | `perf:read` | Alertas em andamento (pendentes e disparados) |
 | GET | `/api/perf/processes` | `perf:read` | Processos gerenciados (frpc, tailscaled etc.) com o uso de recursos atual e dos últimos 60 segundos aproximadamente |
 
+## Monitoramento de disponibilidade
+
+| Método | Caminho | Permissão necessária | Descrição |
+| --- | --- | --- | --- |
+| GET | `/api/uptime/logs` | `uptime:read` | Ver logs de execução do módulo |
+| GET | `/api/uptime/logs/sources` | `uptime:read` | Listar todas as origens dos logs do módulo |
+| GET | `/api/uptime/logs/export` | `uptime:read` | Exportar logs do módulo |
+| GET | `/api/uptime/logs/context` | `uptime:read` | Ver o contexto de um log de módulo |
+| GET | `/api/uptime/logs/stats` | `uptime:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/uptime/logs/debug` | `uptime:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/uptime/logs/debug` | `uptime:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/uptime/logs/debug` | `uptime:write` | Encerrar a depuração temporária dos logs do módulo |
+| DELETE | `/api/uptime/logs` | `uptime:write` | Limpar logs de execução do módulo |
+| GET | `/api/uptime/monitors` | `uptime:read` | Listar Destinos do monitoramento de disponibilidade |
+| POST | `/api/uptime/monitors` | `uptime:write` | Adicionar Destinos do monitoramento de disponibilidade |
+| POST | `/api/uptime/monitors/{key}/copy` | `uptime:write` | Duplicar Destinos do monitoramento de disponibilidade |
+| PUT | `/api/uptime/monitors/{key}` | `uptime:write` | Modificar Destinos do monitoramento de disponibilidade |
+| DELETE | `/api/uptime/monitors/{key}` | `uptime:write` | Excluir Destinos do monitoramento de disponibilidade |
+| PUT | `/api/uptime/monitors/{key}/enable` | `uptime:write` | Ativar ou desativar Destinos do monitoramento de disponibilidade |
+| PUT | `/api/uptime/monitors-order` | `uptime:write` | Reordenar Destinos do monitoramento de disponibilidade |
+| PUT | `/api/uptime/monitors-enable` | `uptime:write` | Ativar ou desativar em lote: Destinos do monitoramento de disponibilidade |
+| POST | `/api/uptime/monitors-delete` | `uptime:write` | Excluir em lote: Destinos do monitoramento de disponibilidade |
+| PUT | `/api/uptime/monitors-group` | `uptime:write` | Definir o grupo de vários itens: Destinos do monitoramento de disponibilidade |
+| GET | `/api/uptime/windows` | `uptime:read` | Listar Janela de manutenção |
+| POST | `/api/uptime/windows` | `uptime:write` | Adicionar Janela de manutenção |
+| POST | `/api/uptime/windows/{key}/copy` | `uptime:write` | Duplicar Janela de manutenção |
+| PUT | `/api/uptime/windows/{key}` | `uptime:write` | Modificar Janela de manutenção |
+| DELETE | `/api/uptime/windows/{key}` | `uptime:write` | Excluir Janela de manutenção |
+| PUT | `/api/uptime/windows/{key}/enable` | `uptime:write` | Ativar ou desativar Janela de manutenção |
+| PUT | `/api/uptime/windows-order` | `uptime:write` | Reordenar Janela de manutenção |
+| PUT | `/api/uptime/windows-enable` | `uptime:write` | Ativar ou desativar em lote: Janela de manutenção |
+| POST | `/api/uptime/windows-delete` | `uptime:write` | Excluir em lote: Janela de manutenção |
+| GET | `/api/uptime/settings` | `uptime:read` | Ler as configurações do monitoramento de disponibilidade |
+| PUT | `/api/uptime/settings` | `uptime:write` | Salvar as configurações do monitoramento de disponibilidade |
+| GET | `/api/uptime/status` | `uptime:read` | Estado geral do monitoramento de disponibilidade |
+| GET | `/api/uptime/monitors/{key}/samples` | `uptime:read` | Registros de amostras do monitoramento |
+| POST | `/api/uptime/monitors/{key}/check` | `uptime:write` | Verificar agora |
+| GET | `/api/uptime/incidents` | `uptime:read` | Registros recentes de quedas e recuperações |
+| POST | `/api/uptime/test` | `uptime:write` | Testar uma vez com a configuração não salva |
+
 ## Diagnóstico de rede
 
 | Método | Caminho | Permissão necessária | Descrição |
@@ -992,6 +1178,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/nettools/logs` | `nettools:read` | Ver logs de execução do módulo |
 | GET | `/api/nettools/logs/sources` | `nettools:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/nettools/logs/export` | `nettools:read` | Exportar logs do módulo |
+| GET | `/api/nettools/logs/context` | `nettools:read` | Ver o contexto de um log de módulo |
+| GET | `/api/nettools/logs/stats` | `nettools:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/nettools/logs/debug` | `nettools:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/nettools/logs/debug` | `nettools:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/nettools/logs/debug` | `nettools:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/nettools/logs` | `nettools:write` | Limpar logs de execução do módulo |
 | POST | `/api/nettools/run` | `nettools:write` | Executar ferramenta de diagnóstico e retornar a tarefa (tool: ping / traceroute / tcp / dns / speed / scan) |
 | GET | `/api/nettools/tasks` | `nettools:read` | Tarefas de diagnóstico recentes |
@@ -1008,6 +1199,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/backup/logs` | `backup:read` | Ver logs de execução do módulo |
 | GET | `/api/backup/logs/sources` | `backup:read` | Listar todas as origens dos logs do módulo |
 | GET | `/api/backup/logs/export` | `backup:read` | Exportar logs do módulo |
+| GET | `/api/backup/logs/context` | `backup:read` | Ver o contexto de um log de módulo |
+| GET | `/api/backup/logs/stats` | `backup:read` | Visão geral de anomalias nos logs do módulo |
+| GET | `/api/backup/logs/debug` | `backup:read` | Ver o estado da depuração temporária dos logs do módulo |
+| POST | `/api/backup/logs/debug` | `backup:write` | Ativar temporariamente o nível de depuração dos logs do módulo |
+| DELETE | `/api/backup/logs/debug` | `backup:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/backup/logs` | `backup:write` | Limpar logs de execução do módulo |
 | GET | `/api/backup/targets` | `backup:read` | Listar Destino do backup |
 | POST | `/api/backup/targets` | `backup:write` | Adicionar Destino do backup |
@@ -1027,6 +1223,22 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/backup/mail-channels` | `backup:read` | Canais de e-mail usáveis como destino de backup (da central de notificações) |
 | GET | `/api/backup/local` | Somente sessão de login | Lista de arquivos de backup locais |
 | GET | `/api/backup/local/{name}` | Somente sessão de login | Baixar arquivo de backup local |
+
+## Credenciais de provedores DNS
+
+| Método | Caminho | Permissão necessária | Descrição |
+| --- | --- | --- | --- |
+| GET | `/api/dnscreds/credentials` | `dnscreds:read` | Listar credenciais de provedores DNS |
+| POST | `/api/dnscreds/credentials` | `dnscreds:write` | Adicionar Credenciais de provedores DNS |
+| POST | `/api/dnscreds/credentials/{key}/copy` | `dnscreds:write` | Duplicar Credenciais de provedores DNS |
+| PUT | `/api/dnscreds/credentials/{key}` | `dnscreds:write` | Alterar uma credencial de provedor DNS |
+| DELETE | `/api/dnscreds/credentials/{key}` | `dnscreds:write` | Excluir uma credencial de provedor DNS |
+| PUT | `/api/dnscreds/credentials/{key}/enable` | `dnscreds:write` | Ativar ou desativar Credenciais de provedores DNS |
+| PUT | `/api/dnscreds/credentials-order` | `dnscreds:write` | Reordenar Credenciais de provedores DNS |
+| PUT | `/api/dnscreds/credentials-enable` | `dnscreds:write` | Ativar ou desativar em lote: Credenciais de provedores DNS |
+| POST | `/api/dnscreds/credentials-delete` | `dnscreds:write` | Excluir em lote: Credenciais de provedores DNS |
+| GET | `/api/dnscreds/credentials/{key}/secrets` | `dnscreds:write` | Ver segredos em texto puro |
+| GET | `/api/dnscreds/providers` | `dnscreds:read` | Listar provedores DNS |
 
 ## Usuários compartilhados dos serviços de arquivos
 
@@ -1049,6 +1261,19 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/logs` | `logs:read` | Ver logs do sistema |
 | GET | `/api/logs/sources` | `logs:read` | Listar todas as origens dos logs do sistema |
 | GET | `/api/logs/export` | `logs:read` | Exportar logs do sistema |
+| GET | `/api/logs/context` | `logs:read` | Ver o contexto de um log do sistema |
+| GET | `/api/logs/multi` | `logs:read` | Consultar logs de execução entre módulos |
+| GET | `/api/logs/multi/export` | `logs:read` | Exportar logs de execução entre módulos |
+| GET | `/api/logs/stats` | `logs:read` | Visão geral de anomalias nos logs do sistema |
+| GET | `/api/logs/storage` | `logs:read` | Ver o estado de armazenamento dos logs de execução |
+| GET | `/api/logs/debug` | `logs:read` | Ver o estado da depuração temporária dos logs do sistema |
+| POST | `/api/logs/debug` | `logs:write` | Ativar temporariamente o nível de depuração dos logs do sistema |
+| DELETE | `/api/logs/debug` | `logs:write` | Encerrar a depuração temporária dos logs do sistema |
+| POST | `/api/logs/redact` | `logs:read` | Ocultar dados sensíveis de trechos de log |
+| GET | `/api/logs/timeline` | `logs:read` | Consultar a linha do tempo de incidentes |
+| GET | `/api/logs/timeline/objects` | `logs:read` | Listar os objetos selecionáveis na linha do tempo de incidentes |
+| GET | `/api/instances` | `instances:read` | Ler os favoritos de instâncias |
+| PUT | `/api/instances` | `instances:write` | Salvar os favoritos de instâncias |
 | GET | `/api/system/settings` | Somente sessão de login | Ler configurações globais |
 | PUT | `/api/system/settings` | Somente sessão de login | Salvar configurações globais |
 | GET | `/api/system/settings/secrets` | Somente sessão de login | Ver Client Secrets do login de terceiros em texto puro |
@@ -1068,8 +1293,10 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/metrics` | `metrics:read` | Métricas globais do Prometheus |
 | GET | `/api/history` | Somente sessão de login | Listar versões do histórico de configuração |
 | GET | `/api/history/{name}/{id}/diff` | Somente sessão de login | Comparar uma versão do histórico com a configuração atual |
+| GET | `/api/history/{name}/{id}/changes` | Somente sessão de login | Mudanças em nível de objeto ao reverter para uma versão histórica |
 | POST | `/api/history/{name}/{id}/restore` | Somente sessão de login | Reverter uma configuração para uma versão do histórico |
 | POST | `/api/system/restore` | Somente sessão de login | Restaurar a configuração a partir do backup |
+| POST | `/api/system/restore/check` | Somente sessão de login | Pré-verificação da restauração |
 | POST | `/api/system/restart` | Somente sessão de login | Reiniciar o Gately |
 | GET | `/api/system/confirm` | Somente sessão de login | Ver a alteração de configuração pendente |
 | GET | `/api/system/confirm/connect` | Somente sessão de login | Confirmar a alteração de configuração |
@@ -1079,6 +1306,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | POST | `/api/system/changeset/apply` | Somente sessão de login | Aplicar alterações em lote |
 | POST | `/api/system/changeset/discard` | Somente sessão de login | Descartar alterações em lote |
 | GET | `/api/system/access-path` | Somente sessão de login | Ver o caminho de acesso atual |
+| GET | `/api/system/refs/{kind}/{key}` | Somente sessão de login | Ver as referências e o impacto de mudança de um objeto |
 | POST | `/api/system/access-path/check` | Somente sessão de login | Verificar se uma alteração afeta o caminho de acesso atual |
 | POST | `/api/system/selfcheck` | Somente sessão de login | Autoverificação de rede e configuração |
 | GET | `/api/system/public-ip` | `status:read` | Ver endereços IP públicos |
@@ -1312,6 +1540,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 
 | Campo | Tipo |
 | --- | --- |
+| `credentialKey` | string |
 | `credentials` | `dnsprovider.Credentials` |
 | `enable` | boolean |
 | `forceInterval` | integer |
@@ -1347,6 +1576,17 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `records` | Array de string |
 | `task` | `ddns.Task` |
 
+### dnscreds.Credential
+
+| Campo | Tipo |
+| --- | --- |
+| `credentials` | `dnsprovider.Credentials` |
+| `enable` | boolean |
+| `key` | string |
+| `name` | string |
+| `provider` | string |
+| `remark` | string |
+
 ### dnsprovider.Credentials
 
 | Campo | Tipo |
@@ -1354,6 +1594,40 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `extra` | Mapa de string |
 | `id` | string |
 | `secret` | string |
+
+### dnsprovider.Field
+
+| Campo | Tipo |
+| --- | --- |
+| `key` | string |
+| `label` | string |
+| `multiline` | boolean |
+| `options` | Array de `dnsprovider.Option` |
+| `placeholder` | string |
+| `required` | boolean |
+
+### dnsprovider.Meta
+
+| Campo | Tipo |
+| --- | --- |
+| `docUrl` | string |
+| `extra` | Array de `dnsprovider.Field` |
+| `idLabel` | string |
+| `name` | string |
+| `secretLabel` | string |
+| `supportsAcme` | boolean |
+| `supportsDelete` | boolean |
+| `supportsLine` | boolean |
+| `supportsProxied` | boolean |
+| `supportsRemark` | boolean |
+| `title` | string |
+
+### dnsprovider.Option
+
+| Campo | Tipo |
+| --- | --- |
+| `label` | string |
+| `value` | string |
 
 ### easytier.Instance
 
@@ -2219,6 +2493,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `error` | string |
 | `ok` | boolean |
 | `queued` | boolean |
+| `rid` | string |
 | `rule` | string |
 | `time` | Hora (RFC 3339) |
 | `title` | string |
@@ -2545,12 +2820,62 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `timedOut` | boolean |
 | `truncated` | boolean |
 
+### sitediag.Check
+
+| Campo | Tipo |
+| --- | --- |
+| `at` | Hora (RFC 3339) |
+| `durationMs` | integer |
+| `evidence` | Array de `sitediag.Evidence` |
+| `id` | string |
+| `links` | Array de `sitediag.Link` |
+| `status` | string |
+
+### sitediag.Evidence
+
+| Campo | Tipo |
+| --- | --- |
+| `code` | string |
+| `params` | Mapa de string |
+| `status` | string |
+
+### sitediag.External
+
+| Campo | Tipo |
+| --- | --- |
+| `configured` | boolean |
+| `evidence` | Array de `sitediag.Evidence` |
+
+### sitediag.Link
+
+| Campo | Tipo |
+| --- | --- |
+| `kind` | string |
+| `query` | string |
+
+### sitediag.Report
+
+| Campo | Tipo |
+| --- | --- |
+| `checks` | Array de `sitediag.Check` |
+| `domain` | string |
+| `domains` | Array de string |
+| `external` | `sitediag.External` |
+| `finishedAt` | Hora (RFC 3339) |
+| `listener` | string |
+| `site` | string |
+| `startedAt` | Hora (RFC 3339) |
+| `status` | string |
+| `trust` | Array de string |
+| `vantage` | string |
+
 ### ssl.ACMEConfig
 
 | Campo | Tipo |
 | --- | --- |
 | `ca` | string |
 | `challenge` | string |
+| `credentialKey` | string |
 | `credentials` | `dnsprovider.Credentials` |
 | `directoryUrl` | string |
 | `disableAuthoritativeCheck` | boolean |
@@ -2593,6 +2918,13 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `updatedAt` | Hora (RFC 3339) |
 | `urlHeaders` | string |
 | `urlProxy` | string |
+
+### ssl.CertMatch
+
+| Campo | Tipo |
+| --- | --- |
+| `key` | string |
+| `name` | string |
 
 ### ssl.Deploy
 
@@ -2863,6 +3195,106 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `proxy` | string |
 | `type` | string |
 
+### uptime.Incident
+
+| Campo | Tipo |
+| --- | --- |
+| `afterMaintenance` | boolean |
+| `monitor` | string |
+| `name` | string |
+| `notified` | boolean |
+| `reason` | string |
+| `state` | string |
+| `suppressed` | boolean |
+| `time` | Hora (RFC 3339) |
+
+### uptime.Monitor
+
+| Campo | Tipo |
+| --- | --- |
+| `enable` | boolean |
+| `expectStatus` | string |
+| `group` | string |
+| `ignoreTLS` | boolean |
+| `interval` | integer |
+| `key` | string |
+| `keyword` | string |
+| `method` | string |
+| `name` | string |
+| `notify` | boolean |
+| `remark` | string |
+| `retries` | integer |
+| `target` | string |
+| `timeout` | integer |
+| `type` | string |
+
+### uptime.Result
+
+| Campo | Tipo |
+| --- | --- |
+| `code` | integer |
+| `err` | string |
+| `ms` | integer |
+| `ok` | boolean |
+
+### uptime.Sample
+
+| Campo | Tipo |
+| --- | --- |
+| `code` | integer |
+| `err` | string |
+| `k` | string |
+| `m` | boolean |
+| `ms` | integer |
+| `ok` | boolean |
+| `t` | Hora (RFC 3339) |
+
+### uptime.SamplesResp
+
+| Campo | Tipo |
+| --- | --- |
+| `samples` | Array de `uptime.Sample` |
+| `truncated` | boolean |
+
+### uptime.Settings
+
+| Campo | Tipo |
+| --- | --- |
+| `concurrency` | integer |
+| `enable` | boolean |
+| `maxStorageMB` | integer |
+| `retentionDays` | integer |
+
+### uptime.StatusSummary
+
+| Campo | Tipo |
+| --- | --- |
+| `activeWindows` | Array de string |
+| `down` | integer |
+| `enable` | boolean |
+| `offset` | string |
+| `paused` | integer |
+| `running` | boolean |
+| `storageBytes` | integer |
+| `timezone` | string |
+| `total` | integer |
+| `up` | integer |
+
+### uptime.Window
+
+| Campo | Tipo |
+| --- | --- |
+| `days` | Array de integer |
+| `duration` | integer |
+| `enable` | boolean |
+| `end` | string |
+| `key` | string |
+| `kind` | string |
+| `monitors` | Array de string |
+| `name` | string |
+| `remark` | string |
+| `start` | string |
+
 ### waf.Instance
 
 | Campo | Tipo |
@@ -3013,6 +3445,27 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `enabled` | boolean |
 | `entries` | integer |
 | `maxBytes` | integer |
+
+### webservice.CertImpact
+
+| Campo | Tipo |
+| --- | --- |
+| `cert` | string |
+| `revision` | string |
+| `sites` | Array de `webservice.CertImpactSite` |
+
+### webservice.CertImpactSite
+
+| Campo | Tipo |
+| --- | --- |
+| `alternative` | `ssl.CertMatch` |
+| `default` | boolean |
+| `domain` | string |
+| `enabled` | boolean |
+| `listener` | string |
+| `listenerName` | string |
+| `site` | string |
+| `siteName` | string |
 
 ### webservice.ClientTimeouts
 
@@ -3202,6 +3655,8 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `accessPort` | integer |
 | `accessScheme` | string |
 | `autoFirewall` | boolean |
+| `countries` | Array de string |
+| `countryMode` | string |
 | `default` | `webservice.Site` |
 | `ech` | `webservice.ECHSettings` |
 | `enable` | boolean |
@@ -3227,6 +3682,8 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `accessPort` | integer |
 | `accessScheme` | string |
 | `autoFirewall` | boolean |
+| `countries` | Array de string |
+| `countryMode` | string |
 | `default` | `webservice.Site` |
 | `ech` | `webservice.ECHSettings` |
 | `enable` | boolean |
@@ -3543,6 +4000,59 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `redirect` | boolean |
 | `to` | string |
 
+### webservice.RouteMatchListener
+
+| Campo | Tipo |
+| --- | --- |
+| `cert` | `webservice.SiteCert` |
+| `entry` | string |
+| `error` | string |
+| `listener` | string |
+| `listenerName` | string |
+| `location` | string |
+| `outcome` | string |
+| `port` | integer |
+| `redirectTo` | string |
+| `rule` | string |
+| `running` | boolean |
+| `site` | `webservice.RouteMatchSite` |
+| `status` | integer |
+| `steps` | Array de `webservice.RouteMatchStep` |
+
+### webservice.RouteMatchResult
+
+| Campo | Tipo |
+| --- | --- |
+| `candidates` | Array de `webservice.RouteMatchListener` |
+| `clientIp` | string |
+| `host` | string |
+| `method` | string |
+| `path` | string |
+| `port` | integer |
+| `revision` | string |
+| `scheme` | string |
+| `url` | string |
+
+### webservice.RouteMatchSite
+
+| Campo | Tipo |
+| --- | --- |
+| `default` | boolean |
+| `domain` | string |
+| `key` | string |
+| `matchKind` | string |
+| `name` | string |
+| `type` | string |
+
+### webservice.RouteMatchStep
+
+| Campo | Tipo |
+| --- | --- |
+| `code` | string |
+| `params` | Mapa de string |
+| `runtime` | boolean |
+| `verdict` | string |
+
 ### webservice.Settings
 
 | Campo | Tipo |
@@ -3657,6 +4167,13 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `waf` | string |
 | `webAuth` | boolean |
 
+### webservice.SiteBatchCountry
+
+| Campo | Tipo |
+| --- | --- |
+| `countries` | Array de string |
+| `mode` | string |
+
 ### webservice.SiteBatchOptions
 
 | Campo | Tipo |
@@ -3664,6 +4181,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `accessLog` | boolean |
 | `compress` | boolean |
 | `cors` | boolean |
+| `country` | `webservice.SiteBatchCountry` |
 | `denyClose` | boolean |
 | `errorPage` | `webservice.ErrorPageStyle` |
 | `forwardedHeaders` | boolean |
@@ -3740,6 +4258,17 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `topCountries` | Array de `webservice.TopItem` |
 | `topIps` | Array de `webservice.TopItem` |
 | `upstreams` | Array de `webservice.UpstreamStatus` |
+
+### webservice.SiteTemplateView
+
+| Campo | Tipo |
+| --- | --- |
+| `key` | string |
+| `listener` | string |
+| `listenerName` | string |
+| `name` | string |
+| `omitted` | Array de string |
+| `site` | Mapa de Qualquer |
 
 ### webservice.SunPanelIconStats
 
@@ -3990,6 +4519,15 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | --- | --- |
 | `banKey` | string |
 | `closed` | integer |
+
+### webservice.diagnoseRequest
+
+| Campo | Tipo |
+| --- | --- |
+| `domain` | string |
+| `listener` | string |
+| `publicIps` | Array de string |
+| `site` | string |
 
 ### webservice.geoipDownload
 

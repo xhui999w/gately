@@ -59,6 +59,22 @@
             <el-option v-for="w in wafInstances" :key="w.key" :value="w.key" :label="w.name || w.key" />
           </el-select>
         </el-form-item>
+        <!-- 国家过滤：关闭时保留各站点原有代码，仅允许/拒绝时用填写的代码替换 -->
+        <el-form-item :label="t('siteAccess.countryFilter')">
+          <el-select v-model="countryMode" class="choice" :empty-values="[null, undefined]" data-test="batch-country-mode">
+            <el-option value="__keep" :label="t('webBatch.keep')" />
+            <el-option value="" :label="t('siteAccess.countryOff')" />
+            <el-option value="allow" :label="t('siteAccess.countryAllow')" />
+            <el-option value="deny" :label="t('siteAccess.countryDeny')" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="countryMode === 'allow' || countryMode === 'deny'" :label="t('siteAccess.countryCodes')">
+          <ListInput v-model="countries" :split="splitCommasOrSpaces" separator=", " class="mono choice-wide" :placeholder="t('siteAccess.countryCodesPlaceholder')" data-test="batch-countries" />
+          <div class="form-help">
+            {{ t('webBatch.countryHelp') }}
+            <span v-if="!geoLoaded" class="warn-text">{{ t('siteAccess.geoMissing') }}</span>
+          </div>
+        </el-form-item>
         <!-- 错误页样式：只改样式与自定义页面，各站点的拦截后端错误设置保持不变 -->
         <el-form-item :label="t('errorPages.batchLabel')">
           <el-select v-model="errorStyle" class="choice" :empty-values="[null, undefined]" data-test="batch-error-style" @visible-change="(v: boolean) => v && loadCustomPages()">
@@ -88,9 +104,13 @@ import { moduleEnabled } from '../nav'
 import { useIsMobile } from '../composables/useIsMobile'
 import { builtinStyles, errorPagesApi, type ErrorPageView } from '../errorPages'
 import { movePlainRisk, type MoveListener, type MoveTarget, type SiteRef } from '../siteMove'
+import { confirmImpact } from '../composables/useImpactConfirm'
+import { siteRefsKey } from '../impact'
+import { splitCommasOrSpaces } from '../composables/useListText'
+import ListInput from './ListInput.vue'
 
 
-const props = defineProps<{ wafInstances: { key: string; name: string }[]; listeners?: MoveListener[] }>()
+const props = defineProps<{ selectionCurrent: (refs: SiteRef[]) => boolean; wafInstances: { key: string; name: string }[]; listeners?: MoveListener[] }>()
 const emit = defineEmits<{ done: [] }>()
 const { t } = useI18n()
 const isMobile = useIsMobile()
@@ -125,6 +145,18 @@ async function loadCustomPages() {
     customPages.value = []
   }
 }
+// countryMode 为 __keep 时不修改国家过滤
+const countryMode = ref('__keep')
+const countries = ref<string[]>([])
+const geoLoaded = ref(true)
+async function loadGeo() {
+  try {
+    geoLoaded.value = (await api.get<{ loaded: boolean }>('/api/webservice/geoip')).loaded
+  } catch {
+    geoLoaded.value = true
+  }
+}
+const countryReady = computed(() => countryMode.value === '' || countries.value.some((c) => c.trim()))
 const moveListener = ref('')
 // moveGroup 为 __keep 时保留各站点原有分组
 const moveGroup = ref('__keep')
@@ -158,7 +190,10 @@ const canSubmit = computed(() => {
     return false
   }
   if (mode.value === 'options') {
-    return waf.value !== '__keep' || errorStyle.value !== '__keep' || Object.values(choice).some((c) => c !== 'keep')
+    if (countryMode.value !== '__keep' && !countryReady.value) {
+      return false
+    }
+    return waf.value !== '__keep' || errorStyle.value !== '__keep' || countryMode.value !== '__keep' || Object.values(choice).some((c) => c !== 'keep')
   }
   if (mode.value === 'move') {
     return !!moveListener.value
@@ -176,6 +211,8 @@ function reset() {
   action.value = 'addDomains'
   waf.value = '__keep'
   errorStyle.value = '__keep'
+  countryMode.value = '__keep'
+  countries.value = []
   moveListener.value = ''
   moveGroup.value = '__keep'
   for (const k of Object.keys(choice)) {
@@ -190,6 +227,7 @@ function open(m: 'domains' | 'options' | 'move', r: SiteRef[]) {
   visible.value = true
   if (m === 'options') {
     loadCustomPages()
+    loadGeo()
   }
 }
 
@@ -198,6 +236,11 @@ function summary(res: { changed: number; unchanged: number }) {
 }
 
 async function submit() {
+  if (!props.selectionCurrent(refs.value)) {
+    visible.value = false
+    ElMessage.warning(t('groupSort.selectionChanged'))
+    return
+  }
   if (mode.value === 'move') {
     const target: MoveTarget = { listener: moveListener.value }
     if (moveGroup.value !== '__keep') {
@@ -232,6 +275,9 @@ async function submit() {
       const custom = errorStyle.value.startsWith('custom:')
       options.errorPage = { style: custom ? 'custom' : errorStyle.value, page: custom ? errorStyle.value.slice(7) : '' }
     }
+    if (countryMode.value !== '__keep') {
+      options.country = { mode: countryMode.value, countries: countryMode.value ? countries.value : [] }
+    }
     body.action = 'set'
     body.options = options
   }
@@ -248,8 +294,19 @@ async function submit() {
   }
 }
 
-// enable 批量启用或停用站点，返回是否成功
-async function enable(r: SiteRef[], on: boolean) {
+// enable 批量启用或停用站点，names 为用于确认提示的站点名称；返回是否成功
+async function enable(r: SiteRef[], on: boolean, names: string[] = []) {
+  // 批量停用前列出引用这些站点的性能监控告警规则，按一起停用计算；没有引用时直接停用
+  if (!on) {
+    const shown = names.slice(0, 5).join('、') + (names.length > 5 ? t('groupSort.batchRemoveMore', { count: names.length - 5 }) : '')
+    if (!(await confirmImpact({ kind: 'site', key: siteRefsKey(r), name: shown, action: 'disable' }))) {
+      return false
+    }
+    if (!props.selectionCurrent(r)) {
+      ElMessage.warning(t('groupSort.selectionChanged'))
+      return false
+    }
+  }
   try {
     const res = await api.post<{ changed: number; unchanged: number }>(BATCH_URL, { sites: r, action: on ? 'enable' : 'disable' })
     ElMessage.success(summary(res))
@@ -264,14 +321,12 @@ async function enable(r: SiteRef[], on: boolean) {
 // remove 确认后批量删除站点，names 为用于确认提示的站点名称；返回是否已删除
 async function remove(r: SiteRef[], names: string[]) {
   const shown = names.slice(0, 5).join('、') + (names.length > 5 ? t('groupSort.batchRemoveMore', { count: names.length - 5 }) : '')
-  try {
-    await ElMessageBox.confirm(t('webBatch.removeConfirm', { count: r.length, names: shown }), t('groupSort.batchRemoveTitle'), {
-      type: 'warning',
-      confirmButtonText: t('common.delete'),
-      cancelButtonText: t('common.cancel'),
-      confirmButtonClass: 'el-button--danger',
-    })
-  } catch {
+  // 一起列出引用这些站点的对象（性能监控告警规则），按一起删除计算影响；没有引用时显示原来的确认文案
+  if (!(await confirmImpact({ kind: 'site', key: siteRefsKey(r), name: shown, action: 'delete', message: t('webBatch.removeConfirm', { count: r.length, names: shown }) }))) {
+    return false
+  }
+  if (!props.selectionCurrent(r)) {
+    ElMessage.warning(t('groupSort.selectionChanged'))
     return false
   }
   try {
@@ -328,10 +383,10 @@ defineExpose({ open, enable, remove, move })
 <style scoped>
 .scope,
 .actions {
-  margin-bottom: 12px;
+  margin-bottom: var(--g-space-5);
 }
 .intro {
-  margin-bottom: 12px;
+  margin-bottom: var(--g-space-5);
 }
 .choice {
   width: 220px;
@@ -340,6 +395,9 @@ defineExpose({ open, enable, remove, move })
   width: 100%;
 }
 .warn {
-  margin-top: 12px;
+  margin-top: var(--g-space-5);
+}
+.warn-text {
+  color: var(--el-color-warning);
 }
 </style>

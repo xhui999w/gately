@@ -2,7 +2,7 @@
 
 Chaque fonction de Gately est un module indépendant. Chacun peut être activé, désactivé et configuré séparément, et enregistre sa configuration dans un simple fichier JSON en texte brut.
 
-Vous pouvez désactiver un module entier dans « Paramètres → Modules ». Un module désactivé charge toujours sa configuration, mais ne démarre aucun service, n'expose aucune API d'administration (ses points d'accès renvoient 403) et est masqué dans l'interface ; sa configuration est conservée et revient dès que vous le réactivez. Les modules dont d'autres dépendent ne peuvent pas être désactivés, et les changements prennent effet après un redémarrage.
+Vous pouvez désactiver un module entier dans « Paramètres → Modules ». Un module désactivé charge toujours sa configuration, mais ne démarre aucun service, n'expose aucune API d'administration (ses points d'accès renvoient 403) et est masqué dans l'interface ; sa configuration est conservée et revient dès que vous le réactivez. Les modules dont d'autres dépendent ne peuvent pas être désactivés, et les changements prennent effet après un redémarrage. À l’enregistrement, si des modules viennent d’être désactivés, ils sont d’abord listés et une confirmation est demandée.
 
 ## Version personnalisée {#custom-build}
 
@@ -29,5 +29,6 @@ Pour les modules non compilés dans une version personnalisée : leurs fichiers 
 | Diagnostic réseau | Ping, traceroute, test de port, résolution DNS, test de débit, scan du réseau local | [Consulter](/fr/docs/modules/nettools) |
 | Centre de notifications | Envoi d'événements multicanal et règles | [Consulter](/fr/docs/modules/notify) |
 | Performances | Tendances de l'hôte, du processus et des sites (y compris le temps jusqu'au premier octet), alertes par seuil et durée | [Consulter](/fr/docs/modules/perf) |
+| Surveillance de disponibilité | Contrôles de disponibilité HTTP, TCP et ICMP, panne après échecs consécutifs, fenêtres de maintenance et avis de rétablissement | [Consulter](/fr/docs/modules/uptime) |
 | Sauvegarde de la configuration | Sauvegardes chiffrées, politique de rétention, sauvegarde planifiée et restauration | [Consulter](/fr/docs/modules/backup) |
 | Outils fichiers et exploitation | WebDAV, FTP, SMB, File Browser, montages de stockage, Wake-on-LAN, tâches planifiées | [Consulter](/fr/docs/modules/tools) |

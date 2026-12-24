@@ -94,7 +94,7 @@
           </template>
         </el-dropdown>
         <!-- 布局切换：下拉菜单列出各布局的图标与一句话说明，按钮只显示当前布局 -->
-        <el-dropdown trigger="click" placement="bottom-end" @command="(m: LayoutMode) => (layoutMode = m)">
+        <el-dropdown trigger="click" placement="bottom-end" @command="onLayoutCommand">
           <el-button>
             <component :is="layoutMeta[layoutMode].icon" :size="14" class="btn-ic" />{{ layoutMeta[layoutMode].label }}<ChevronDown :size="14" class="btn-caret" />
           </el-button>
@@ -107,6 +107,14 @@
                   <span class="lm-desc">{{ layoutMeta[m].desc }}</span>
                 </span>
                 <Check v-if="m === layoutMode" :size="15" class="lm-check" />
+              </el-dropdown-item>
+              <!-- 合并相同后端：多个站点使用同一个后端地址时显示为一个节点，嵌套布局只能表示树，不可选 -->
+              <el-dropdown-item command="merge" divided :disabled="!mergeable(layoutMode)">
+                <span class="mm-box" :class="{ on: mergeOn }"><Check v-if="mergeOn" :size="12" /></span>
+                <span class="lm-text">
+                  <span class="lm-name">{{ t('webTopology.mergeBackends') }}</span>
+                  <span class="lm-desc">{{ t('webTopology.mergeBackendsDesc') }}</span>
+                </span>
               </el-dropdown-item>
             </el-dropdown-menu>
           </template>
@@ -350,7 +358,7 @@
         </template>
       </div>
       <!-- 拖动调整画布高度（触屏可用），双击恢复自动高度；全屏时不显示 -->
-      <div v-if="!full" class="grip" :class="{ active: gripping, custom: !!userH }" @pointerdown="onGripDown" @pointermove="onGripMove" @pointerup="onGripUp" @pointercancel="onGripUp" @dblclick="resetHeight">
+      <div v-if="!full" class="grip" :class="{ active: gripping, custom: !!userH }" :title="t('webTopology.heightHint')" @pointerdown="onGripDown" @pointermove="onGripMove" @pointerup="onGripUp" @pointercancel="onGripUp" @dblclick="resetHeight">
         <span class="grip-bar" />
         <span class="grip-text">{{ userH ? t('webTopology.heightCustom', { h: viewH }) : t('webTopology.heightHint') }}</span>
         <button v-if="userH" type="button" class="grip-reset" @pointerdown.stop @click.stop="resetHeight">{{ t('webTopology.heightAuto') }}</button>
@@ -457,7 +465,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import {
@@ -511,7 +519,8 @@ import {
 } from 'lucide-vue-next'
 import { api, formatBytes, formatRate } from '../api'
 import Sparkline from './Sparkline.vue'
-import TopologyReplay from './TopologyReplay.vue'
+// 回放只在用户进入回放模式时才加载，不计入拓扑页首屏体积
+const TopologyReplay = defineAsyncComponent(() => import('./TopologyReplay.vue'))
 import IpGeo from './IpGeo.vue'
 import type { SiteLogTarget } from './SiteLogDialog.vue'
 import { useCollapsed } from '../composables/useCollapsed'
@@ -533,6 +542,7 @@ import {
   aliasText,
   aliasURL,
   buildLayout,
+  mergeable,
   countActive,
   edgeWidth,
   filterActive,
@@ -562,6 +572,7 @@ import {
   type Rate,
   type TopoFilter,
   type TopoIP,
+  type TopoSite,
   type TopologyView,
 } from '../topology'
 
@@ -791,6 +802,32 @@ function readLayoutMode(): LayoutMode {
   }
 }
 
+// 合并相同后端（#218），默认开启，记住上次的选择
+const mergeKey = 'gately.topology.mergeBackends'
+const mergeOn = ref(readMerge())
+watch(mergeOn, (v) => {
+  try {
+    localStorage.setItem(mergeKey, v ? '1' : '0')
+  } catch {
+    // 存储不可用时仅本次会话生效
+  }
+})
+function readMerge(): boolean {
+  try {
+    return localStorage.getItem(mergeKey) !== '0'
+  } catch {
+    return true
+  }
+}
+
+function onLayoutCommand(c: LayoutMode | 'merge') {
+  if (c === 'merge') {
+    mergeOn.value = !mergeOn.value
+    return
+  }
+  layoutMode.value = c
+}
+
 // layoutMeta 为布局菜单中各布局的图标、名称与说明
 const layoutIcons: Record<LayoutMode, Component> = { tree: ListTree, vertical: Network, radial: Orbit, sankey: Waves, sunburst: ChartPie, treemap: LayoutDashboard, pack: Bubbles }
 const layoutKeys: Record<LayoutMode, [string, string]> = {
@@ -832,9 +869,9 @@ const layout = computed(() => {
   }
   const v = filterView(data.value, { ...filter.value, active: activeOnly.value })
   if (activeOnly.value) {
-    return buildLayout(v, new Set(), query.value, { mode: layoutMode.value, limit: Infinity, upstreamLimit: Infinity })
+    return buildLayout(v, new Set(), query.value, { mode: layoutMode.value, limit: Infinity, upstreamLimit: Infinity, merge: mergeOn.value })
   }
-  return buildLayout(v, collapsedSet.value, query.value, { mode: layoutMode.value, expanded: expanded.value })
+  return buildLayout(v, collapsedSet.value, query.value, { mode: layoutMode.value, expanded: expanded.value, merge: mergeOn.value })
 })
 
 // noHover 为触屏等没有悬停的设备
@@ -1193,6 +1230,9 @@ function nodeSub(n: LayoutNode): string {
       const u = n.upstream!
       const scope = u.scope === 'location' ? t('webTopology.scopeLocation', { m: u.match }) : u.scope === 'user' ? t('webTopology.scopeUser', { m: u.match }) : ''
       const health = u.healthy === undefined ? t('webTopology.upUnknown') : u.healthy ? t('webTopology.upHealthy') : t('webTopology.upDown')
+      if (n.merged) {
+        return [t('webTopology.mergedSites', { n: mergedSites(n).length }), health, formatQps(u.rate.qps) + '/s'].join(' · ')
+      }
       return [scope, u.backup ? t('webTopology.upBackup') : '', health, formatQps(u.rate.qps) + '/s'].filter(Boolean).join(' · ')
     }
     case 'more': {
@@ -1220,6 +1260,28 @@ function hubSub(n: LayoutNode) {
   }
   const running = v.listeners.filter((l) => l.running).length
   return t('webTopology.gatelySub', { running, total: v.listeners.length })
+}
+
+// mergedSites 返回使用合并后端的站点（去重，按显示顺序）
+function mergedSites(n: LayoutNode): TopoSite[] {
+  const out: TopoSite[] = []
+  for (const m of n.merged?.members ?? []) {
+    if (!out.some((s) => s.id === m.site.id)) {
+      out.push(m.site)
+    }
+  }
+  return out
+}
+
+// mergedSiteLabel 返回合并后端详情中站点的名称：使用它的站点分在多个监听时前面加上监听名称，区分同名站点
+function mergedSiteLabel(n: LayoutNode, s: TopoSite): string {
+  const lk = (id: string) => id.slice(2).split('/')[0]
+  const keys = new Set(mergedSites(n).map((x) => lk(x.id)))
+  if (keys.size < 2) {
+    return siteName(s)
+  }
+  const l = data.value?.listeners.find((x) => x.key === lk(s.id))
+  return l ? `${l.name || listenerAddr(l)} · ${siteName(s)}` : siteName(s)
 }
 
 // fit 按估算宽度截断文本（SVG 文本不会自动省略）：ASCII 约 6.6px，其余字符约 12px
@@ -1415,7 +1477,7 @@ const detail = computed<Detail | undefined>(() => {
     case 'upstream': {
       const u = n.upstream!
       d.title = showURL(u.url)
-      d.sub = siteName(n.site!)
+      d.sub = n.merged ? t('webTopology.mergedSites', { n: mergedSites(n).length }) : siteName(n.site!)
       if (u.healthy === undefined) {
         d.tags.push({ text: t('webTopology.upUnknown'), type: 'info' })
       } else {
@@ -1435,6 +1497,17 @@ const detail = computed<Detail | undefined>(() => {
         { label: t('webTopology.requests'), value: formatCount(u.requests), help: t('webTopology.upRequestsHelp') },
         { label: t('webTopology.upBytes'), value: formatBytes(u.bytes), help: t('webTopology.upBytesHelp') },
       ]
+      if (n.merged) {
+        // 合并后的后端按站点列出各自经它转发的速率，编辑与查看日志在对应站点节点上操作
+        for (const s of mergedSites(n)) {
+          const r = n.merged.members.filter((m) => m.site.id === s.id).reduce((q, m) => q + m.upstream.rate.qps, 0)
+          d.rows.push({ label: mergedSiteLabel(n, s), value: formatQps(r) + '/s' })
+        }
+        if (ipFilter.value) {
+          d.actions.push({ key: 'logs', label: t('webTopology.openLogsIp'), icon: FileText, run: () => openLogs(ipFilter.value) })
+        }
+        break
+      }
       d.rows.push({ label: t('webTopology.weight'), value: String(u.weight) })
       // 访问日志只记录到站点，按后端所属站点查看
       // 未命名默认站点无法按站点过滤，只在已按 IP 筛选时提供（查看该 IP 在全部站点的日志）
@@ -1454,7 +1527,8 @@ const panelIps = computed<(TopoIP & { n: number })[]>(() => {
   if (!node) {
     return []
   }
-  const list = (data.value?.ips ?? []).filter((ip) => nodeCovers(ip, node.id, node.more?.ids)).map((ip) => ({ ...ip, n: activeAt(ip, node.id, node.more?.ids) }))
+  const ids = node.more?.ids ?? node.merged?.ids
+  const list = (data.value?.ips ?? []).filter((ip) => nodeCovers(ip, node.id, ids)).map((ip) => ({ ...ip, n: activeAt(ip, node.id, ids) }))
   // 接口已按总进行中数与最后出现时间排序，这里只把该节点上进行中的提到前面（稳定排序保留原顺序）
   return list.sort((a, b) => (b.n > 0 ? 1 : 0) - (a.n > 0 ? 1 : 0))
 })
@@ -2202,7 +2276,7 @@ defineExpose({ reload })
   --topo-shadow: 0 1px 2px color-mix(in srgb, var(--el-text-color-primary) 8%, transparent);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--g-space-5);
   /* 按自身宽度决定详情面板放在右侧还是画布下方 */
   container-type: inline-size;
 }
@@ -2230,15 +2304,15 @@ defineExpose({ reload })
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--g-space-5);
   flex-wrap: wrap;
 }
 .ip-filter {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--g-space-3);
   flex-wrap: wrap;
-  padding: 6px 10px;
+  padding: var(--g-space-2) var(--g-space-4);
   border: 1px solid var(--g-border);
   border-radius: var(--g-radius);
   background: var(--el-bg-color);
@@ -2255,32 +2329,32 @@ defineExpose({ reload })
   width: 230px;
 }
 .filter-state {
-  font-size: 13px;
-  color: var(--el-color-primary);
+  font-size: var(--g-fs-md);
+  color: var(--g-text-primary);
 }
 .opt-meta {
   float: right;
-  margin-left: 16px;
-  font-size: 12px;
+  margin-left: var(--g-space-6);
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .bar-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--g-space-3);
   flex-wrap: wrap;
 }
 .kpis {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-right: 4px;
+  gap: var(--g-space-2);
+  margin-right: var(--g-space-1);
 }
 .kpi {
-  padding: 4px 10px;
-  border-radius: 999px;
+  padding: var(--g-space-1) var(--g-space-4);
+  border-radius: var(--g-radius-pill);
   background: var(--el-fill-color-light);
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
   white-space: nowrap;
 }
@@ -2289,12 +2363,12 @@ defineExpose({ reload })
   font-variant-numeric: tabular-nums;
 }
 .kpi-sep {
-  margin-left: 8px;
+  margin-left: var(--g-space-3);
 }
 .topo-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 12px;
+  gap: var(--g-space-5);
   align-items: start;
 }
 @container (max-width: 1100px) {
@@ -2343,9 +2417,9 @@ defineExpose({ reload })
   bottom: 10px;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
+  gap: var(--g-space-0);
+  padding: var(--g-space-1);
+  border-radius: var(--g-radius);
   background: color-mix(in srgb, var(--topo-card) 88%, transparent);
   box-shadow: inset 0 0 0 1px var(--topo-card-stroke), 0 4px 14px rgba(0, 0, 0, 0.12);
   backdrop-filter: blur(6px);
@@ -2357,13 +2431,13 @@ defineExpose({ reload })
   justify-content: center;
   min-width: 28px;
   height: 28px;
-  padding: 0 6px;
+  padding: 0 var(--g-space-2);
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--g-radius-sm);
   background: none;
   color: var(--topo-sub);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -2378,16 +2452,16 @@ defineExpose({ reload })
   cursor: help;
 }
 .btn-ic {
-  margin-right: 5px;
+  margin-right: var(--g-space-1);
 }
 .btn-caret {
-  margin-left: 4px;
+  margin-left: var(--g-space-1);
   opacity: 0.6;
 }
 .zsep {
   width: 1px;
   height: 18px;
-  margin: 0 2px;
+  margin: 0 var(--g-space-0);
   background: var(--topo-card-stroke);
 }
 .zbtn.on {
@@ -2403,20 +2477,20 @@ defineExpose({ reload })
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--g-space-3);
   height: 18px;
-  margin-top: 2px;
+  margin-top: var(--g-space-0);
   cursor: ns-resize;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   color: var(--el-text-color-placeholder);
-  font-size: 11px;
+  font-size: var(--g-fs-xs);
 }
 .grip-bar {
   width: 44px;
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--g-radius-xs);
   background: var(--el-border-color);
   transition: background 0.2s, width 0.2s;
 }
@@ -2428,6 +2502,10 @@ defineExpose({ reload })
 .grip-text {
   position: absolute;
   left: calc(50% + 44px);
+  /* 限制在拖动条右半边内，长文案语言（法、俄）超出时省略，避免透明的提示撑出页面横向滚动 */
+  max-width: calc(50% - 52px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   opacity: 0;
   transition: opacity 0.2s;
@@ -2440,10 +2518,10 @@ defineExpose({ reload })
 .grip-reset {
   position: absolute;
   right: 0;
-  padding: 0 6px;
+  padding: 0 var(--g-space-2);
   border: 0;
   background: none;
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
   font: inherit;
   cursor: pointer;
 }
@@ -2463,7 +2541,7 @@ defineExpose({ reload })
   position: fixed;
   inset: 0;
   z-index: 2000;
-  padding: 14px 16px 10px;
+  padding: 14px var(--g-space-6) var(--g-space-4);
   overflow: auto;
   background: var(--el-bg-color-page);
 }
@@ -2575,14 +2653,14 @@ defineExpose({ reload })
 }
 .tm-head,
 .pk-head {
-  font-size: 11.5px;
+  font-size: var(--g-fs-sm);
   font-weight: 600;
   fill: var(--topo-text);
   pointer-events: none;
 }
 .tm-title,
 .pk-title {
-  font-size: 11px;
+  font-size: var(--g-fs-xs);
   font-weight: 600;
   fill: var(--topo-text);
   pointer-events: none;
@@ -2592,7 +2670,7 @@ defineExpose({ reload })
   stroke-linejoin: round;
 }
 .tm-sub {
-  font-size: 10.5px;
+  font-size: var(--g-fs-xs);
   fill: var(--topo-text);
   opacity: 0.75;
   pointer-events: none;
@@ -2629,7 +2707,7 @@ defineExpose({ reload })
   stroke-width: 2.5;
 }
 .slabel {
-  font-size: 11px;
+  font-size: var(--g-fs-xs);
   fill: var(--topo-text);
   pointer-events: none;
   paint-order: stroke;
@@ -2649,31 +2727,31 @@ defineExpose({ reload })
   align-items: center;
   justify-content: center;
   color: var(--topo-sub);
-  font-size: 13px;
+  font-size: var(--g-fs-md);
 }
 .canvas-hint {
   position: absolute;
   inset: 40% 0 auto;
   /* 聚焦活动没有结果时文字下方还有“显示全部”按钮，上下排列 */
   flex-direction: column;
-  padding: 0 16px;
+  padding: 0 var(--g-space-6);
   text-align: center;
   pointer-events: none;
 }
 .hint-btn {
-  margin-top: 10px;
+  margin-top: var(--g-space-4);
   pointer-events: auto;
 }
 /* 聚焦活动按钮右侧的活动站点数：有活动时用主色，没有时灰色 */
 .active-count {
   min-width: 18px;
   height: 18px;
-  margin-left: 6px;
-  padding: 0 5px;
-  border-radius: 9px;
+  margin-left: var(--g-space-2);
+  padding: 0 var(--g-space-1);
+  border-radius: var(--g-radius-pill);
   background: var(--el-color-primary-light-8);
-  color: var(--el-color-primary);
-  font-size: 11px;
+  color: var(--g-text-primary);
+  font-size: var(--g-fs-xs);
   font-weight: 600;
   line-height: 18px;
   font-variant-numeric: tabular-nums;
@@ -2687,7 +2765,7 @@ defineExpose({ reload })
   color: #fff;
 }
 .cols text {
-  font-size: 10.5px;
+  font-size: var(--g-fs-xs);
   letter-spacing: 0.08em;
   fill: var(--topo-sub);
   opacity: 0.8;
@@ -2740,7 +2818,7 @@ defineExpose({ reload })
   }
 }
 .edge-label {
-  font-size: 10.5px;
+  font-size: var(--g-fs-xs);
   fill: var(--topo-sub);
   paint-order: stroke;
   stroke: var(--topo-bg);
@@ -2814,12 +2892,12 @@ defineExpose({ reload })
   color: var(--topo-down);
 }
 .title {
-  font-size: 12.5px;
+  font-size: var(--g-fs-md);
   font-weight: 600;
   fill: var(--topo-text);
 }
 .sub {
-  font-size: 11px;
+  font-size: var(--g-fs-xs);
   fill: var(--topo-sub);
   font-variant-numeric: tabular-nums;
 }
@@ -2935,7 +3013,7 @@ defineExpose({ reload })
   fill: var(--topo-accent);
 }
 .rlabel {
-  font-size: 11.5px;
+  font-size: var(--g-fs-sm);
   fill: var(--topo-text);
   paint-order: stroke;
   stroke: var(--topo-bg);
@@ -2959,12 +3037,12 @@ defineExpose({ reload })
   color: var(--topo-sub);
 }
 .hub-title {
-  font-size: 12.5px;
+  font-size: var(--g-fs-md);
   font-weight: 600;
   fill: var(--topo-text);
 }
 .hub-sub {
-  font-size: 10.5px;
+  font-size: var(--g-fs-xs);
   fill: var(--topo-sub);
 }
 
@@ -2975,42 +3053,42 @@ defineExpose({ reload })
   top: calc(var(--g-sticky-top) + 16px);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--g-space-4);
   max-height: calc(100vh - var(--g-sticky-top) - 32px);
   overflow: auto;
-  padding: 14px;
+  padding: var(--g-space-5);
   border: 1px solid var(--g-border);
   border-radius: var(--g-radius);
   background: var(--el-bg-color);
 }
 .panel-title {
-  font-size: 15px;
+  font-size: var(--g-fs-base);
   font-weight: 600;
   word-break: break-all;
 }
 .panel-sub {
-  margin-top: 2px;
-  font-size: 12px;
+  margin-top: var(--g-space-0);
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
   word-break: break-all;
 }
 .tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 8px;
+  gap: var(--g-space-1);
+  margin-top: var(--g-space-3);
 }
 .panel-error {
-  margin-top: 8px;
-  font-size: 12px;
+  margin-top: var(--g-space-3);
+  font-size: var(--g-fs-sm);
   color: var(--el-color-danger);
   word-break: break-all;
 }
 .rate-win {
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 12px;
+  gap: var(--g-space-1);
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .rw-select {
@@ -3020,18 +3098,18 @@ defineExpose({ reload })
 .metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--g-space-3);
 }
 .metric {
-  padding: 8px;
-  border-radius: 8px;
+  padding: var(--g-space-3);
+  border-radius: var(--g-radius-sm);
   background: var(--el-fill-color-light);
 }
 .m-label {
   display: flex;
   align-items: center;
-  gap: 3px;
-  font-size: 11px;
+  gap: var(--g-space-1);
+  font-size: var(--g-fs-xs);
   color: var(--el-text-color-secondary);
 }
 .m-help {
@@ -3039,8 +3117,8 @@ defineExpose({ reload })
   cursor: help;
 }
 .m-value {
-  margin-top: 2px;
-  font-size: 15px;
+  margin-top: var(--g-space-0);
+  font-size: var(--g-fs-base);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   /* 「175.8 KB/s」这类数值只在空格处断行，单个词过长时才拆开 */
@@ -3056,8 +3134,8 @@ defineExpose({ reload })
 .chart-title {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: var(--g-space-2);
+  font-size: var(--g-fs-sm);
   font-weight: 600;
   color: var(--el-text-color-regular);
 }
@@ -3068,7 +3146,7 @@ defineExpose({ reload })
 .chart-meta.legend {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--g-space-1);
   margin-left: auto;
 }
 .lg-dot {
@@ -3080,7 +3158,7 @@ defineExpose({ reload })
   background: var(--g-chart-2);
 }
 .lg-dot.recv {
-  margin-left: 6px;
+  margin-left: var(--g-space-2);
   background: var(--el-color-warning);
 }
 .rows {
@@ -3090,10 +3168,10 @@ defineExpose({ reload })
 .row {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  padding: 5px 0;
+  gap: var(--g-space-5);
+  padding: var(--g-space-1) 0;
   border-bottom: 1px dashed var(--g-border);
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
 }
 .r-label {
   flex-shrink: 0;
@@ -3108,16 +3186,16 @@ defineExpose({ reload })
 .panel-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--g-space-2);
 }
 .panel-actions .el-button + .el-button {
   margin-left: 0;
 }
 .ips-title {
-  margin-top: 4px;
+  margin-top: var(--g-space-1);
 }
 .ip-warn {
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-color-warning);
 }
 .ip-list {
@@ -3126,25 +3204,25 @@ defineExpose({ reload })
   max-height: 280px;
   overflow: auto;
   border: 1px solid var(--g-border);
-  border-radius: 8px;
+  border-radius: var(--g-radius-sm);
 }
 .ip-empty {
-  padding: 14px;
+  padding: var(--g-space-5);
   text-align: center;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .ip-row {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: var(--g-space-3);
+  padding: var(--g-space-2) var(--g-space-4);
   border: 0;
   border-bottom: 1px solid var(--el-border-color-lighter);
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -3168,20 +3246,20 @@ defineExpose({ reload })
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--g-space-2);
   color: var(--el-text-color-secondary);
 }
 .ip-log {
   display: inline-flex;
-  padding: 2px;
+  padding: var(--g-space-0);
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--g-radius-xs);
   background: none;
   color: var(--el-text-color-secondary);
   cursor: pointer;
 }
 .ip-log:hover {
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
   background: var(--el-fill-color);
 }
 .live {
@@ -3193,9 +3271,9 @@ defineExpose({ reload })
 .topo-foot {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--g-space-3);
   flex-wrap: wrap;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .foot-note {
@@ -3235,13 +3313,13 @@ defineExpose({ reload })
 /* 下拉菜单渲染在 body 下，不能用 scoped 样式 */
 .topo-layout-menu .el-dropdown-menu__item,
 .topo-mask-menu .el-dropdown-menu__item {
-  gap: 10px;
+  gap: var(--g-space-4);
   min-width: 250px;
-  padding: 8px 14px;
+  padding: var(--g-space-3) 14px;
   line-height: 1.35;
 }
 .topo-layout-menu .el-dropdown-menu__item.on {
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
 }
 .topo-layout-menu .lm-icon {
   flex-shrink: 0;
@@ -3259,7 +3337,7 @@ defineExpose({ reload })
 .topo-layout-menu .lm-desc,
 .topo-mask-menu .lm-desc {
   max-width: 260px;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   white-space: normal;
   color: var(--el-text-color-secondary);
 }
@@ -3268,12 +3346,13 @@ defineExpose({ reload })
 }
 .topo-mask-menu .mm-head {
   max-width: 290px;
-  padding: 6px 14px 8px;
-  font-size: 12px;
+  padding: var(--g-space-2) 14px var(--g-space-3);
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
   border-bottom: 1px solid var(--el-border-color-lighter);
-  margin-bottom: 4px;
+  margin-bottom: var(--g-space-1);
 }
+.topo-layout-menu .mm-box,
 .topo-mask-menu .mm-box {
   display: inline-flex;
   flex-shrink: 0;
@@ -3282,15 +3361,15 @@ defineExpose({ reload })
   width: 16px;
   height: 16px;
   border: 1px solid var(--el-border-color);
-  border-radius: 4px;
+  border-radius: var(--g-radius-xs);
   color: #fff;
 }
 .topo-mask-menu .mm-sec {
-  padding: 8px 14px 4px;
-  font-size: 12px;
+  padding: var(--g-space-3) 14px var(--g-space-1);
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
   border-top: 1px solid var(--el-border-color-lighter);
-  margin-top: 4px;
+  margin-top: var(--g-space-1);
 }
 .topo-mask-menu .mm-radio {
   flex-shrink: 0;
@@ -3308,6 +3387,7 @@ defineExpose({ reload })
 .topo-mask-menu .mono {
   font-family: var(--el-font-family-mono, ui-monospace, monospace);
 }
+.topo-layout-menu .mm-box.on,
 .topo-mask-menu .mm-box.on {
   border-color: var(--el-color-primary);
   background: var(--el-color-primary);

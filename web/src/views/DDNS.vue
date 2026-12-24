@@ -1,18 +1,18 @@
 <template>
   <div>
     <PageHeader :title="t('ddns.title')" doc="modules/ddns" :desc="t('ddns.desc')" :icon="Globe">
-      <el-button v-if="tasks.length" :icon="allTasksCollapsed ? ChevronsUpDown : ChevronsDownUp" @click="setAll(tasks.map((tk) => tk.key), !allTasksCollapsed)">
-        {{ allTasksCollapsed ? t('common.expandAll') : t('common.collapseAll') }}
-      </el-button>
       <CompactToggle v-model="compact" />
       <ListTools :gl="gl" :placeholder="t('ddns.filterPlaceholder')" />
-      <el-button :icon="SlidersHorizontal" @click="openSettings">{{ t('ddns.globalSettings') }}</el-button>
-      <el-button type="primary" :icon="Plus" @click="openEditor()">{{ t('ddns.addTask') }}</el-button>
+      <!-- 全部收起/展开与全局设置收进「更多」，1280 宽度下有分组、批量与排序时页头仍保持一行 -->
+      <MoreActions v-if="headerMore.length" header :items="headerMore" />
+      <el-button v-if="!readonly" type="primary" :icon="Plus" @click="openEditor()">{{ t('ddns.addTask') }}</el-button>
     </PageHeader>
 
-    <ModuleBanner v-if="moduleOff" :title="t('ddns.moduleOffTitle')" :desc="t('ddns.moduleOffDesc')" :loading="enabling" @enable="enableModule" />
+    <ModuleBanner v-if="moduleOff && !readonly" :title="t('ddns.moduleOffTitle')" :desc="t('ddns.moduleOffDesc')" :loading="enabling" @enable="enableModule" />
 
-    <GroupedList :gl="gl" :error="loadError" @retry="settingsLoaded ? load() : init()" :loading="loading" :compact="compact" :empty-text="t('ddns.empty')" :empty-image-size="120" :count-text="(n: number) => t('ddns.groupCount', { count: n })">
+    <!-- 首次加载完成前显示骨架屏，避免先闪出空状态 -->
+    <ListSkeleton v-if="loading" />
+    <GroupedList v-else :gl="gl" :error="loadError" @retry="settingsLoaded ? load() : init()" :compact="compact" :empty-text="t('ddns.empty')" :empty-image-size="120" :count-text="(n: number) => t('ddns.groupCount', { count: n })">
       <template #empty>
         <div class="tpl-empty">
           <div class="tpl-empty-title">{{ t('ddns.templates.title') }}</div>
@@ -24,22 +24,27 @@
       <template #item="{ it, item: tk, sorting, bind }">
         <EntityCard
           v-bind="bind"
+          dense
           :compact="compact || sorting"
           :off="!tk.enable || moduleOff"
           :collapsible="!sorting"
+          :clickable="!sorting"
+          :click-label="t('common.edit')"
+          @open="openEditor(tk)"
           :collapsed="isCollapsed(tk.key) && !recordsFiltered(tk)"
           :collapsed-hint="t('ddns.recordsCollapsed', { count: tk.records.length })"
           @update:collapsed="(v: boolean) => setCollapsed(tk.key, v)"
         >
           <template #lead>
             <SortCheck v-if="sorting" :gl="gl" :id="it.id" />
-            <el-switch v-else :model-value="tk.enable" :aria-label="t('common.toggleItem', { name: tk.name || '-' })" @change="(v: string | number | boolean) => toggle(tk, Boolean(v))" />
+            <el-switch v-else :model-value="tk.enable" :disabled="readonly" :aria-label="t('common.toggleItem', { name: tk.name || '-' })" @change="(v: string | number | boolean) => toggle(tk, Boolean(v))" />
           </template>
           <template #title>
             <span>{{ tk.name || t('ddns.unnamedTask') }}</span>
             <el-tag size="small" effect="plain">{{ providerTitle(tk.provider) }}</el-tag>
+            <el-tag v-if="credName(tk)" size="small" effect="plain" type="info" :title="t('dnsCreds.credential')">{{ credName(tk) }}</el-tag>
           </template>
-          <template v-if="tk.remark" #sub>{{ tk.remark }}</template>
+          <template v-if="tk.remark" #sub><span :title="tk.remark">{{ tk.remark }}</span></template>
           <template #status>
             <StatusBadge v-bind="taskStatus(tk)" />
           </template>
@@ -48,7 +53,9 @@
           <Field :label="t('ddns.lastCheck')">{{ tk.state.lastRun ? fmtTime(tk.state.lastRun) : '-' }}</Field>
           <Field :label="t('ddns.nextCheck')">{{ taskActive(tk) && tk.state.nextRun ? fmtTime(tk.state.nextRun) : '-' }}</Field>
           <template v-if="!sorting" #extra>
-            <el-alert v-if="tk.state.ipError && taskActive(tk)" type="error" :title="tk.state.ipError" :closable="false" show-icon class="ip-error" />
+            <el-alert v-if="tk.state.ipError && taskActive(tk)" type="error" :closable="false" show-icon class="ip-error">
+              <template #title><ClampText :text="tk.state.ipError" /></template>
+            </el-alert>
             <div class="records">
               <template v-for="sec in recordSections(tk)" :key="sec.name">
                 <!-- 记录有分组时按分组显示，每组可单独收起；没有分组时直接列出 -->
@@ -79,7 +86,7 @@
                     <!-- 不进入编辑页直接删除单条记录；任务至少保留一条记录，最后一条时禁用 -->
                     <div class="rec-ops">
                       <el-button
-                        v-if="rec.key && tk.records.length > 1"
+                        v-if="!readonly && rec.key && tk.records.length > 1"
                         text
                         type="danger"
                         size="small"
@@ -90,7 +97,7 @@
                         @click="removeRecord(tk, rec)"
                       />
                       <el-button
-                        v-else
+                        v-else-if="!readonly"
                         text
                         size="small"
                         class="rec-del"
@@ -109,13 +116,20 @@
           <template v-if="sorting" #actions>
             <SortMoves :gl="gl" :it="it" />
           </template>
+          <!-- 手机：只保留检查与编辑，其余收进「更多」；只读账号只看到查看 -->
+          <template v-else-if="isMobile" #actions>
+            <el-button v-if="!readonly" text size="small" :icon="RefreshCw" :disabled="!taskActive(tk) || !tk.state.running" @click="sync(tk, false)">{{ t('ddns.check') }}</el-button>
+            <el-button text size="small" :icon="readonly ? Eye : Pencil" @click="openEditor(tk)">{{ editText }}</el-button>
+            <MoreActions v-if="moreItems(tk).length" :items="moreItems(tk)" />
+          </template>
           <template v-else #actions>
-            <el-button text size="small" :icon="RefreshCw" :disabled="!taskActive(tk) || !tk.state.running" @click="sync(tk, false)">{{ t('ddns.check') }}</el-button>
-            <el-button text size="small" :icon="Zap" :disabled="!taskActive(tk) || !tk.state.running" @click="sync(tk, true)">{{ t('ddns.forceSync') }}</el-button>
-            <el-button v-if="tk.records.length > 1" text size="small" :icon="ArrowUpDown" @click="openRecordSort(tk)">{{ t('ddns.sortRecords') }}</el-button>
-            <el-button text size="small" :icon="Pencil" @click="openEditor(tk)">{{ t('common.edit') }}</el-button>
-            <el-button text size="small" :icon="CopyPlus" @click="openEditor(tk, true)">{{ t('common.duplicate') }}</el-button>
-            <el-button text size="small" type="danger" :icon="Trash2" @click="remove(tk)">{{ t('common.delete') }}</el-button>
+            <el-button v-if="!readonly" text size="small" :icon="RefreshCw" :disabled="!taskActive(tk) || !tk.state.running" @click="sync(tk, false)">{{ t('ddns.check') }}</el-button>
+            <el-button v-if="!readonly" text size="small" :icon="Zap" :disabled="!taskActive(tk) || !tk.state.running" @click="sync(tk, true)">{{ t('ddns.forceSync') }}</el-button>
+            <el-button v-if="!readonly && tk.records.length > 1" text size="small" :icon="ArrowUpDown" @click="openRecordSort(tk)">{{ t('ddns.sortRecords') }}</el-button>
+            <el-button text size="small" :icon="readonly ? Eye : Pencil" @click="openEditor(tk)">{{ editText }}</el-button>
+            <el-button v-if="!readonly" text size="small" :icon="CopyPlus" @click="openEditor(tk, true)">{{ t('common.duplicate') }}</el-button>
+            <el-button text size="small" :icon="ScrollText" @click="openObjectLogs(logTarget(tk))">{{ t('logx.object.menu') }}</el-button>
+            <el-button v-if="!readonly" text size="small" type="danger" :icon="Trash2" @click="remove(tk)">{{ t('common.delete') }}</el-button>
           </template>
         </EntityCard>
       </template>
@@ -132,21 +146,38 @@
 
     <SortDialog v-model="recordSort.visible" :title="recordSort.title" :entries="recordSort.entries" :save="recordSort.save" mono />
 
-    <LogCard url="/api/ddns/logs" clearable />
+    <LogCard url="/api/ddns/logs" :clearable="!readonly" />
 
-    <el-dialog v-model="editorVisible" :title="editing.key ? t('ddns.editTask') : t('ddns.addTask')" width="900px" top="5vh" :fullscreen="isMobile">
+    <el-dialog v-model="editorVisible" :title="readonly ? t('viewState.viewItem') : editing.key ? t('ddns.editTask') : t('ddns.addTask')" width="900px" top="5vh" :fullscreen="isMobile" :before-close="editorGuard.beforeClose">
       <CopyHint :from="copyFrom" secrets />
       <!-- 标签宽 150px：服务商凭据的标签（如 AccessKey Secret）在 120px 下会换行压到下一行 -->
-      <el-form ref="formRef" :model="editing" :rules="rules" label-width="150px" :label-position="labelPosition">
+      <el-form ref="formRef" :model="editing" :rules="rules" label-width="150px" :label-position="labelPosition" :disabled="readonly">
         <el-tabs v-model="tab">
           <el-tab-pane :label="t('ddns.tabBasic')" name="basic">
             <el-form-item :label="t('ddns.taskName')"><el-input v-model="editing.name" /></el-form-item>
             <GroupInput v-model="editing.group" :groups="gl.groupNames.value" />
+            <el-form-item :label="t('common.remark')">
+              <el-input v-model="editing.remark" />
+              <div v-if="currentProvider?.supportsRemark" class="form-help">{{ t('ddns.taskRemarkHelp') }}</div>
+            </el-form-item>
+            <el-form-item :label="t('common.enable')"><el-switch v-model="editing.enable" /></el-form-item>
+
+            <el-divider content-position="left">{{ t('ddns.sectionProvider') }}</el-divider>
+            <DNSCredentialPicker
+              v-model:mode="credMode"
+              v-model:credential-key="credKey"
+              :providers="providers"
+              :readonly="readonly"
+              :missing="credMissing"
+              :save-as="saveCredAs"
+              @select="onCredSelect"
+            />
+            <template v-if="credMode === 'inline'">
             <el-form-item :label="t('ddns.dnsProvider')">
               <el-select v-model="editing.provider" filterable class="w-260" @change="onProviderChange">
                 <el-option v-for="p in providers" :key="p.name" :label="p.title" :value="p.name" />
               </el-select>
-              <el-link v-if="currentProvider?.docUrl" :href="currentProvider.docUrl" target="_blank" type="primary" class="doc">{{ t('ddns.getCredentials') }}</el-link>
+              <el-link v-if="currentProvider?.docUrl" :href="currentProvider.docUrl" target="_blank" rel="noopener noreferrer" type="primary" class="doc">{{ t('ddns.getCredentials') }}</el-link>
             </el-form-item>
             <el-form-item v-if="currentProvider?.idLabel" :label="currentProvider.idLabel">
               <el-input v-model="editing.credentials.id" />
@@ -165,96 +196,38 @@
                 <el-option v-for="o in f.options" :key="o.value" :label="o.label" :value="o.value" />
               </el-select>
               <el-input v-else v-model="extra[f.key]" :type="f.multiline ? 'textarea' : 'text'" :rows="3" :placeholder="f.placeholder" />
-              <span v-if="f.key === 'proxied' && currentProvider?.supportsProxied" class="help">{{ t('ddns.proxiedTaskHelp') }}</span>
+              <div v-if="f.key === 'proxied' && currentProvider?.supportsProxied" class="form-help">{{ t('ddns.proxiedTaskHelp') }}</div>
             </el-form-item>
+            </template>
+
+            <el-divider content-position="left">{{ t('ddns.sectionSchedule') }}</el-divider>
             <el-form-item :label="t('ddns.interval')">
               <el-input-number v-model="editing.interval" :min="30" :max="86400" />
             </el-form-item>
-            <el-form-item :label="t('ddns.forceInterval')">
-              <el-input-number v-model="editing.forceInterval" :min="0" :max="604800" />
-              <span class="help">{{ t('ddns.forceHelp') }}</span>
-            </el-form-item>
-            <el-form-item :label="t('ddns.httpTimeout')">
-              <el-input-number v-model="editing.httpTimeout" :min="1" :max="120" />
-            </el-form-item>
-            <el-form-item :label="t('common.remark')">
-              <el-input v-model="editing.remark" />
-              <span v-if="currentProvider?.supportsRemark" class="help">{{ t('ddns.taskRemarkHelp') }}</span>
-            </el-form-item>
-            <el-form-item :label="t('common.enable')"><el-switch v-model="editing.enable" /></el-form-item>
+            <!-- 强制同步间隔与请求超时很少需要改，默认收起；与默认值不同时打开编辑框自动展开 -->
+            <AdvancedToggle v-model="adv.open.value" :count="adv.count.value" />
+            <div v-show="adv.open.value">
+              <el-form-item :label="t('ddns.forceInterval')">
+                <el-input-number v-model="editing.forceInterval" :min="0" :max="604800" />
+                <div class="form-help">{{ t('ddns.forceHelp') }}</div>
+              </el-form-item>
+              <el-form-item :label="t('ddns.httpTimeout')">
+                <el-input-number v-model="editing.httpTimeout" :min="1" :max="120" />
+              </el-form-item>
+            </div>
           </el-tab-pane>
 
           <el-tab-pane :label="t('ddns.tabRecords')" name="records">
-            <div class="rec-edit-head">
-              <span>{{ t('common.enable') }}</span><span>{{ t('ddns.host') }}</span><span>{{ t('ddns.zone') }}</span><span>{{ t('ddns.type') }}</span><span>{{ t('ddns.value') }}</span><span>TTL</span>
-              <span>{{ t('common.remark') }}</span><span>{{ currentProvider?.supportsLine ? t('ddns.line') : currentProvider?.supportsProxied ? t('ddns.proxied') : '' }}</span><span />
-            </div>
-            <div v-for="(row, i) in editing.records" :key="i" class="rec-edit">
-              <div class="re-cell re-enable"><label class="re-label">{{ t('common.enable') }}</label><el-switch v-model="row.enable" size="small" /></div>
-              <div class="re-cell"><label class="re-label">{{ t('ddns.host') }}</label><el-input v-model="row.sub" size="small" placeholder="@" /></div>
-              <div class="re-cell" :class="{ 'is-error-cell': zoneErrors.has(i) }">
-                <label class="re-label">{{ t('ddns.zone') }}</label>
-                <el-input v-model="row.zone" size="small" placeholder="example.com" :aria-invalid="zoneErrors.has(i) || undefined" @input="zoneErrors.delete(i)" />
-              </div>
-              <div class="re-cell">
-                <label class="re-label">{{ t('ddns.type') }}</label>
-                <el-select v-model="row.type" size="small" @change="onTypeChange(row)">
-                  <el-option v-for="ty in ['A', 'AAAA', 'CNAME', 'TXT']" :key="ty" :label="ty" :value="ty" />
-                </el-select>
-              </div>
-              <div class="re-cell"><label class="re-label">{{ t('ddns.value') }}</label><el-input v-model="row.value" size="small" class="mono" /></div>
-              <div class="re-cell"><label class="re-label">TTL</label><el-input-number v-model="row.ttl" size="small" :min="0" :controls="false" class="re-ttl" /></div>
-              <div class="re-cell">
-                <label class="re-label">{{ t('common.remark') }}</label>
-                <el-input v-model="row.remark" size="small" :maxlength="100" :placeholder="editing.remark || t('ddns.remarkPlaceholder')" />
-              </div>
-              <div class="re-cell">
-                <template v-if="currentProvider?.supportsLine">
-                  <label class="re-label">{{ t('ddns.line') }}</label>
-                  <el-input v-model="row.line" size="small" :placeholder="t('ddns.default')" />
-                </template>
-                <!-- 逐条设置代理状态（Cloudflare）：跟随任务 / 代理 / 仅 DNS；TXT 等不能代理的类型禁用 -->
-                <template v-else-if="currentProvider?.supportsProxied">
-                  <label class="re-label">{{ t('ddns.proxied') }}</label>
-                  <el-select
-                    :model-value="proxyMode(row)"
-                    size="small"
-                    :empty-values="[null, undefined]"
-                    :disabled="!proxiable(row.type)"
-                    data-test="ddns-rec-proxied"
-                    @update:model-value="(v: string) => setProxyMode(row, v)"
-                  >
-                    <el-option value="" :label="t('ddns.proxiedFollow')" />
-                    <el-option value="on" :label="t('ddns.proxiedOn')" />
-                    <el-option value="off" :label="t('ddns.proxiedOff')" />
-                  </el-select>
-                </template>
-              </div>
-              <div class="re-cell re-del">
-                <el-button text size="small" :icon="CopyPlus" :aria-label="t('ddns.copyRecord')" :title="t('ddns.copyRecord')" @click="copyRecord(i)" />
-                <el-button text type="danger" size="small" :icon="Trash2" :aria-label="t('ddns.deleteRecord')" @click="(editing.records.splice(i, 1), zoneErrors.clear())" />
-              </div>
-            </div>
-            <el-empty v-if="!editing.records.length" :description="t('ddns.noRecordsYet')" :image-size="60" />
-            <div class="records-ops">
-              <el-button size="small" :icon="Plus" @click="addRecord('A')">{{ t('ddns.addV4') }}</el-button>
-              <el-button size="small" :icon="Plus" @click="addRecord('AAAA')">{{ t('ddns.addV6') }}</el-button>
-              <el-button size="small" :icon="ListPlus" data-test="ddns-batch-open" @click="batchVisible = true">{{ t('ddns.batchAdd') }}</el-button>
-              <el-button v-if="editing.records.length > 1" size="small" :icon="ArrowUpDown" @click="openEditingRecordSort">{{ t('ddns.sortRecords') }}</el-button>
-            </div>
-            <div v-if="editing.records.length" class="form-help">
-              {{ currentProvider?.supportsRemark ? t('ddns.remarkHelp') : t('ddns.remarkLocalOnly') }}
-            </div>
-            <div v-if="editing.records.length && currentProvider?.supportsProxied" class="form-help">{{ t('ddns.proxiedHelp') }}</div>
-            <div class="form-help">
-              <i18n-t keypath="ddns.recordValueHelp" tag="span">
-                <template #v4><span class="mono">{ipv4Addr}</span></template>
-                <template #v6><span class="mono">{ipv6Addr}</span></template>
-                <template #stun>
-                  <span class="mono">{{ `{STUN_${t('ddns.stunRuleName')}_PORT} {STUN_${t('ddns.stunRuleName')}_IP} {STUN_${t('ddns.stunRuleName')}_ADDR}` }}</span>
-                </template>
-              </i18n-t>
-            </div>
+            <DDNSRecordEditor
+              v-model:records="editing.records"
+              :provider="currentProvider"
+              :task-remark="editing.remark"
+              :zone-errors="zoneErrors"
+              @add="addRecord"
+              @batch="batchVisible = true"
+              @sort="openEditingRecordSort"
+              @removed="zoneErrors.clear()"
+            />
           </el-tab-pane>
 
           <el-tab-pane :label="t('ddns.tabIp')" name="ip">
@@ -273,44 +246,15 @@
         </el-tabs>
       </el-form>
       <template #footer>
-        <el-button @click="editorVisible = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" :loading="saving" @click="save">{{ t('common.save') }}</el-button>
+        <EditFooter :saving="saving" @cancel="editorGuard.close()" @save="save" />
       </template>
     </el-dialog>
 
-    <el-dialog v-model="settingsVisible" :title="t('ddns.settingsTitle')" width="560px" :fullscreen="isMobile">
-      <el-form :model="settingsForm" label-width="180px" :label-position="labelPosition">
-        <el-form-item :label="t('ddns.enableModule')">
-          <el-switch v-model="settingsForm.enable" />
-          <span class="help">{{ t('ddns.moduleOffDesc') }}</span>
-        </el-form-item>
-        <el-form-item :label="t('ddns.deleteRemoteDefault')">
-          <el-switch v-model="settingsForm.deleteRemote" />
-          <span class="help">{{ t('ddns.deleteRemoteDefaultHelp') }}</span>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="settingsVisible = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" :loading="settingsSaving" @click="submitSettings">{{ t('common.save') }}</el-button>
-      </template>
-    </el-dialog>
+    <DDNSSettingsDialog v-model="settingsVisible" :settings="settings" @saved="onSettingsSaved" />
+    <DNSCredentialManager v-if="!readonly" v-model="credsVisible" @changed="dnsCreds.set" />
 
-    <!-- 删除记录或任务的确认框：服务商支持时可勾选同时删除服务商处的解析，默认值取全局设置 -->
-    <el-dialog v-model="delDlg.visible" :title="delDlg.title" width="480px" :fullscreen="isMobile" append-to-body>
-      <p class="del-msg">{{ delDlg.message }}</p>
-      <ul v-if="delDlg.domains.length" class="del-list mono">
-        <li v-for="d in delDlg.domains" :key="d">{{ d }}</li>
-      </ul>
-      <template v-if="delDlg.canRemote">
-        <el-checkbox v-model="delDlg.remote">{{ t('ddns.deleteRemote') }}</el-checkbox>
-        <div class="form-help">{{ delDlg.remote ? t('ddns.deleteRemoteHint') : t('ddns.deleteLocalOnly') }}</div>
-      </template>
-      <div v-else class="form-help">{{ t('ddns.deleteRemoteUnsupported', { provider: delDlg.provider }) }}</div>
-      <template #footer>
-        <el-button @click="delDlg.visible = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="danger" :loading="delDlg.loading" @click="confirmDelete">{{ delDlg.confirmText }}</el-button>
-      </template>
-    </el-dialog>
+    <!-- 删除确认框按需加载，第一次删除时才下载 -->
+    <component :is="delDlg.component" v-if="delDlg.mounted.value" :ref="delDlg.bind" :providers="providers" :default-remote="settings.deleteRemote" />
   </div>
 </template>
 
@@ -318,7 +262,7 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { ArrowUpDown, ChevronsDownUp, ChevronsUpDown, CopyPlus, Globe, ListPlus, Pencil, Plus, RefreshCw, SlidersHorizontal, Trash2, Zap } from 'lucide-vue-next'
+import { ArrowUpDown, ChevronsDownUp, ChevronsUpDown, CopyPlus, Eye, Globe, KeyRound, Pencil, Plus, RefreshCw, ScrollText, SlidersHorizontal, Trash2, Zap } from 'lucide-vue-next'
 import { api, errorText } from '../api'
 import GroupHeader from '../components/GroupHeader.vue'
 import GroupedList from '../components/GroupedList.vue'
@@ -331,7 +275,11 @@ import SortMoves from '../components/SortMoves.vue'
 import { useGroupRename, useGroupedList } from '../composables/useGroupSort'
 import { buildSections, renameSection, type SortEntry } from '../groupSort'
 import SecretInput from '../components/SecretInput.vue'
-import { secretOf } from '../secrets'
+import { SECRET_MASK, fetchSecret, secretOf } from '../secrets'
+import DNSCredentialPicker from '../components/dnscreds/DNSCredentialPicker.vue'
+import DNSCredentialManager from '../components/dnscreds/DNSCredentialManager.vue'
+import { useDNSCreds } from '../composables/useDNSCreds'
+import { initialCred, suggestName, type CredMode, type DNSCredential } from '../dnscreds'
 import PageHeader from '../components/PageHeader.vue'
 import ModuleBanner from '../components/ModuleBanner.vue'
 import CompactToggle from '../components/CompactToggle.vue'
@@ -341,6 +289,9 @@ import { useCollapsed } from '../composables/useCollapsed'
 import Field from '../components/Field.vue'
 import StatusBadge, { type StatusType } from '../components/StatusBadge.vue'
 import LogCard from '../components/LogCard.vue'
+import ClampText from '../components/ClampText.vue'
+import MoreActions, { type MoreItem } from '../components/MoreActions.vue'
+import { logAction, objectTarget, openObjectLogs } from '../objectLogs'
 import CopyHint from '../components/CopyHint.vue'
 import DDNSBatchRecords, { type BatchNewRecord } from '../components/DDNSBatchRecords.vue'
 import { createItem, uniqueName, type CopySource } from '../copyDraft'
@@ -349,76 +300,33 @@ import type { HookTestResult } from '../hookTest'
 import IPSourceEditor, { type IPSource, type NetInterface } from '../components/IPSourceEditor.vue'
 import { useFormLayout } from '../composables/useIsMobile'
 import { usePolling } from '../composables/usePolling'
+import { isReadonly as readonly } from '../nav'
+import EditFooter from '../components/EditFooter.vue'
+import { useEditGuard } from '../composables/useEditGuard'
 import { validateForm } from '../composables/useFormValidate'
-
-interface ProviderMeta {
-  name: string
-  title: string
-  idLabel?: string
-  secretLabel?: string
-  supportsLine?: boolean
-  // supportsRemark 表示记录备注会写到服务商处，supportsDelete 表示删除时可同时删除服务商处的解析
-  supportsRemark?: boolean
-  supportsDelete?: boolean
-  docUrl?: string
-  // supportsProxied 表示可以逐条记录设置代理状态（Cloudflare 的橙色/灰色云朵）
-  supportsProxied?: boolean
-  extra?: { key: string; label: string; placeholder?: string; multiline?: boolean; required?: boolean; options?: { value: string; label: string }[] }[]
-}
-
-interface DNSRecord {
-  key?: string
-  enable: boolean
-  zone: string
-  sub: string
-  type: string
-  value: string
-  ttl: number
-  line: string
-  remark: string
-  // group 为任务内记录列表中的分组名称，只影响展示
-  group?: string
-  // proxied 为这条记录的代理状态，未设置（null）时跟随任务的“代理状态”
-  proxied?: boolean | null
-}
-
-interface Task {
-  key?: string
-  name: string
-  enable: boolean
-  // group 为列表中的分组名称，只影响展示，留空为未分组
-  group?: string
-  ipv4: IPSource
-  ipv6: IPSource
-  provider: string
-  credentials: { id: string; secret: string; extra?: Record<string, string> }
-  records: DNSRecord[]
-  interval: number
-  forceInterval: number
-  httpTimeout: number
-  webhook: WebhookConfig
-  remark: string
-}
-
-interface RecordState {
-  value?: string
-  lastSync?: string
-  lastAction?: string
-  lastError?: string
-}
-
-interface TaskView extends Task {
-  key: string
-  state: {
-    ipv4?: string
-    ipv6?: string
-    ipError?: string
-    lastRun?: string
-    nextRun?: string
-    running: boolean
-    records: Record<string, RecordState> | null
-  }
-}
+import { useAdvancedFields } from '../composables/useAdvancedFields'
+import AdvancedToggle from '../components/AdvancedToggle.vue'
+import ListSkeleton from '../components/ListSkeleton.vue'
+import DDNSRecordEditor from '../components/ddns/DDNSRecordEditor.vue'
+import DDNSSettingsDialog, { type DDNSSettings } from '../components/ddns/DDNSSettingsDialog.vue'
+import type DDNSDeleteDialog from '../components/ddns/DDNSDeleteDialog.vue'
+import type { DeleteAsk } from '../components/ddns/DDNSDeleteDialog.vue'
+import { useLazyDialog } from '../composables/useLazyDialog'
+import {
+  TASK_DEFAULTS,
+  advancedDiffs,
+  fqdn,
+  knownZones,
+  missingZones,
+  newRecord,
+  recordProxied as proxiedFor,
+  removedRecords,
+  type DNSRecord,
+  type ProviderMeta,
+  type RecordState,
+  type Task,
+  type TaskView,
+} from '../ddns'
 
 type Badge = { type: StatusType; text: string; title?: string }
 
@@ -431,14 +339,31 @@ const tasks = ref<TaskView[]>([])
 // 每个任务的解析记录列表可单独收起，状态按任务 key 持久化
 const { isCollapsed, setCollapsed, setAll, allCollapsed } = useCollapsed('ddns')
 const allTasksCollapsed = allCollapsed(() => tasks.value.map((tk) => tk.key))
+
+// 页头「更多」菜单：全部收起/展开（有任务时）与全局设置（非只读）
+const headerMore = computed<MoreItem[]>(() => {
+  const items: MoreItem[] = []
+  if (tasks.value.length) {
+    const collapsed = allTasksCollapsed.value
+    items.push({
+      key: 'toggleAll',
+      label: collapsed ? t('common.expandAll') : t('common.collapseAll'),
+      icon: collapsed ? ChevronsUpDown : ChevronsDownUp,
+      run: () => setAll(tasks.value.map((tk) => tk.key), !collapsed),
+    })
+  }
+  if (!readonly.value) {
+    items.push({ key: 'settings', label: t('ddns.globalSettings'), icon: SlidersHorizontal, run: openSettings })
+    items.push({ key: 'dnscreds', label: t('dnsCreds.title'), icon: KeyRound, run: () => (credsVisible.value = true) })
+  }
+  return items
+})
 const providers = ref<ProviderMeta[]>([])
 const interfaces = ref<NetInterface[]>([])
 const defaults = reactive({ ipv4URLs: [] as string[], ipv6URLs: [] as string[] })
-const settings = reactive({ enable: true, deleteRemote: false })
-// 全局设置对话框的编辑副本，保存成功后才写回 settings
+const settings = reactive<DDNSSettings>({ enable: true, deleteRemote: false })
+// 全局设置对话框（编辑副本在对话框内，保存成功后经 saved 事件写回 settings）
 const settingsVisible = ref(false)
-const settingsSaving = ref(false)
-const settingsForm = reactive({ enable: true, deleteRemote: false })
 const settingsLoaded = ref(false)
 const loading = ref(true)
 const editorVisible = ref(false)
@@ -456,16 +381,15 @@ const zoneErrors = reactive(new Set<number>())
 // validateRecords 检查每条记录都填了主域名；没有时切到「解析记录」页、标红并聚焦第一条
 async function validateRecords(): Promise<boolean> {
   zoneErrors.clear()
-  editing.value.records.forEach((r, i) => {
-    if (!(r.zone ?? '').trim()) {
-      zoneErrors.add(i)
-    }
-  })
-  if (!zoneErrors.size) {
+  const missing = missingZones(editing.value.records)
+  for (const i of missing) {
+    zoneErrors.add(i)
+  }
+  if (!missing.length) {
     return true
   }
   tab.value = 'records'
-  const first = Math.min(...zoneErrors)
+  const first = missing[0]
   ElMessage.error(t('ddns.recordZoneRequired', { n: first + 1 }))
   await nextTick()
   const root = formRef.value?.$el as HTMLElement | undefined
@@ -478,8 +402,21 @@ const copyFrom = ref<CopySource | null>(null)
 // 查看密钥明文时取自哪个条目：复制时为模板，提交占位符即沿用模板的密钥
 const secretKey = computed(() => editing.value.key || copyFrom.value?.key)
 const extra = ref<Record<string, string>>({})
+// 凭据来源（issue #217）：已保存的凭据或就地填写；credKey 为所选凭据，保存时写入 credentialKey
+const dnsCreds = useDNSCreds()
+const credsVisible = ref(false)
+const credMode = ref<CredMode>('inline')
+const credKey = ref('')
+const credMissing = ref(false)
 // 定时刷新，标签页在后台时暂停
 const polling = usePolling(load, 5000)
+// 编辑弹窗的未保存保护：Esc、遮罩、关闭按钮、路由离开、刷新与搜索跳转都会先询问；只读查看不保护
+// extra 是保存时写入 credentials.extra 的独立缓冲，一并纳入比较
+const editorGuard = useEditGuard({ visible: editorVisible, value: () => [editing.value, extra.value, credMode.value, credKey.value], disabled: () => readonly.value })
+// 基本页的高级设置：强制同步间隔、请求超时与默认值不同时计数并自动展开
+const adv = useAdvancedFields(() => advancedDiffs(editing.value))
+// 只读查看时编辑入口显示为「查看」
+const editText = computed(() => (readonly.value ? t('viewState.view') : t('common.edit')))
 
 // 列表的筛选、分组与排序；顺序与分组的修改不会重启任务
 const gl = useGroupedList<TaskView>({
@@ -617,9 +554,9 @@ function emptyTask(): Task {
     provider: 'alidns',
     credentials: { id: '', secret: '' },
     records: [],
-    interval: 300,
-    forceInterval: 3600,
-    httpTimeout: 20,
+    interval: TASK_DEFAULTS.interval,
+    forceInterval: TASK_DEFAULTS.forceInterval,
+    httpTimeout: TASK_DEFAULTS.httpTimeout,
     webhook: { enable: false, url: '', method: 'GET', headers: [], body: '', successContent: [], timeout: 0, insecureSkipVerify: false },
     remark: '',
   }
@@ -627,10 +564,6 @@ function emptyTask(): Task {
 
 function providerTitle(name: string) {
   return providers.value.find((p) => p.name === name)?.title ?? name
-}
-
-function fqdn(r: DNSRecord) {
-  return !r.sub || r.sub === '@' ? r.zone : `${r.sub}.${r.zone}`
 }
 
 function fmtTime(iso: string) {
@@ -730,6 +663,11 @@ function openEditor(tk?: TaskView, copy = false) {
     addRecord('A')
   }
   extra.value = { ...(editing.value.credentials.extra ?? {}) }
+  const cred = initialCred(editing.value.credentialKey, !tk, dnsCreds.list.value)
+  credMode.value = cred.mode
+  credKey.value = cred.key
+  credMissing.value = false
+  applyCredProvider()
   tab.value = 'basic'
   copyFrom.value = null
   if (tk && copy) {
@@ -738,6 +676,7 @@ function openEditor(tk?: TaskView, copy = false) {
     editing.value.name = uniqueName(tk.name, tasks.value.map((x) => x.name))
   }
   zoneErrors.clear()
+  adv.reset()
   editorVisible.value = true
   void nextTick(() => formRef.value?.clearValidate())
 }
@@ -746,7 +685,11 @@ function openEditor(tk?: TaskView, copy = false) {
 function openTemplate(tp: DDNSTemplate) {
   openEditor()
   editing.value.name = t(`ddns.templates.${tp.id}`)
-  if (providers.value.some((p) => p.name === tp.provider)) {
+  if (credMode.value === 'saved') {
+    // 已默认选用保存的凭据时，优先换成模板服务商的凭据
+    credKey.value = dnsCreds.list.value.find((c) => c.provider === tp.provider)?.key ?? credKey.value
+    applyCredProvider()
+  } else if (providers.value.some((p) => p.name === tp.provider)) {
     editing.value.provider = tp.provider
   }
   editing.value.records = []
@@ -759,60 +702,66 @@ function openTemplate(tp: DDNSTemplate) {
   editing.value.ipv6.enable = tp.ipv6
 }
 
-// proxiable 判断记录类型能否开启代理：只有 A/AAAA/CNAME 可以
-function proxiable(type: string) {
-  return type === 'A' || type === 'AAAA' || type === 'CNAME'
-}
-
-// proxyMode 把记录的 proxied 映射成下拉选项：'' 跟随任务、'on' 代理、'off' 仅 DNS
-function proxyMode(row: DNSRecord) {
-  if (row.proxied == null || !proxiable(row.type)) {
-    return ''
-  }
-  return row.proxied ? 'on' : 'off'
-}
-
-function setProxyMode(row: DNSRecord, v: string) {
-  if (v === 'on' || v === 'off') {
-    row.proxied = v === 'on'
-  } else {
-    delete row.proxied
-  }
-}
-
-// recordProxied 返回记录生效的代理状态是否为开启：记录指定的优先，否则按任务凭据中的“代理状态”
+// recordProxied 返回卡片上记录生效的代理状态是否为开启（服务商支持时才可能开启）
 function recordProxied(tk: TaskView, rec: DNSRecord) {
-  if (!providers.value.find((p) => p.name === tk.provider)?.supportsProxied || !proxiable(rec.type)) {
-    return false
+  const supports = !!providers.value.find((p) => p.name === tk.provider)?.supportsProxied
+  // 引用已保存凭据的任务，任务级代理状态在凭据中
+  const extra = tk.credentialKey ? dnsCreds.find(tk.credentialKey)?.credentials.extra : tk.credentials.extra
+  return proxiedFor(supports, rec, extra?.proxied)
+}
+
+// credName 返回任务引用的已保存凭据名称，没有引用时为空
+function credName(tk: TaskView) {
+  return tk.credentialKey ? (dnsCreds.find(tk.credentialKey)?.name ?? '') : ''
+}
+
+// applyCredProvider 让表单的服务商与所选的已保存凭据一致
+function applyCredProvider() {
+  const c = credMode.value === 'saved' ? dnsCreds.find(credKey.value) : undefined
+  if (c) {
+    editing.value.provider = c.provider
   }
-  if (rec.proxied != null) {
-    return rec.proxied
+}
+
+// onCredSelect 选中已保存的凭据后改用它的服务商，线路、备注与代理状态等按服务商显示
+function onCredSelect(c: DNSCredential | undefined) {
+  if (c) {
+    editing.value.provider = c.provider
+    credMissing.value = false
   }
-  return (tk.credentials.extra?.proxied ?? '').trim().toLowerCase() === 'true'
+}
+
+// saveCredAs 返回把当前就地填写的凭据存为常用凭据的预填内容；已保存的密钥先取回明文
+async function saveCredAs(): Promise<Partial<DNSCredential> | null> {
+  let secret = editing.value.credentials.secret
+  if (secret === SECRET_MASK && secretKey.value) {
+    secret = (await fetchSecret(`/api/ddns/tasks/${secretKey.value}/secrets`, 'secret')) ?? ''
+  }
+  const title = currentProvider.value?.title ?? editing.value.provider
+  return {
+    name: suggestName(title, dnsCreds.list.value.map((c) => c.name)),
+    provider: editing.value.provider,
+    credentials: { id: editing.value.credentials.id, secret, extra: { ...extra.value } },
+  }
+}
+
+// taskPayload 返回提交的任务：引用已保存凭据时带上 credentialKey、不提交就地凭据
+function taskPayload() {
+  const { key: _key, ...task } = editing.value
+  if (credMode.value === 'saved') {
+    return { ...task, credentialKey: credKey.value, credentials: { id: '', secret: '' } }
+  }
+  return { ...task, credentialKey: '', credentials: { ...task.credentials, extra: { ...extra.value } } }
 }
 
 function onProviderChange() {
   extra.value = {}
 }
 
-// copyRecord 在第 i 条记录后插入一份副本（不带 key，保存时由后端分配），主机记录需改成新的，否则保存时提示记录重复
-function copyRecord(i: number) {
-  const { key: _k, ...rec } = editing.value.records[i]
-  editing.value.records.splice(i + 1, 0, JSON.parse(JSON.stringify(rec)))
-}
-
+// addRecord 追加一条 A / AAAA 记录（主域名沿用上一条），并启用对应的 IP 获取
 function addRecord(type: 'A' | 'AAAA') {
   const last = editing.value.records[editing.value.records.length - 1]
-  editing.value.records.push({
-    enable: true,
-    zone: last?.zone ?? '',
-    sub: '',
-    type,
-    value: type === 'A' ? '{ipv4Addr}' : '{ipv6Addr}',
-    ttl: 0,
-    line: '',
-    remark: '',
-  })
+  editing.value.records.push(newRecord(type, last?.zone ?? ''))
   if (type === 'AAAA') {
     editing.value.ipv6.enable = true
   } else {
@@ -823,9 +772,7 @@ function addRecord(type: 'A' | 'AAAA') {
 // 批量添加解析记录对话框
 const batchVisible = ref(false)
 // 同服务商其他任务的主域名，用来拆分批量输入的完整域名
-const batchKnownZones = computed(() => [
-  ...new Set(tasks.value.filter((tk) => tk.provider === editing.value.provider).flatMap((tk) => tk.records.map((r) => r.zone))),
-])
+const batchKnownZones = computed(() => knownZones(tasks.value, editing.value.provider))
 // 默认勾选的记录类型：只启用了 IPv6 获取时为 AAAA，否则为 A
 const batchDefaultTypes = computed(() => (editing.value.ipv6.enable && !editing.value.ipv4.enable ? ['AAAA'] : ['A']))
 
@@ -842,14 +789,6 @@ function addBatchRecords(records: BatchNewRecord[]) {
   ElMessage.success(t('ddns.batchAdded', { count: records.length }))
 }
 
-function onTypeChange(r: DNSRecord) {
-  if (r.type === 'A' && (r.value === '' || r.value === '{ipv6Addr}')) {
-    r.value = '{ipv4Addr}'
-  } else if (r.type === 'AAAA' && (r.value === '' || r.value === '{ipv4Addr}')) {
-    r.value = '{ipv6Addr}'
-  }
-}
-
 // testWebhook 用对话框中尚未保存的任务配置测试调用一次 Webhook：IP 按任务的 IP 来源现取，成功域名为已启用的记录
 function testWebhook(cfg: WebhookConfig) {
   return api.post<HookTestResult>('/api/ddns/test-webhook', { ...editing.value, webhook: cfg })
@@ -857,13 +796,25 @@ function testWebhook(cfg: WebhookConfig) {
 
 async function save() {
   // 必填项先在前端检查：凭据在「基本」页，主域名在「解析记录」页，切到出错的页面后标红并聚焦
-  if (!(await validateRecords()) || !(await validateForm(formRef.value, () => void (tab.value = 'basic')))) {
+  if (readonly.value) {
+    return
+  }
+  // 凭据出错时切回「基本」页；出错字段在高级区时先展开
+  const reveal = (props: string[]) => {
+    tab.value = 'basic'
+    adv.reveal(props)
+  }
+  if (!(await validateRecords()) || !(await validateForm(formRef.value, reveal))) {
+    return
+  }
+  if (credMode.value === 'saved' && !credKey.value) {
+    credMissing.value = true
+    tab.value = 'basic'
     return
   }
   // 编辑已保存的任务时删掉了已有记录：先确认是否同时从服务商删除，再保存
   const stored = editing.value.key ? tasks.value.find((tk) => tk.key === editing.value.key) : undefined
-  const kept = new Set(editing.value.records.map((r) => r.key).filter(Boolean))
-  const removed = stored?.records.filter((r) => r.key && !kept.has(r.key)) ?? []
+  const removed = stored ? removedRecords(stored.records, editing.value.records) : []
   if (stored && removed.length) {
     askDelete({
       title: t('ddns.removeRecordsTitle'),
@@ -874,9 +825,7 @@ async function save() {
       run: async (remote) => {
         if (remote) {
           // 带上待保存的配置，后端先校验，校验不通过时不删除服务商处的解析
-          editing.value.credentials.extra = { ...extra.value }
-          const { key: _key, ...task } = editing.value
-          await api.post(`/api/ddns/tasks/${stored.key}/remote-delete`, { records: removed.map((r) => r.key), task })
+          await api.post(`/api/ddns/tasks/${stored.key}/remote-delete`, { records: removed.map((r) => r.key), task: taskPayload() })
         }
         await doSave()
       },
@@ -891,10 +840,10 @@ async function save() {
 }
 
 async function doSave() {
-  editing.value.credentials.extra = { ...extra.value }
   saving.value = true
   try {
-    const { key, ...body } = editing.value
+    const key = editing.value.key
+    const body = taskPayload()
     if (key) {
       await api.put(`/api/ddns/tasks/${key}`, body)
     } else {
@@ -927,46 +876,11 @@ async function sync(tk: TaskView, force: boolean) {
   }
 }
 
-// delDlg 为删除确认框的状态；run 按是否勾选“同时从服务商删除”执行删除，失败时保留对话框
-const delDlg = reactive({
-  visible: false,
-  loading: false,
-  title: '',
-  message: '',
-  domains: [] as string[],
-  provider: '',
-  canRemote: false,
-  remote: false,
-  confirmText: '',
-  run: (async () => {}) as (remote: boolean) => Promise<void>,
-})
+// 删除确认框（记录或任务），可勾选同时删除服务商处的解析
+const delDlg = useLazyDialog<InstanceType<typeof DDNSDeleteDialog>>(() => import('../components/ddns/DDNSDeleteDialog.vue'))
 
-function askDelete(o: { title: string; message: string; domains: string[]; provider: string; confirmText?: string; run: (remote: boolean) => Promise<void> }) {
-  const meta = providers.value.find((p) => p.name === o.provider)
-  Object.assign(delDlg, {
-    ...o,
-    provider: meta?.title ?? o.provider,
-    canRemote: !!meta?.supportsDelete,
-    remote: !!meta?.supportsDelete && settings.deleteRemote,
-    confirmText: o.confirmText ?? t('common.delete'),
-    loading: false,
-    visible: true,
-  })
-}
-
-async function confirmDelete() {
-  if (delDlg.loading) {
-    return
-  }
-  delDlg.loading = true
-  try {
-    await delDlg.run(delDlg.canRemote && delDlg.remote)
-    delDlg.visible = false
-  } catch (e) {
-    ElMessage.error((e as Error).message)
-  } finally {
-    delDlg.loading = false
-  }
+function askDelete(o: DeleteAsk) {
+  delDlg.ready().then((d) => d.ask(o))
 }
 
 function remove(tk: TaskView) {
@@ -984,6 +898,28 @@ function remove(tk: TaskView) {
       await load()
     },
   })
+}
+
+// logTarget 返回任务的对象日志目标；日志来源与后端一致：名称为空时用服务商
+function logTarget(tk: TaskView) {
+  return objectTarget('ddns', { key: tk.key, name: tk.name || tk.provider })
+}
+
+// 手机端卡片「更多」菜单里的次要操作，行为与桌面端按钮一致（删除沿用自带的确认对话框）；
+// 这些都是写操作，只读账号返回空列表，菜单整个不渲染
+function moreItems(tk: TaskView): MoreItem[] {
+  const logs = logAction(() => logTarget(tk))
+  if (readonly.value) {
+    return [logs]
+  }
+  const items: MoreItem[] = [{ key: 'force', label: t('ddns.forceSync'), icon: Zap, disabled: !taskActive(tk) || !tk.state.running, run: () => sync(tk, true) }]
+  if (tk.records.length > 1) {
+    items.push({ key: 'sort', label: t('ddns.sortRecords'), icon: ArrowUpDown, run: () => openRecordSort(tk) })
+  }
+  items.push({ key: 'dup', label: t('common.duplicate'), icon: CopyPlus, run: () => openEditor(tk, true) })
+  items.push(logs)
+  items.push({ key: 'del', label: t('common.delete'), icon: Trash2, danger: true, run: () => remove(tk) })
+  return items
 }
 
 function removeRecord(tk: TaskView, rec: DNSRecord) {
@@ -1018,23 +954,13 @@ async function saveSettings() {
 }
 
 function openSettings() {
-  Object.assign(settingsForm, settings)
   settingsVisible.value = true
 }
 
-async function submitSettings() {
-  settingsSaving.value = true
-  try {
-    await api.put('/api/ddns/settings', settingsForm)
-    Object.assign(settings, settingsForm)
-    settingsVisible.value = false
-    ElMessage.success(t('ddns.settingsSaved'))
-    await load()
-  } catch (e) {
-    ElMessage.error((e as Error).message)
-  } finally {
-    settingsSaving.value = false
-  }
+// onSettingsSaved 在全局设置保存成功后写回并刷新列表
+async function onSettingsSaved(next: DDNSSettings) {
+  Object.assign(settings, next)
+  await load()
 }
 
 async function enableModule() {
@@ -1063,6 +989,8 @@ async function init() {
     settingsLoaded.value = true
     tasks.value = tk
     loadError.value = ''
+    // 已保存的凭据只用于卡片显示与编辑框，不阻塞首屏
+    void dnsCreds.load()
   } catch (e) {
     loadError.value = errorText(e)
   } finally {
@@ -1079,65 +1007,51 @@ onMounted(async () => {
 <style scoped>
 /* 空状态的场景模板按钮 */
 .tpl-empty-title {
-  margin-bottom: 10px;
-  font-size: 13px;
+  margin-bottom: var(--g-space-4);
+  font-size: var(--g-fs-md);
   color: var(--el-text-color-secondary);
 }
 .tpl-empty-list {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: var(--g-space-3);
 }
 .tpl-empty-list .el-button {
   margin-left: 0;
 }
-/* 主域名未填的记录：输入框标红 */
-.is-error-cell :deep(.el-input__wrapper) {
-  box-shadow: 0 0 0 1px var(--el-color-danger) inset;
-}
-.del-msg {
-  margin: 0 0 8px;
-}
-.del-list {
-  margin: 0 0 12px;
-  padding-left: 20px;
-  max-height: 180px;
-  overflow: auto;
-  font-size: 13px;
-}
 .rec-remark {
   flex-basis: 100%;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
 }
 .ip-error {
-  margin-bottom: 10px;
+  margin-bottom: var(--g-space-4);
 }
 .records {
   border: 1px solid var(--g-border);
-  border-radius: 8px;
+  border-radius: var(--g-radius-sm);
   overflow: hidden;
 }
 .records > .meta {
-  padding: 10px 12px;
+  padding: var(--g-space-4) var(--g-space-5);
 }
 .rec {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1.6fr) auto;
-  gap: 6px 16px;
+  gap: var(--g-space-2) var(--g-space-6);
   align-items: center;
-  padding: 9px 12px;
-  font-size: 13px;
+  padding: var(--g-space-2) var(--g-space-5);
+  font-size: var(--g-fs-md);
 }
 .records > * + * {
   border-top: 1px solid var(--g-border);
 }
 .rec.is-grouped {
-  padding-left: 32px;
+  padding-left: calc(var(--g-space-8) + var(--g-space-3));
 }
 .rec.is-off .rec-name,
 .rec.is-off .rec-value {
@@ -1150,7 +1064,7 @@ onMounted(async () => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 8px;
+  gap: var(--g-space-0) var(--g-space-3);
   min-width: 0;
 }
 .rec-domain {
@@ -1165,7 +1079,7 @@ onMounted(async () => {
 .rec-status {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--g-space-3);
   min-width: 0;
 }
 .rec-status :deep(.status-badge) {
@@ -1179,101 +1093,41 @@ onMounted(async () => {
   margin: 0;
 }
 .doc {
-  margin-left: 12px;
+  margin-left: var(--g-space-5);
 }
 .w-260 {
   width: 260px;
 }
-/* 记录编辑行：桌面为表格式网格，移动端为卡片 */
-.rec-edit-head,
-.rec-edit {
-  display: grid;
-  grid-template-columns: 44px 100px minmax(0, 1.2fr) 80px minmax(0, 1.1fr) 60px minmax(0, 1fr) 96px 72px;
-  gap: 8px;
-  align-items: center;
-}
-.rec-edit-head {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  padding: 0 4px 6px;
-}
-.rec-edit {
-  padding: 6px 4px;
-  border-top: 1px solid var(--g-border);
-}
-.re-label {
-  display: none;
-}
-.re-del {
-  display: flex;
-  gap: 2px;
-}
-.re-del .el-button + .el-button {
-  margin-left: 0;
-}
-.re-ttl {
-  width: 100%;
-}
-.records-ops {
-  margin-top: 12px;
-}
 @media (max-width: 767.98px) {
   /* 移动端记录纵向排列，删除按钮固定在右上角 */
+  /* 第一行域名与类型，第二行记录值与状态并排；删除按钮固定在右上角 */
   .rec {
-    grid-template-columns: 1fr;
-    gap: 4px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--g-space-0) var(--g-space-4);
     position: relative;
-    padding-right: 40px;
+    padding: var(--g-space-2) calc(var(--g-space-8) + var(--g-space-6)) var(--g-space-2) var(--g-space-5);
+  }
+  .rec.is-grouped {
+    padding-left: var(--g-space-8);
+  }
+  .rec-name {
+    grid-column: 1 / -1;
+  }
+  .rec-status {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--g-space-0) var(--g-space-2);
   }
   .rec-ops {
     position: absolute;
-    top: 6px;
-    right: 6px;
+    top: 2px;
+    right: 2px;
   }
   .w-260 {
     width: 100%;
   }
   .doc {
-    margin: 6px 0 0;
-  }
-  .rec-edit-head {
-    display: none;
-  }
-  .rec-edit {
-    grid-template-columns: 1fr 1fr;
-    gap: 8px 10px;
-    padding: 12px;
-    margin-bottom: 10px;
-    border: 1px solid var(--g-border);
-    border-radius: 8px;
-    position: relative;
-  }
-  .re-label {
-    display: block;
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
-    margin-bottom: 2px;
-  }
-  .re-cell:empty {
-    display: none;
-  }
-  .re-enable {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .re-enable .re-label {
-    margin: 0;
-  }
-  .re-del {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    display: flex;
-  }
-  .re-del + * {
-    display: none;
+    margin: var(--g-space-2) 0 0;
   }
 }
 </style>

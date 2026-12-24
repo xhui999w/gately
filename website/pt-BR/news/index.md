@@ -7,6 +7,18 @@ description: Anúncios e notas de cada versão do Gately.
 
 Abaixo estão os anúncios das versões principais. Veja as [GitHub Releases](https://github.com/wangwanjie/gately/releases) para as mudanças completas e os downloads de cada versão.
 
+## [v0.8.0](/pt-BR/news/v0.8.0)
+
+23 de dezembro de 2026 · Logs de execução totalmente renovados: contexto, visualização e exportação entre módulos, compartilhamento com dados ocultos, depuração temporária e logs por objeto; Docker e o terminal Web redesenhados, com entrada mais confiável no celular; interface de administração refinada, com menos memória e um binário menor.
+
+## [v0.7.9](/pt-BR/news/v0.7.9)
+
+20 de dezembro de 2026 · Novo módulo de monitoramento de disponibilidade e linha do tempo de falhas; o diagnóstico do site verifica domínio, certificado, backends e autenticação com um clique; teste de rota de requisições; referências e impacto listados antes de excluir, desativar ou restaurar a configuração; os diálogos de edição evitam perder alterações e contas somente leitura podem ver toda a configuração; listas no celular, ações em lote e pesquisa global mais práticas.
+
+## [v0.7.8](/pt-BR/news/v0.7.8)
+
+19 de dezembro de 2026 · Módulo de rede WireGuard embutido; o DDNS pode definir o estado do proxy do Cloudflare registro a registro; novo canal de notificação WPush; abertura automática no firewall do sistema do fnOS; o GeoIP mostra nomes em chinês de províncias e cidades; administradores que entram ignorando a autenticação com sessão de administração são tratados como usuários autenticados; os usuários de autenticação viram uma aba da página de serviços Web, e as tarefas do Docker voltam a poder ser interrompidas.
+
 ## [v0.7.7](/pt-BR/news/v0.7.7)
 
 14 de dezembro de 2026 · As instâncias do Tailscale podem gerenciar regras de Serve / Funnel; o DDNS pode obter o endereço IPv6 de um dispositivo da LAN nas concessões DHCPv6 no OpenWrt; o serviço Web ganha faixas de LAN globais; o Wake-on-LAN passa a aceitar verificação de disponibilidade por ICMP; as páginas de Docker e armazenamento ficam mais práticas; corrige problemas de segurança como o número ilimitado de sessões UDP do STUN, além da falha do nft no Docker 29, callbacks duplicados do login de terceiros e mais.

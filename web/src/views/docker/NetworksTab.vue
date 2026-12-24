@@ -4,14 +4,16 @@
       <el-input v-model="keyword" :placeholder="t('docker.network.search')" clearable :prefix-icon="Search" class="t-search" />
       <CompactToggle v-model="compact" />
       <div class="t-ops">
-        <el-button type="primary" :icon="Plus" @click="openCreate">{{ t('docker.network.create') }}</el-button>
-        <el-button :icon="Eraser" @click="prune">{{ t('docker.network.pruneUnused') }}</el-button>
-        <el-button :icon="RefreshCw" :loading="loading" @click="load">{{ t('common.refresh') }}</el-button>
+        <el-button v-if="!readonly" :icon="Eraser" @click="prune">{{ t('docker.network.pruneUnused') }}</el-button>
       </div>
     </div>
 
-    <div v-loading="loading && !networks.length" class="card-list" :class="{ 'is-compact': compact }">
-      <el-empty v-if="!loading && !filtered.length" :description="t('docker.network.empty')" />
+    <ListSkeleton v-if="loading && !networks.length" />
+    <div class="card-list" :class="{ 'is-compact': compact }">
+      <!-- 连不上 Docker 时页面顶部已有错误说明，列表不再显示空状态，以免误以为条目都没了 -->
+      <LoadError v-if="loadErr && !networks.length" :error="loadErr" @retry="load" />
+      <LoadError v-else-if="loadErr" bar :error="loadErr" @retry="load" />
+      <EmptyState v-else-if="!loading && !filtered.length && !dockerError" :description="t('docker.network.empty')" size="md" />
       <EntityCard :compact="compact" v-for="n in filtered" :key="n.id">
         <template #lead>
           <div class="ico"><Network :size="18" /></div>
@@ -29,15 +31,15 @@
         <Field :label="t('docker.network.gateway')" mono>{{ n.gateway || '-' }}</Field>
         <Field :label="t('docker.network.connected')" wide>
           <div v-for="c in n.containers ?? []" :key="c.id" class="conn">
-            <span class="c-name">{{ c.name }}</span>
+            <button type="button" class="c-name c-link" @click="host?.openContainer(c.id)">{{ c.name }}<span v-if="projectOf(c.id)" class="proj"> · {{ projectOf(c.id) }}</span></button>
             <span class="mono muted">{{ c.ip }}</span>
-            <el-button text size="small" type="danger" :icon="Unplug" class="c-btn" :aria-label="t('docker.network.disconnect')" @click="disconnect(n, c)">{{ t('docker.network.disconnect') }}</el-button>
+            <el-button v-if="!readonly" text size="small" type="danger" :icon="Unplug" class="c-btn" :aria-label="t('docker.network.disconnect')" @click="disconnect(n, c)">{{ t('docker.network.disconnect') }}</el-button>
           </div>
           <span v-if="!(n.containers ?? []).length" class="muted">{{ t('common.none') }}</span>
         </Field>
         <template #actions>
-          <el-button text :icon="Plug" class="btn" @click="openConnect(n)">{{ t('docker.network.connectContainer') }}</el-button>
-          <el-button text type="danger" :icon="Trash2" class="btn" :disabled="n.builtin" :title="n.builtin ? t('docker.network.builtinNoDelete') : ''" @click="remove(n)">{{ t('common.delete') }}</el-button>
+          <el-button v-if="!readonly" text :icon="Plug" class="btn" @click="openConnect(n)">{{ t('docker.network.connectContainer') }}</el-button>
+          <el-button v-if="!readonly" text type="danger" :icon="Trash2" class="btn" :disabled="n.builtin" :title="n.builtin ? t('docker.network.builtinNoDelete') : ''" @click="remove(n)">{{ t('common.delete') }}</el-button>
         </template>
       </EntityCard>
     </div>
@@ -90,10 +92,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, inject, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Eraser, Network, Plug, Plus, RefreshCw, Search, Trash2, Unplug } from 'lucide-vue-next'
+import { Eraser, Network, Plug, Search, Trash2, Unplug } from 'lucide-vue-next'
 import { api } from '../../api'
 import CompactToggle from '../../components/CompactToggle.vue'
 import EntityCard from '../../components/EntityCard.vue'
@@ -102,14 +104,26 @@ import Field from '../../components/Field.vue'
 import StatusBadge from '../../components/StatusBadge.vue'
 import { useFormLayout } from '../../composables/useIsMobile'
 import { formatBytes } from './format'
-import { reportError } from './state'
+import { reportError, dockerError, errors, containerList } from './state'
+import { DETAIL_HOST } from './detailHost'
+import { unusedNetworkEstimate } from './cleanupPlan'
+import LoadError from '../../components/LoadError.vue'
+import { isReadonly as readonly } from '../../nav'
 import type { ContainerView, NetworkView } from './types'
+import EmptyState from '../../components/EmptyState.vue'
+import ListSkeleton from '../../components/ListSkeleton.vue'
 
 const { t } = useI18n()
 const compact = useCompactView('docker.networks')
 
 const { isMobile, labelPosition } = useFormLayout()
+// 详情抽屉由 Docker 页面统一承载
+const host = inject(DETAIL_HOST, undefined)
 const networks = ref<NetworkView[]>([])
+// projectOf 引用容器所属的 Compose 项目（取自容器列表，未读取过时为空）
+function projectOf(id: string): string {
+  return containerList.value?.find((c) => c.id === id)?.project ?? ''
+}
 const loading = ref(false)
 const keyword = ref('')
 const busy = ref(false)
@@ -129,9 +143,9 @@ async function load() {
   loading.value = true
   try {
     networks.value = (await api.get<NetworkView[]>('/api/docker/networks')) ?? []
-    reportError('')
+    reportError('', 'networks')
   } catch (e) {
-    reportError((e as Error).message)
+    reportError((e as Error).message, 'networks')
   } finally {
     loading.value = false
   }
@@ -223,7 +237,8 @@ async function disconnect(n: NetworkView, c: { id: string; name: string }) {
 
 async function prune() {
   try {
-    await ElMessageBox.confirm(t('docker.network.pruneConfirm'), t('docker.network.pruneTitle'), { type: 'warning' })
+    // 全局清理：内置网络受保护；按当前列表估算会删除的数量
+    await ElMessageBox.confirm(`${t('dockerUx.cleanup.globalNetworks', { count: unusedNetworkEstimate(networks.value) })} ${t('docker.network.pruneConfirm')}`, t('docker.network.pruneTitle'), { type: 'warning' })
     const r = await api.post<{ deleted: number; spaceReclaimed: number }>('/api/docker/prune', { target: 'networks' })
     ElMessage.success(r.spaceReclaimed ? t('docker.network.prunedReclaimed', { count: r.deleted, size: formatBytes(r.spaceReclaimed) }) : t('docker.network.pruned', { count: r.deleted }))
     await load()
@@ -234,17 +249,24 @@ async function prune() {
   }
 }
 
-defineExpose({ reload: load })
+// 本标签的列表读取失败（引擎失联时由页面顶部统一提示，这里不再重复）
+const loadErr = computed(() => (dockerError.value ? '' : errors.networks ?? ''))
+
+// reload 供页头「刷新」调用；create 供页头「新建」按当前标签执行
+defineExpose({ reload: load, create: () => openCreate() })
 onMounted(load)
 </script>
 
 <style scoped>
+.proj {
+  color: var(--el-text-color-secondary);
+}
 .toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  margin-bottom: 12px;
+  gap: var(--g-space-3) var(--g-space-5);
+  margin-bottom: var(--g-space-5);
 }
 .t-search {
   width: 240px;
@@ -252,7 +274,7 @@ onMounted(load)
 .t-ops {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--g-space-3);
   margin-left: auto;
 }
 .t-ops .el-button + .el-button {
@@ -266,14 +288,26 @@ onMounted(load)
   align-items: center;
   justify-content: center;
   background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
 }
 .conn {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 2px 10px;
-  padding: 2px 0;
+  gap: var(--g-space-0) var(--g-space-4);
+  padding: var(--g-space-0) 0;
+}
+.c-link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--g-text-primary);
+  cursor: pointer;
+}
+.c-link:focus-visible {
+  outline: none;
+  box-shadow: var(--g-focus-ring);
 }
 .c-name {
   font-weight: 500;
@@ -304,7 +338,7 @@ onMounted(load)
   }
   .toolbar :deep(input),
   :deep(.el-dialog input) {
-    font-size: 16px;
+    font-size: var(--g-fs-lg);
   }
 }
 </style>

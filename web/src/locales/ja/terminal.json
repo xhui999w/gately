@@ -14,7 +14,9 @@
     "next": "次へ",
     "closeSearch": "検索を閉じる",
     "emptyTitle": "接続を選択してセッションを開始",
-    "emptyHint": "「接続」をクリックするか、接続項目をダブルクリックします。セッションがサーバー側に残っている場合は「セッション一覧」から復帰できます"
+    "emptyHint": "「接続」をクリックするか、接続項目をダブルクリックします。セッションがサーバー側に残っている場合は「セッション一覧」から復帰できます",
+    "showConns": "接続一覧を表示",
+    "hideConns": "接続一覧を隠す"
   },
   "msg": {
     "connDisabled": "この接続は無効です",
@@ -39,7 +41,13 @@
     "splitMax": "分割は最大 {max} ペインです。現在のペインを置き換えました",
     "multilineTitle": "複数行の貼り付け",
     "multilineConfirm": "貼り付ける内容は {count} 行あり、現在のプログラムが 1 行ずつ実行します。貼り付けますか？",
-    "multilinePaste": "貼り付け"
+    "multilinePaste": "貼り付け",
+    "splitReplaced": "分割は最大 {max} 枠です。「{title}」を置き換えました",
+    "targetChanged": "送信先のセッションが切り替わった、再接続された、または未接続のため送信を取り消しました",
+    "multilineTarget": "「{title}」に {count} 行を貼り付けます。実行中のプログラムは 1 行ずつ実行します。貼り付けますか？",
+    "shortcutMulti": "ショートカット「{name}」は {count} 行あり、「{title}」に送信されます。行間の改行で各行が順に実行されます（Enter 送信がオフでも）。送信しますか？",
+    "shortcutMultiTitle": "複数行のコマンドを送信",
+    "shortcutSend": "送信"
   },
   "toolbar": {
     "sftp": "ファイル管理（SFTP）",
@@ -68,7 +76,9 @@
     "copyMobile": "選択してコピー",
     "fontIncWithSize": "文字を大きく（{size}）",
     "themeItem": "配色: {name}",
-    "clips": "クリップボード履歴"
+    "clips": "クリップボード履歴",
+    "moreTools": "その他のツール",
+    "searchContent": "ターミナル内を検索"
   },
   "tabs": {
     "menu": "タブメニュー",
@@ -82,7 +92,8 @@
     "close": "タブを閉じる",
     "newSession": "新規セッション",
     "noConns": "接続がありません",
-    "remarkTip": "メモ: {remark}"
+    "remarkTip": "メモ: {remark}",
+    "index": "すべてのタブ（{count}）"
   },
   "pane": {
     "connecting": "接続中…",
@@ -95,7 +106,8 @@
     "failed": "接続に失敗したか、サーバーに拒否されました",
     "endedReason": "セッションは終了しました: {reason}",
     "retryGiveUp": "再接続に何度も失敗したため、自動再接続を停止しました",
-    "sessionGone": "セッションが存在しません（タイムアウトまたは終了された可能性があります）"
+    "sessionGone": "セッションが存在しません（タイムアウトまたは終了された可能性があります）",
+    "retryNow": "今すぐ再試行"
   },
   "keybar": {
     "shortcuts": "クイックコマンド",
@@ -218,5 +230,53 @@
     "lines": "{count} 行",
     "remove": "削除",
     "empty": "ターミナルでコピー・貼り付けした内容がここに表示されます（このタブ内のみ保存）"
+  },
+  "switcher": {
+    "title": "セッション（{count}）",
+    "manage": "セッション管理",
+    "search": "名前・アドレス・メモで検索",
+    "noMatch": "一致するセッションはありません",
+    "add": "新しいセッション",
+    "close": "{title} を閉じる",
+    "openLabel": "現在のセッション {title}（{count} 件中 {index} 件目）。タップで切り替え",
+    "status": {
+      "connecting": "接続中",
+      "connected": "接続済み",
+      "reconnecting": "再接続中",
+      "closed": "切断",
+      "ended": "終了"
+    }
+  },
+  "welcome": {
+    "title": "ターミナル接続はまだありません",
+    "desc": "SSH ホストを追加するとブラウザからログインできます。Telnet とローカル Shell にも対応しています。",
+    "readonly": "読み取り専用アカウントは接続とセッションを閲覧できますが、ターミナルは開けません。",
+    "addSsh": "SSH 接続を追加",
+    "other": "その他の接続方式"
+  },
+  "cont": {
+    "title": "セッションを続ける",
+    "hint": "ブラウザ切断後もサーバーに残っているセッション",
+    "lastActive": "最終操作 {time}",
+    "attached": "ほかに {count} 台のクライアントが接続中",
+    "resume": "続ける",
+    "create": "新しいセッション",
+    "newSession": "新しいセッション"
+  },
+  "close": {
+    "title": "タブを閉じる",
+    "endConfirm": "セッション保持時間は 0 です。「{title}」を閉じるとセッションは直ちに終了し、実行中のプログラムも停止します。",
+    "unknownConfirm": "セッション保持の設定を読み取れません。「{title}」を閉じるとセッションが直ちに終了し、実行中のプログラムが停止する可能性があります。",
+    "confirm": "閉じる",
+    "kept": "「{title}」を閉じました。セッションは切断後最大 {minutes} 分保持されます（アイドルタイムアウト、サービス再起動、リモート側の終了で早まります）。",
+    "recover": "元に戻す",
+    "recoverGone": "セッションは既に存在しません（タイムアウトまたは終了された可能性があります）",
+    "killConfirm": "セッション「{title}」を終了しますか？接続中のすべてのクライアント（他のブラウザを含む）が切断され、実行中のプログラムは停止します。",
+    "killButton": "セッションを終了"
+  },
+  "sc": {
+    "fill": "入力のみ",
+    "enter": "送信して Enter",
+    "multi": "{count} 行・順に実行"
   }
 }

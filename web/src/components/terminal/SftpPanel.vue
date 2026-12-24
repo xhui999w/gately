@@ -7,8 +7,8 @@
     append-to-body
     class="sftp-drawer"
     destroy-on-close
+    :before-close="beforeClose"
     @update:model-value="(v: boolean) => $emit('update:modelValue', v)"
-    @open="onOpen"
   >
     <div
       class="sftp"
@@ -19,7 +19,7 @@
     >
       <!-- 顶部：标题与工具 -->
       <div class="s-head">
-        <el-button class="icon" text :icon="isMobile ? ArrowLeft : X" :aria-label="t('common.close')" @click="$emit('update:modelValue', false)" />
+        <el-button class="icon" text :icon="isMobile ? ArrowLeft : X" :aria-label="t('common.close')" @click="requestClose" />
         <div class="s-title"><FolderOpen :size="16" /><span class="ellipsis">{{ t('sftp.title', { name: conn?.name ?? '' }) }}</span></div>
         <div class="s-tools">
           <el-button class="icon" text :icon="RefreshCw" :loading="loading" :aria-label="t('common.refresh')" @click="load(path)" />
@@ -32,8 +32,8 @@
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <el-dropdown trigger="click" @command="onUploadPick">
-            <el-button class="icon" text :icon="Upload" :aria-label="t('common.upload')" />
+          <el-dropdown trigger="click" :disabled="!path" @command="onUploadPick">
+            <el-button class="icon" text :icon="Upload" :disabled="!path" :aria-label="t('common.upload')" />
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item command="files" :icon="Upload">{{ t('sftp.uploadFiles') }}</el-dropdown-item>
@@ -95,7 +95,7 @@
 
       <!-- 目录条目多时只渲染当前页 -->
       <div ref="listEl" class="list" v-loading="loading">
-        <el-empty v-if="!loading && !sorted.length && !error" :description="t('sftp.emptyDir')" :image-size="50" />
+        <EmptyState v-if="!loading && !sorted.length && !error" :description="t('sftp.emptyDir')" size="sm" />
         <div
           v-for="e in filePager.rows.value"
           :key="e.path"
@@ -143,18 +143,30 @@
 
       <ListPager :pager="filePager" :anchor="listEl" compact class="s-pager" />
 
-      <!-- 上传进度 -->
-      <div v-if="uploads.length" class="uploads">
-        <div class="up-head">
-          <span>{{ t('sftp.uploadProgress', { done: uploads.filter((u) => u.status === 'done').length, total: uploads.length }) }}</span>
-          <el-button v-if="!uploading" size="small" text @click="uploads = []">{{ t('common.clear') }}</el-button>
-        </div>
-        <div class="up-list">
-          <div v-for="u in uploads" :key="u.id" class="up-item">
-            <span class="up-name ellipsis">{{ u.name }}</span>
-            <el-progress :percentage="u.percent" :status="u.status === 'error' ? 'exception' : u.status === 'done' ? 'success' : undefined" :stroke-width="6" class="up-bar" />
-            <span v-if="u.msg" class="up-err">{{ u.msg }}</span>
+      <!-- 上传队列：每批在建立时固定主机与目录，收起面板、切换主机后仍按原目标继续；
+           单个文件可看失败原因并重试，整批可停止等待项、中止当前文件或只重试失败项 -->
+      <div v-if="queue.state.batches.length" class="uploads">
+        <div v-for="b in queue.state.batches" :key="b.id" class="up-batch">
+          <div class="up-head">
+            <span class="up-target ellipsis" :title="`${b.connName} · ${b.dir}`">{{ t('sftp.queue.batch', { name: b.connName, dir: b.dir, done: sum(b).done, total: sum(b).total }) }}</span>
+            <span v-if="sum(b).failed" class="up-failed">{{ t('sftp.queue.failed', { count: sum(b).failed }) }}</span>
+            <span class="up-ops">
+              <el-button v-if="sum(b).waiting" size="small" text @click="queue.stopWaiting(b.id)">{{ t('sftp.queue.stopWaiting') }}</el-button>
+              <el-button v-if="sum(b).running" size="small" text type="danger" @click="queue.abortCurrent(b.id)">{{ t('sftp.queue.abort') }}</el-button>
+              <el-button v-if="sum(b).failed && !sum(b).running" size="small" text type="primary" @click="queue.retry(b.id)">{{ t('sftp.queue.retryFailed') }}</el-button>
+            </span>
           </div>
+          <div class="up-list">
+            <div v-for="u in b.items" :key="u.id" class="up-item">
+              <span class="up-name ellipsis" :title="u.name">{{ u.name }}</span>
+              <el-progress :percentage="u.percent" :status="u.status === 'error' || u.status === 'stopped' ? 'exception' : u.status === 'done' ? 'success' : undefined" :stroke-width="6" class="up-bar" />
+              <el-button v-if="u.status === 'error' || u.status === 'stopped'" size="small" text type="primary" @click="queue.retry(b.id, u.id)">{{ t('sftp.retry') }}</el-button>
+              <span v-if="u.msg" class="up-err">{{ u.msg }}</span>
+            </div>
+          </div>
+        </div>
+        <div v-if="queue.state.batches.some((b) => sum(b).finished)" class="up-foot">
+          <el-button size="small" text @click="queue.clearFinished()">{{ t('sftp.queue.clearFinished') }}</el-button>
         </div>
       </div>
 
@@ -241,22 +253,22 @@
           <span class="pv-name mono">{{ it.name }}</span>
           <span class="meta">{{ it.isDir ? '' : formatBytes(it.size) }}</span>
         </div>
-        <el-empty v-if="!previewItems.length" :description="t('sftp.previewDialog.empty')" :image-size="50" />
+        <EmptyState v-if="!previewItems.length" :description="t('sftp.previewDialog.empty')" size="sm" />
       </div>
     </el-dialog>
 
-    <SftpEditor v-model="editorVisible" :conn-key="conn?.key ?? ''" :path="editorPath" @saved="load(path)" />
+    <SftpEditor ref="editorRef" v-model="editorVisible" :conn-key="conn?.key ?? ''" :path="editorPath" @saved="load(path)" />
   </el-drawer>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Archive, ArrowLeft, ArrowUpDown, ChevronRight, ClipboardPaste, Copy, CornerLeftUp, Download, Ellipsis, FilePlus, FileText, Folder, FolderOpen, FolderPlus, FolderUp, KeyRound,
-  Link2, ListChecks, Pencil, Plus, RefreshCw, Settings2, Star, Trash2, Upload, X, FileArchive, FileEdit,
+  Link2, ListChecks, Pencil, Plus, RefreshCw, Settings2, Star, Trash2, Upload, X, FileArchive, FileEdit, ClipboardCopy, TerminalSquare,
 } from 'lucide-vue-next'
 import { api, formatBytes } from '../../api'
 import { useIsMobile } from '../../composables/useIsMobile'
@@ -264,10 +276,13 @@ import { usePager } from '../../composables/usePager'
 import ListPager from '../ListPager.vue'
 import SftpEditor from './SftpEditor.vue'
 import {
-  baseName, breadcrumbs, dirName, downloadUrl, isArchive, joinPath, listDir, modeOctal, modeText, post, remove, sortEntries, uploadForm,
+  baseName, breadcrumbs, dirName, downloadUrl, isArchive, joinPath, listDir, modeOctal, modeText, post, remove, sortEntries,
 } from './sftpApi'
 import { ensureAccess, isCancel } from './security'
 import { fmtTime, type Conn, type SftpEntry } from './types'
+import { shellQuote, summarize, type UpBatch, type UpFile, type UploadQueue } from './uploadQueue'
+import { copyText } from './clipboard'
+import EmptyState from '../EmptyState.vue'
 
 interface Action {
   cmd: string
@@ -275,16 +290,10 @@ interface Action {
   icon: Component
   danger?: boolean
 }
-interface UpItem {
-  id: number
-  name: string
-  percent: number
-  status: 'wait' | 'run' | 'done' | 'error'
-  msg?: string
-}
 
-const props = defineProps<{ modelValue: boolean; conn: Conn | null }>()
-const emit = defineEmits<{ 'update:modelValue': [v: boolean]; quick: []; 'quick-saved': [] }>()
+// queue 为终端页的上传队列；fillKey 为当前活动终端（已连接）所属的连接，只有同一主机才允许「填入当前终端」
+const props = defineProps<{ modelValue: boolean; conn: Conn | null; queue: UploadQueue; fillKey?: string }>()
+const emit = defineEmits<{ 'update:modelValue': [v: boolean]; quick: []; 'quick-saved': []; fill: [connKey: string, text: string] }>()
 
 const { t } = useI18n()
 const isMobile = useIsMobile()
@@ -325,34 +334,58 @@ function lastPathKey(): string {
   return `gately-sftp-last-${key.value}`
 }
 
+// loadSeq 每次读取目录加一：切换主机或连续进入目录时，旧请求的迟到结果不覆盖当前目录，
+// 否则上传会按「当前主机 + 别的主机的目录」建批，最近目录也会记到错误的主机下
+let loadSeq = 0
+
 async function load(p: string) {
-  if (!key.value) {
+  const k = key.value
+  if (!k) {
     return
   }
+  const seq = ++loadSeq
   loading.value = true
   error.value = ''
   try {
-    const r = await listDir(key.value, p)
+    const r = await listDir(k, p)
+    if (seq !== loadSeq || k !== key.value) {
+      return
+    }
     path.value = r.path
     parent.value = r.parent && r.parent !== r.path ? r.parent : ''
     entries.value = r.entries ?? []
     selected.value = new Set()
-    sessionStorage.setItem(lastPathKey(), r.path)
+    sessionStorage.setItem(`gately-sftp-last-${k}`, r.path)
     nextTick(() => {
       if (crumbBox.value) {
         crumbBox.value.scrollLeft = crumbBox.value.scrollWidth
       }
     })
   } catch (e) {
-    error.value = (e as Error).message
+    if (seq === loadSeq) {
+      error.value = (e as Error).message
+    }
   } finally {
-    loading.value = false
+    if (seq === loadSeq) {
+      loading.value = false
+    }
   }
 }
 
+// 打开面板时不清空上传队列：收起期间仍在进行的上传重新打开后继续显示。
+// 面板按需加载，首次挂载时已是打开状态，抽屉不会再发出 open 事件，因此按显示状态触发（含挂载时）
+watch(
+  () => props.modelValue,
+  (v) => {
+    if (v) {
+      onOpen()
+    }
+  },
+  { immediate: true },
+)
+
 function onOpen() {
   selectMode.value = false
-  uploads.value = []
   path.value = ''
   entries.value = []
   load(sessionStorage.getItem(lastPathKey()) ?? '')
@@ -488,6 +521,11 @@ function actionsFor(e: SftpEntry): Action[] {
   } else {
     a.push({ cmd: 'edit', label: t('common.edit'), icon: FileEdit }, { cmd: 'download', label: t('common.download'), icon: Download })
   }
+  a.push({ cmd: 'copyPath', label: t('sftp.action.copyPath'), icon: ClipboardCopy })
+  // 填入当前终端：仅当活动终端连的是同一台主机，且路径不含换行等控制字符
+  if (props.fillKey && props.fillKey === key.value && shellQuote(e.path) !== null) {
+    a.push({ cmd: 'fill', label: t('sftp.action.fillTerminal'), icon: TerminalSquare })
+  }
   a.push(
     { cmd: 'rename', label: t('sftp.action.rename'), icon: Pencil },
     { cmd: 'copy', label: t('common.copy'), icon: Copy },
@@ -530,6 +568,12 @@ function runAction(cmd: string, e: SftpEntry) {
     case 'rename':
       rename(e)
       break
+    case 'copyPath':
+      copyPath(e)
+      break
+    case 'fill':
+      fillPath(e)
+      break
     case 'copy':
       clipboard.value = [e.path]
       ElMessage.success(t('sftp.msg.copied', { name: e.name }))
@@ -550,6 +594,33 @@ function runAction(cmd: string, e: SftpEntry) {
       removeEntries([e])
       break
   }
+}
+
+// ---- 路径复制与填入终端 ----
+async function copyPath(e: SftpEntry) {
+  if (await copyText(e.path)) {
+    ElMessage.success(t('sftp.msg.pathCopied'))
+  } else {
+    ElMessage.error(t('sftp.msg.copyFailed'))
+  }
+}
+
+// fillPath 预览转义后的路径，确认后填入当前终端（不加回车，由用户自己决定执行）
+async function fillPath(e: SftpEntry) {
+  const text = shellQuote(e.path)
+  const connKey = key.value
+  if (text === null || !connKey) {
+    return
+  }
+  try {
+    await ElMessageBox.confirm(t('sftp.msg.fillPreview', { text }), t('sftp.action.fillTerminal'), {
+      confirmButtonText: t('sftp.msg.fillConfirm'),
+      cancelButtonText: t('common.cancel'),
+    })
+  } catch {
+    return
+  }
+  emit('fill', connKey, text)
 }
 
 // ---- 新建 / 重命名 / 删除 / 复制 ----
@@ -636,6 +707,20 @@ async function download(e: SftpEntry) {
 
 const editorVisible = ref(false)
 const editorPath = ref('')
+const editorRef = ref<InstanceType<typeof SftpEditor>>()
+
+// beforeClose 关闭文件管理抽屉（Esc、返回、关闭按钮）前，先让打开中的文件编辑器处理未保存的修改
+async function beforeClose(done: () => void) {
+  if (editorVisible.value && editorRef.value && !(await editorRef.value.confirmClose())) {
+    return
+  }
+  editorVisible.value = false
+  done()
+}
+
+function requestClose() {
+  beforeClose(() => emit('update:modelValue', false))
+}
 
 function openEditor(e: SftpEntry) {
   editorPath.value = e.path
@@ -778,14 +863,6 @@ function onSort(k: string) {
 }
 
 // ---- 上传 ----
-interface UpFile {
-  file: File
-  rel: string
-}
-const uploads = ref<UpItem[]>([])
-const uploading = computed(() => uploads.value.some((u) => u.status === 'wait' || u.status === 'run'))
-let upSeq = 0
-
 function onUploadPick(cmd: string) {
   if (cmd === 'dir') {
     dirInput.value?.click()
@@ -801,44 +878,48 @@ function onPicked(ev: Event) {
   uploadFiles(list)
 }
 
-async function uploadFiles(list: UpFile[]) {
-  if (!list.length) {
+// uploadFiles 把文件加入页面级上传队列：这一批的连接、目录与文件列表在此刻固定
+// UploadTarget 为上传去向：主机与目录在用户发起上传的那一刻确定
+interface UploadTarget {
+  key: string
+  name: string
+  dir: string
+}
+
+function currentTarget(): UploadTarget | null {
+  return props.conn ? { key: props.conn.key, name: props.conn.name, dir: path.value } : null
+}
+
+// uploadFiles 按发起时的去向建批；拖入文件夹需要异步遍历，期间进入别的目录也不改变去向
+function uploadFiles(list: UpFile[], target: UploadTarget | null = currentTarget()) {
+  if (!list.length || !target) {
     return
   }
-  const target = path.value
-  const items = list.map((f) => {
-    const it: UpItem = { id: ++upSeq, name: f.rel, percent: 0, status: 'wait' }
-    uploads.value.push(it)
-    return it
-  })
-  // 顺序上传，每个文件独立显示进度
-  for (let i = 0; i < list.length; i++) {
-    const it = uploads.value.find((u) => u.id === items[i].id)
-    if (!it) {
-      continue
-    }
-    it.status = 'run'
-    try {
-      const fd = new FormData()
-      fd.append('path', target)
-      fd.append('files', list[i].file, list[i].file.name)
-      if (list[i].rel !== list[i].file.name) {
-        fd.append('relativePaths', list[i].rel)
-      }
-      await uploadForm(key.value, fd, (p) => {
-        it.percent = p
-      })
-      it.percent = 100
-      it.status = 'done'
-    } catch (e) {
-      it.status = 'error'
-      it.msg = (e as Error).message
-    }
+  // 目录尚未读取成功时不知道上传到哪里，不建批
+  if (!target.dir) {
+    ElMessage.warning(t('sftp.queue.noDir'))
+    return
   }
-  if (path.value === target) {
-    await load(target)
-  }
+  props.queue.add(target.key, target.name, target.dir, list)
 }
+
+function sum(b: UpBatch) {
+  return summarize(b)
+}
+
+// 正在查看的目录里有一批上传全部结束（含中止）时刷新一次，核对远端实际写入的文件
+watch(
+  () =>
+    props.queue.state.batches
+      .filter((b) => b.connKey === key.value && b.dir === path.value)
+      .map((b) => `${b.id}:${summarize(b).finished}:${summarize(b).done}:${summarize(b).failed}`)
+      .join(','),
+  (now, before) => {
+    if (props.modelValue && now !== before && path.value) {
+      load(path.value)
+    }
+  },
+)
 
 function onDragEnter(e: DragEvent) {
   if (e.dataTransfer?.types.includes('Files')) {
@@ -861,6 +942,8 @@ async function onDrop(e: DragEvent) {
   if (!dt) {
     return
   }
+  // 去向在放下的那一刻确定：遍历大文件夹期间进入别的目录，整批仍传到放下时所在的目录
+  const target = currentTarget()
   // 拖放的数据在异步等待后会失效，需要同步取出目录项
   const entriesList = Array.from(dt.items ?? [])
     .map((i) => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null))
@@ -900,7 +983,7 @@ async function onDrop(e: DragEvent) {
     ElMessage.error((err as Error).message)
     return
   }
-  uploadFiles(out)
+  uploadFiles(out, target)
 }
 </script>
 
@@ -915,15 +998,15 @@ async function onDrop(e: DragEvent) {
 .s-head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding-bottom: 8px;
+  gap: var(--g-space-2);
+  padding-bottom: var(--g-space-3);
 }
 .s-title {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--g-space-2);
   font-weight: 600;
 }
 .s-tools {
@@ -936,14 +1019,14 @@ async function onDrop(e: DragEvent) {
   margin-left: 0;
 }
 .icon {
-  padding: 8px;
+  padding: var(--g-space-3);
   min-width: 32px;
 }
 .crumbs {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 0 8px;
+  gap: var(--g-space-1);
+  padding: var(--g-space-1) 0 var(--g-space-3);
   border-bottom: 1px solid var(--g-border);
 }
 .crumb-scroll {
@@ -960,19 +1043,19 @@ async function onDrop(e: DragEvent) {
 }
 .crumb {
   flex: 0 0 auto;
-  padding: 4px 6px;
+  padding: var(--g-space-1) var(--g-space-2);
   border: none;
   border-radius: 6px;
   background: transparent;
   color: var(--el-text-color-regular);
-  font-size: 13px;
+  font-size: var(--g-fs-md);
   cursor: pointer;
 }
 .crumb:hover {
   background: var(--el-fill-color);
 }
 .crumb.cur {
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
   font-weight: 600;
 }
 .crumb-sep {
@@ -981,20 +1064,20 @@ async function onDrop(e: DragEvent) {
 }
 .s-pager {
   flex-shrink: 0;
-  margin-top: 8px;
+  margin-top: var(--g-space-3);
 }
 .s-err {
-  margin: 8px 0;
+  margin: var(--g-space-3) 0;
 }
 .list-head,
 .row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--g-space-3);
 }
 .list-head {
-  padding: 6px 8px;
-  font-size: 12px;
+  padding: var(--g-space-2) var(--g-space-3);
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
   border-bottom: 1px solid var(--g-border);
 }
@@ -1006,19 +1089,19 @@ async function onDrop(e: DragEvent) {
   width: 80px;
   text-align: right;
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .c-time {
   width: 140px;
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .c-mode {
   width: 76px;
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .c-op {
@@ -1035,7 +1118,7 @@ async function onDrop(e: DragEvent) {
 }
 .row {
   min-height: 40px;
-  padding: 4px 8px;
+  padding: var(--g-space-1) var(--g-space-3);
   border-bottom: 1px solid var(--el-border-color-lighter);
   user-select: none;
   -webkit-user-select: none;
@@ -1062,7 +1145,7 @@ async function onDrop(e: DragEvent) {
   background: var(--el-fill-color-light);
 }
 .ico.dir {
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
   background: var(--el-color-primary-light-9);
 }
 .r-main {
@@ -1072,8 +1155,8 @@ async function onDrop(e: DragEvent) {
 .r-name {
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 14px;
+  gap: var(--g-space-1);
+  font-size: var(--g-fs-base);
   cursor: default;
 }
 .lnk {
@@ -1081,25 +1164,48 @@ async function onDrop(e: DragEvent) {
 }
 .r-meta {
   display: flex;
-  gap: 10px;
+  gap: var(--g-space-4);
   margin-top: 1px;
-  font-size: 11px;
+  font-size: var(--g-fs-xs);
   color: var(--el-text-color-secondary);
 }
 .uploads {
-  margin-top: 8px;
+  margin-top: var(--g-space-3);
   border: 1px solid var(--g-border);
   border-radius: var(--g-radius-sm);
-  padding: 6px 10px;
-  max-height: 150px;
+  padding: var(--g-space-2) var(--g-space-4);
+  max-height: 200px;
+  overflow-y: auto;
+}
+.up-batch + .up-batch {
+  margin-top: var(--g-space-2);
+  padding-top: var(--g-space-2);
+  border-top: 1px dashed var(--g-border);
+}
+.up-target {
+  flex: 1;
+  min-width: 0;
+}
+.up-failed {
+  flex-shrink: 0;
+  color: var(--el-color-danger);
+}
+.up-ops {
+  flex-shrink: 0;
+  display: inline-flex;
+}
+.up-ops .el-button + .el-button {
+  margin-left: 0;
+}
+.up-foot {
   display: flex;
-  flex-direction: column;
+  justify-content: flex-end;
 }
 .up-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
+  gap: var(--g-space-2);
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .up-list {
@@ -1109,9 +1215,9 @@ async function onDrop(e: DragEvent) {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--g-space-3);
   padding: 3px 0;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
 }
 .up-name {
   width: 36%;
@@ -1128,13 +1234,13 @@ async function onDrop(e: DragEvent) {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
+  gap: var(--g-space-3);
+  margin-top: var(--g-space-3);
   padding: 8px 4px calc(4px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--g-border);
 }
 .bar-count {
-  font-size: 13px;
+  font-size: var(--g-fs-md);
   color: var(--el-text-color-secondary);
 }
 .bar-ops {
@@ -1142,7 +1248,7 @@ async function onDrop(e: DragEvent) {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 6px;
+  gap: var(--g-space-2);
 }
 .bar-ops .el-button + .el-button {
   margin-left: 0;
@@ -1155,15 +1261,15 @@ async function onDrop(e: DragEvent) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: var(--g-space-4);
   border: 2px dashed var(--el-color-primary);
   border-radius: var(--g-radius);
   background: color-mix(in srgb, var(--el-bg-color) 88%, var(--el-color-primary));
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
   pointer-events: none;
 }
 .sheet-title {
-  padding: 4px 4px 10px;
+  padding: var(--g-space-1) var(--g-space-1) var(--g-space-4);
   font-weight: 600;
   border-bottom: 1px solid var(--g-border);
 }
@@ -1172,8 +1278,8 @@ async function onDrop(e: DragEvent) {
   min-height: 48px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 6px;
+  gap: var(--g-space-5);
+  padding: 0 var(--g-space-2);
   border: none;
   border-bottom: 1px solid var(--el-border-color-lighter);
   background: transparent;
@@ -1190,16 +1296,16 @@ async function onDrop(e: DragEvent) {
 }
 .perm-grid {
   width: 100%;
-  margin-top: 8px;
+  margin-top: var(--g-space-3);
 }
 .perm-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--g-space-1);
 }
 .perm-name {
   width: 56px;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .pv-list {
@@ -1209,23 +1315,23 @@ async function onDrop(e: DragEvent) {
 .pv-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 0;
+  gap: var(--g-space-3);
+  padding: var(--g-space-1) 0;
   border-bottom: 1px solid var(--el-border-color-lighter);
 }
 .pv-name {
   flex: 1;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   word-break: break-all;
 }
 .is-current {
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
 }
 @media (max-width: 767.98px) {
   .row {
     min-height: 56px;
-    padding: 6px 4px;
+    padding: var(--g-space-2) var(--g-space-1);
   }
   .icon {
     min-width: 40px;
@@ -1243,7 +1349,7 @@ async function onDrop(e: DragEvent) {
 
 <style>
 .sftp-drawer .el-drawer__body {
-  padding: 10px 12px;
+  padding: var(--g-space-4) var(--g-space-5);
   display: flex;
   flex-direction: column;
   overflow: hidden;

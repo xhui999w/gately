@@ -2,7 +2,7 @@
 
 Cada capacidad de Gately es un módulo independiente. Cada uno se puede activar, desactivar y configurar por separado, y guarda su configuración en un archivo JSON de texto plano.
 
-Puedes desactivar un módulo completo en «Ajustes → Módulos». Un módulo desactivado sigue cargando su configuración, pero no inicia servicios, no ofrece API de administración (sus endpoints devuelven 403) y se oculta de la interfaz; su configuración se conserva y vuelve a aplicarse cuando lo reactivas. Los módulos de los que dependen otros no se pueden desactivar, y los cambios se aplican tras un reinicio.
+Puedes desactivar un módulo completo en «Ajustes → Módulos». Un módulo desactivado sigue cargando su configuración, pero no inicia servicios, no ofrece API de administración (sus endpoints devuelven 403) y se oculta de la interfaz; su configuración se conserva y vuelve a aplicarse cuando lo reactivas. Los módulos de los que dependen otros no se pueden desactivar, y los cambios se aplican tras un reinicio. Al guardar, si hay módulos recién desactivados, se listan primero y se pide confirmación.
 
 ## Compilación personalizada {#custom-build}
 
@@ -29,5 +29,6 @@ Para los módulos que no se compilaron en una compilación personalizada, sus ar
 | Diagnóstico de red | Ping, traceroute, sondeo de puertos, consultas DNS, prueba de velocidad, escaneo de la red local | [Ver](/es/docs/modules/nettools) |
 | Centro de notificaciones | Envío de eventos por varios canales y reglas | [Ver](/es/docs/modules/notify) |
 | Rendimiento | Tendencias del host, el proceso y los sitios (incluido el tiempo hasta el primer byte), alertas por umbral y duración | [Ver](/es/docs/modules/perf) |
+| Monitorización de disponibilidad | Comprobaciones de disponibilidad HTTP, TCP e ICMP, fallo tras varios intentos, ventanas de mantenimiento y avisos de recuperación | [Ver](/es/docs/modules/uptime) |
 | Copia de seguridad de la configuración | Copias cifradas, política de retención, copia programada y restauración | [Ver](/es/docs/modules/backup) |
 | Archivos y herramientas de operación | WebDAV, FTP, SMB, File Browser, montajes de almacenamiento, Wake-on-LAN, tareas programadas | [Ver](/es/docs/modules/tools) |

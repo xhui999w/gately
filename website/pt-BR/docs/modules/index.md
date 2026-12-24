@@ -2,7 +2,7 @@
 
 Cada recurso do Gately é um módulo independente. Todos podem ser ativados, desativados e configurados individualmente, e cada um salva a sua configuração em um arquivo JSON em texto simples.
 
-Você pode desativar um módulo inteiro em "Configurações → Módulos". Um módulo desativado continua carregando a sua configuração, mas não inicia serviços, não oferece a API de administração (os endpoints dele retornam 403) e fica oculto na interface; a configuração é mantida e volta a valer quando você o ativa de novo. Módulos dos quais outros dependem não podem ser desativados, e as alterações passam a valer depois de reiniciar.
+Você pode desativar um módulo inteiro em "Configurações → Módulos". Um módulo desativado continua carregando a sua configuração, mas não inicia serviços, não oferece a API de administração (os endpoints dele retornam 403) e fica oculto na interface; a configuração é mantida e volta a valer quando você o ativa de novo. Módulos dos quais outros dependem não podem ser desativados, e as alterações passam a valer depois de reiniciar. Ao salvar, se houver módulos recém-desativados, eles são listados primeiro e é pedida uma confirmação.
 
 ## Builds personalizados {#custom-build}
 
@@ -29,5 +29,6 @@ Módulos que não entraram em um build personalizado: os arquivos de configuraç
 | Diagnóstico de rede | Ping, traceroute, sondagem de portas, consulta DNS, teste de velocidade, varredura da rede local | [Ver](/pt-BR/docs/modules/nettools) |
 | Central de notificações | Envio de eventos por vários canais e regras | [Ver](/pt-BR/docs/modules/notify) |
 | Desempenho | Tendências do host, do processo e dos sites (incluindo o tempo até o primeiro byte), alertas por limite e duração | [Ver](/pt-BR/docs/modules/perf) |
+| Monitoramento de disponibilidade | Verificações de disponibilidade HTTP, TCP e ICMP, falha após tentativas consecutivas, janelas de manutenção e avisos de recuperação | [Ver](/pt-BR/docs/modules/uptime) |
 | Backup da configuração | Backups criptografados, política de retenção, backup agendado e restauração | [Ver](/pt-BR/docs/modules/backup) |
 | Arquivos e ferramentas de operação | WebDAV, FTP, SMB, File Browser, montagens de armazenamento, Wake-on-LAN, tarefas agendadas | [Ver](/pt-BR/docs/modules/tools) |

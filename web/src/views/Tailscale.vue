@@ -1,7 +1,7 @@
 <template>
   <div>
     <PageHeader title="Tailscale" doc="modules/tunnels#tailscale" :desc="t('tailscale.desc')" :icon="Network">
-      <ResetConfigButton base="/api/tailscale" :desc="t('components.resetConfig.tailscale')" @done="onReset" />
+      <ResetConfigButton v-if="!isReadonly" base="/api/tailscale" :desc="t('components.resetConfig.tailscale')" @done="onReset" />
     </PageHeader>
 
     <!-- 每个等待登录的实例单独提示；登录链接只返回给有写权限的身份 -->
@@ -18,13 +18,14 @@
         <div class="head-actions">
           <ListTools :gl="gl" size="small" />
           <CompactToggle v-model="compact" size="small" />
-          <el-button type="primary" size="small" :icon="Plus" @click="openEditor()">{{ t('tailscale.addInstance') }}</el-button>
+          <el-button v-if="!isReadonly" type="primary" size="small" :icon="Plus" @click="openEditor()">{{ t('tailscale.addInstance') }}</el-button>
         </div>
       </div>
       <div class="g-card-body">
-        <GroupedList :gl="gl" :error="loadError" @retry="load" :compact="compact" grid :empty-text="t('tailscale.noInstances')" :empty-image-size="60">
+        <ListSkeleton v-if="!loaded" grid :rows="2" />
+        <GroupedList v-else :gl="gl" :error="loadError" @retry="load" :compact="compact" grid :empty-text="t('tailscale.noInstances')" :empty-image-size="60">
           <template #item="{ it, item: v, sorting, bind }">
-            <EntityCard v-bind="bind" :off="!v.enable" :compact="compact || sorting">
+            <EntityCard v-bind="bind" :off="!v.enable" :compact="compact || sorting" :clickable="!sorting" :click-label="t('common.edit')" @open="openEditor(v)">
               <template v-if="sorting" #lead>
                 <SortCheck :gl="gl" :id="it.id" />
               </template>
@@ -46,15 +47,8 @@
                 <SortMoves :gl="gl" :it="it" />
               </template>
               <template v-else #actions>
-                <el-switch :model-value="v.enable" :aria-label="t('common.toggleItem', { name: v.name || '-' })" size="small" @change="(x: boolean | string | number) => toggle(v.key, Boolean(x))" />
-                <el-button text size="small" :icon="RefreshCw" :disabled="!v.enable" @click="restart(v.key)">{{ t('common.restart') }}</el-button>
-                <el-button text size="small" :icon="Pencil" @click="openEditor(v)">{{ t('common.edit') }}</el-button>
-                <el-button text size="small" :icon="CopyPlus" @click="openEditor(v, true)">{{ t('common.duplicate') }}</el-button>
-                <el-popconfirm :title="t('tailscale.confirmDelete')" width="300" @confirm="remove(v.key)">
-                  <template #reference>
-                    <el-button text size="small" type="danger" :icon="Trash2">{{ t('common.delete') }}</el-button>
-                  </template>
-                </el-popconfirm>
+                <el-switch :model-value="v.enable" :disabled="isReadonly" :aria-label="t('common.toggleItem', { name: v.name || '-' })" size="small" @change="(x: boolean | string | number) => toggle(v.key, Boolean(x))" />
+                <RowActions :items="actionsOf(v)" />
               </template>
             </EntityCard>
           </template>
@@ -69,7 +63,7 @@
           <Waypoints :size="16" />{{ st.name }}
           <span v-if="st.peers.length" class="g-card-desc">{{ t('tailscale.peerCount', { count: st.peers.length }) }}</span>
         </div>
-        <el-popconfirm v-if="st.backendState === 'Running'" :title="t('tailscale.confirmLogout')" width="280" @confirm="logout(st.key)">
+        <el-popconfirm v-if="!isReadonly && st.backendState === 'Running'" :title="t('tailscale.confirmLogout')" width="280" @confirm="logout(st.key)">
           <template #reference>
             <el-button size="small" :icon="LogOut">{{ t('tailscale.logout') }}</el-button>
           </template>
@@ -90,47 +84,37 @@
           <el-tag v-for="h in st.health" :key="h" type="warning" size="small">{{ h }}</el-tag>
         </div>
         <TailscaleServe v-if="st.enable" :instance-key="st.key" />
-        <div v-if="st.peers.length" class="peers">
-          <div v-for="p in st.peers" :key="p.dnsName || p.name" class="peer">
-            <StatusBadge :type="p.online ? 'running' : 'off'" :text="p.online ? t('tailscale.online') : t('tailscale.offline')" />
-            <div class="peer-main">
-              <div class="peer-name">
-                {{ p.name }}
-                <el-tag v-if="p.exitNodeOption" size="small" type="info">{{ t('tailscale.exitNode') }}</el-tag>
-                <el-tag v-if="p.routes?.length" size="small" type="info">{{ t('tailscale.subnetRoutes') }}</el-tag>
-              </div>
-              <div class="peer-sub mono">{{ p.ips.join('  ') }}<template v-if="p.routes?.length"> · {{ p.routes.join(', ') }}</template></div>
-            </div>
-            <span class="peer-os">{{ p.os }}</span>
-          </div>
-        </div>
+        <PeerList v-if="st.peers.length">
+          <PeerRow v-for="p in st.peers" :key="p.dnsName || p.name">
+            <template #status><StatusBadge :type="p.online ? 'running' : 'off'" :text="p.online ? t('tailscale.online') : t('tailscale.offline')" /></template>
+            {{ p.name }}
+            <template #tags>
+              <el-tag v-if="p.exitNodeOption" size="small" type="info">{{ t('tailscale.exitNode') }}</el-tag>
+              <el-tag v-if="p.routes?.length" size="small" type="info">{{ t('tailscale.subnetRoutes') }}</el-tag>
+            </template>
+            <template #sub>{{ p.ips.join('  ') }}<template v-if="p.routes?.length"> · {{ p.routes.join(', ') }}</template></template>
+            <template #aside>{{ p.os }}</template>
+          </PeerRow>
+        </PeerList>
       </div>
     </div>
 
-    <div class="g-card">
-      <div class="g-card-head">
-        <div class="g-card-title"><Terminal :size="16" />{{ t('tailscale.program') }}</div>
-        <el-button size="small" :icon="Save" :loading="savingSettings" @click="saveSettings">{{ t('common.save') }}</el-button>
-      </div>
-      <div class="g-card-body">
-        <el-form label-width="130px" :label-position="labelPosition" class="svc-form">
-          <el-form-item :label="t('tailscale.tailscaledPath')"><el-input v-model="program.tailscaledPath" :placeholder="t('tailscale.autoFind')" class="mono" /></el-form-item>
-          <el-form-item :label="t('tailscale.tailscalePath')">
-            <el-input v-model="program.tailscalePath" :placeholder="cliPath || t('tailscale.autoFind')" class="mono" />
-            <div class="form-help">{{ t('tailscale.programHelp') }}</div>
-          </el-form-item>
-        </el-form>
-      </div>
-    </div>
+    <ProgramPathCard :title="t('tailscale.program')" :readonly="isReadonly" :saving="savingSettings" @save="saveSettings">
+      <el-form-item :label="t('tailscale.tailscaledPath')"><el-input v-model="program.tailscaledPath" :placeholder="t('tailscale.autoFind')" class="mono" /></el-form-item>
+      <el-form-item :label="t('tailscale.tailscalePath')">
+        <el-input v-model="program.tailscalePath" :placeholder="cliPath || t('tailscale.autoFind')" class="mono" />
+        <div class="form-help">{{ t('tailscale.programHelp') }}</div>
+      </el-form-item>
+    </ProgramPathCard>
 
-    <ProgramInstall :key="resetCount" base="/api/tailscale" :active-paths="[cliPath]" @changed="load" />
+    <ProgramInstall v-if="!isReadonly" :key="resetCount" base="/api/tailscale" :active-paths="[cliPath]" @changed="load" />
 
-    <LogCard url="/api/tailscale/logs" clearable />
+    <LogCard url="/api/tailscale/logs" :clearable="!isReadonly" />
 
     <!-- 实例编辑 -->
-    <el-dialog v-model="editorVisible" :title="editing.key ? t('tailscale.editInstance') : t('tailscale.addInstance')" width="640px" :fullscreen="isMobile">
+    <el-dialog v-model="editorVisible" :title="isReadonly ? t('viewState.viewItem') : editing.key ? t('tailscale.editInstance') : t('tailscale.addInstance')" width="640px" :fullscreen="isMobile" :before-close="editorGuard.beforeClose">
       <CopyHint :from="copyFrom" secrets />
-      <el-form :model="editing" label-width="130px" :label-position="labelPosition">
+      <el-form :model="editing" label-width="130px" :label-position="labelPosition" :disabled="isReadonly" @submit.prevent>
         <el-form-item :label="t('common.name')"><el-input v-model="editing.name" :placeholder="t('tailscale.namePlaceholder')" /></el-form-item>
         <GroupInput v-model="editing.group" :groups="gl.groupNames.value" />
         <el-form-item :label="t('common.enable')"><el-switch v-model="editing.enable" /></el-form-item>
@@ -141,6 +125,9 @@
         <el-form-item :label="t('tailscale.loginServer')">
           <el-input v-model="editing.loginServer" :placeholder="t('tailscale.loginServerPlaceholder')" />
         </el-form-item>
+        <el-form-item :label="t('common.remark')"><el-input v-model="editing.remark" /></el-form-item>
+
+        <el-divider content-position="left">{{ t('tailscale.networkSection') }}</el-divider>
         <el-form-item :label="t('tailscale.subnetRoutes')">
           <el-input v-model="routesText" :placeholder="t('tailscale.routesPlaceholder')" class="mono" />
           <div class="form-help">{{ t('tailscale.routesHelp') }}</div>
@@ -148,9 +135,6 @@
         <el-form-item :label="t('tailscale.exitNode')"><el-switch v-model="editing.advertiseExitNode" /><span class="help">{{ t('tailscale.exitNodeHelp') }}</span></el-form-item>
         <el-form-item :label="t('tailscale.acceptRoutes')"><el-switch v-model="editing.acceptRoutes" /><span class="help">{{ t('tailscale.acceptRoutesHelp') }}</span></el-form-item>
         <el-form-item :label="t('tailscale.acceptDns')"><el-switch v-model="editing.acceptDns" /><span class="help">{{ t('tailscale.acceptDnsHelp') }}</span></el-form-item>
-        <el-form-item :label="t('tailscale.extraArgs')">
-          <el-input v-model="editing.extraUpArgs" :placeholder="t('tailscale.extraArgsPlaceholder')" class="mono" />
-        </el-form-item>
 
         <el-divider content-position="left">{{ t('tailscale.runMode') }}</el-divider>
         <el-form-item :label="t('tailscale.manageDaemon')">
@@ -177,29 +161,37 @@
             <el-input-number v-model="editing.port" :min="0" :max="65535" controls-position="right" />
             <span class="help">{{ t('tailscale.wgPortHelp') }}</span>
           </el-form-item>
-          <el-form-item :label="t('tailscale.stateDir')">
-            <el-input v-model="editing.stateDir" :placeholder="editingDefaultStateDir || t('tailscale.stateDirPlaceholder')" class="mono" />
-            <div class="form-help">{{ t('tailscale.stateDirHelp') }}</div>
-          </el-form-item>
-          <el-form-item :label="t('tailscale.socket')">
-            <el-input v-model="editing.socket" :placeholder="t('tailscale.socketManagedPlaceholder')" class="mono" />
-          </el-form-item>
-          <el-form-item :label="t('tailscale.daemonArgs')">
-            <el-input v-model="editing.daemonExtraArgs" :placeholder="t('tailscale.daemonArgsPlaceholder')" class="mono" />
-          </el-form-item>
-          <el-form-item :label="t('tailscale.env')">
-            <el-input v-model="editing.daemonEnv" type="textarea" :rows="3" :placeholder="t('tailscale.envPlaceholder')" class="mono" />
-            <div class="form-help">{{ t('tailscale.envHelp') }}</div>
-          </el-form-item>
         </template>
-        <el-form-item v-else :label="t('tailscale.socket')">
-          <el-input v-model="editing.socket" :placeholder="t('tailscale.socketPlaceholder')" class="mono" />
-        </el-form-item>
-        <el-form-item :label="t('common.remark')"><el-input v-model="editing.remark" /></el-form-item>
+
+        <!-- 附加参数、状态目录、控制套接字与环境变量很少需要改，默认收起；改动过时打开编辑框自动展开 -->
+        <AdvancedToggle v-model="adv.open.value" :count="adv.count.value" />
+        <div v-show="adv.open.value">
+          <el-form-item :label="t('tailscale.extraArgs')">
+            <el-input v-model="editing.extraUpArgs" :placeholder="t('tailscale.extraArgsPlaceholder')" class="mono" />
+          </el-form-item>
+          <template v-if="editing.manageDaemon">
+            <el-form-item :label="t('tailscale.stateDir')">
+              <el-input v-model="editing.stateDir" :placeholder="editingDefaultStateDir || t('tailscale.stateDirPlaceholder')" class="mono" />
+              <div class="form-help">{{ t('tailscale.stateDirHelp') }}</div>
+            </el-form-item>
+            <el-form-item :label="t('tailscale.socket')">
+              <el-input v-model="editing.socket" :placeholder="t('tailscale.socketManagedPlaceholder')" class="mono" />
+            </el-form-item>
+            <el-form-item :label="t('tailscale.daemonArgs')">
+              <el-input v-model="editing.daemonExtraArgs" :placeholder="t('tailscale.daemonArgsPlaceholder')" class="mono" />
+            </el-form-item>
+            <el-form-item :label="t('tailscale.env')">
+              <el-input v-model="editing.daemonEnv" type="textarea" :rows="3" :placeholder="t('tailscale.envPlaceholder')" class="mono" />
+              <div class="form-help">{{ t('tailscale.envHelp') }}</div>
+            </el-form-item>
+          </template>
+          <el-form-item v-else :label="t('tailscale.socket')">
+            <el-input v-model="editing.socket" :placeholder="t('tailscale.socketPlaceholder')" class="mono" />
+          </el-form-item>
+        </div>
       </el-form>
       <template #footer>
-        <el-button @click="editorVisible = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" :loading="saving" @click="save">{{ t('common.save') }}</el-button>
+        <EditFooter :saving="saving" @cancel="editorGuard.close()" @save="save" />
       </template>
     </el-dialog>
   </div>
@@ -209,8 +201,11 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
-import { CopyPlus, LogOut, Network, Pencil, Plus, RefreshCw, Save, Terminal, Trash2, Waypoints } from 'lucide-vue-next'
+import { LogOut, Network, Plus, Waypoints } from 'lucide-vue-next'
 import { api, errorText } from '../api'
+import { isReadonly } from '../nav'
+import EditFooter from '../components/EditFooter.vue'
+import { useEditGuard } from '../composables/useEditGuard'
 import SecretInput from '../components/SecretInput.vue'
 import { secretOf } from '../secrets'
 import CopyHint from '../components/CopyHint.vue'
@@ -234,6 +229,14 @@ import TailscaleServe from '../components/TailscaleServe.vue'
 import ProgramInstall from '../components/ProgramInstall.vue'
 import ResetConfigButton from '../components/ResetConfigButton.vue'
 import { useFormLayout } from '../composables/useIsMobile'
+import ListSkeleton from '../components/ListSkeleton.vue'
+import RowActions from '../components/RowActions.vue'
+import PeerList from '../components/PeerList.vue'
+import PeerRow from '../components/PeerRow.vue'
+import ProgramPathCard from '../components/ProgramPathCard.vue'
+import { useInstanceActions } from '../composables/useInstanceActions'
+import AdvancedToggle from '../components/AdvancedToggle.vue'
+import { useAdvancedFields } from '../composables/useAdvancedFields'
 import { useListText, splitCommasOrSpaces } from '../composables/useListText'
 import { usePolling } from '../composables/usePolling'
 
@@ -309,6 +312,8 @@ interface SettingsView {
 const { t } = useI18n()
 // 列表最近一次加载失败的原因，空为成功；接口出错时列表显示错误而不是空状态
 const loadError = ref('')
+// 首次加载完成前显示骨架屏，避免先闪出空状态
+const loaded = ref(false)
 const { isMobile, labelPosition } = useFormLayout()
 
 const instances = ref<InstanceView[]>([])
@@ -383,6 +388,8 @@ async function load() {
     loadError.value = ''
   } catch (e) {
     loadError.value = errorText(e)
+  } finally {
+    loaded.value = true
   }
 }
 
@@ -416,6 +423,16 @@ async function saveSettings() {
 
 const editorVisible = ref(false)
 const editing = ref<Instance>(emptyInstance())
+// 编辑弹窗的未保存保护：Esc、遮罩、关闭按钮、路由离开、刷新与搜索跳转都会先询问；只读查看不保护
+// 保存的内容都在 editing 中（routesText 读写 editing.advertiseRoutes）；editingDefaultStateDir 只用于占位提示，不参与比较
+// 高级设置：附加参数、状态目录、控制套接字、守护进程参数与环境变量，与默认值不同时计数并自动展开
+const adv = useAdvancedFields(() => {
+  const e = editing.value
+  return [e.extraUpArgs?.trim(), e.manageDaemon && e.stateDir?.trim(), e.socket?.trim(), e.manageDaemon && e.daemonExtraArgs?.trim(), e.manageDaemon && e.daemonEnv?.trim()]
+})
+// 卡片操作：重启、编辑、复制、删除；只读账号只能查看
+const { actionsOf } = useInstanceActions<InstanceView>({ module: 'tailscale', restart, edit: openEditor, remove, confirmDelete: t('tailscale.confirmDelete') })
+const editorGuard = useEditGuard({ visible: editorVisible, value: () => editing.value, disabled: () => isReadonly.value })
 // editingDefaultStateDir 为正在编辑的实例留空状态目录时使用的目录，新增时为空（key 由服务端分配）
 const editingDefaultStateDir = ref('')
 // 复制实例时的模板，普通新增与编辑时为 null；查看密钥明文时复制取自模板
@@ -484,6 +501,7 @@ function openEditor(v?: InstanceView, copy = false) {
     }
     editingDefaultStateDir.value = ''
   }
+  adv.reset()
   editorVisible.value = true
 }
 
@@ -577,70 +595,29 @@ onMounted(() => {
   color: var(--el-color-warning);
 }
 .block-gap {
-  margin-bottom: 16px;
+  margin-bottom: var(--g-space-6);
 }
 .auth-link {
   font-weight: 500;
 }
-.svc-form {
-  max-width: 640px;
-}
-.svc-form .el-form-item:last-child {
-  margin-bottom: 0;
-}
 .head-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--g-space-3);
   flex-wrap: wrap;
 }
 .info-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 14px;
+  gap: var(--g-space-5);
 }
 .health {
-  margin-top: 12px;
+  margin-top: var(--g-space-5);
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-}
-.peers {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 12px;
-}
-.peer {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--g-border);
-}
-.peer:last-child {
-  border-bottom: none;
-}
-.peer-main {
-  flex: 1;
-  min-width: 0;
-}
-.peer-name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 500;
-}
-.peer-sub {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  overflow-wrap: anywhere;
-}
-.peer-os {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
+  gap: var(--g-space-2);
 }
 .socks-warn {
-  margin-top: 6px;
+  margin-top: var(--g-space-2);
 }
 </style>

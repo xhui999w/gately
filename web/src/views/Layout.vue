@@ -73,43 +73,55 @@
           <SecurityBanner v-if="role === 'admin' && !passwordIssue" :status="secStatus" :level="bannerKind" @fix="goFix" @snooze="snoozeBanner" @ack="confirmSecurityAck(t)" />
           <!-- 批量修改中：修改已保存但暂缓生效，改好后一起生效 -->
           <HoldBanner v-if="role === 'admin'" />
+          <!-- 只读账号：说明可以浏览和搜索、不能修改 -->
+          <ReadonlyBanner />
           <!-- 自动检查发现新版本或当前版本受安全问题影响时提示 -->
           <UpdateBanner :is-admin="role === 'admin'" />
           <!-- 赞助提示只在概览页显示，规则见 sponsorBanner.ts -->
           <SponsorBanner v-if="role === 'admin' && route.name === 'overview'" />
         </div>
         <!-- pageKey 只在命令面板跳到当前页面并带新参数时变化，让只在挂载时读取参数的页面重新挂载 -->
-        <router-view v-slot="{ Component }">
-          <component :is="Component" :key="pageKey" />
-        </router-view>
+        <!-- 页面切换时新页面轻量淡入（只动 opacity/transform，不等待旧页面离开，见 onRouteEnter） -->
+        <div ref="pageEl" class="page-view" @animationend="onPageAnimEnd">
+          <router-view v-slot="{ Component }">
+            <component :is="Component" :key="pageKey" />
+          </router-view>
+        </div>
       </main>
     </div>
     <!-- 全局搜索（命令面板） -->
-    <CommandPalette v-model="paletteOpen" />
+    <CommandPalette v-if="used.palette" v-model="paletteOpen" />
     <!-- 首次使用引导的接口只对管理员开放，读取到角色后才挂载 -->
     <Onboarding v-if="sessionRole === 'admin' && !passwordIssue" />
     <!-- 默认密码或强度不足的密码：必须先修改，对话框无法关闭 -->
-    <InstallAppDialog v-model="installOpen" :guide="installGuideMode" />
+    <InstallAppDialog v-if="used.install" v-model="installOpen" :guide="installGuideMode" />
     <ForcePasswordDialog v-if="role === 'admin' && passwordIssue" :issue="passwordIssue" :username="username" @done="afterPasswordFixed" />
     <!-- 保存可能切断访问路径的配置后，确认不了时倒计时提示，超时服务端自动回滚 -->
     <ConfigConfirmDialog v-if="role === 'admin'" />
     <!-- 保存前提醒：修改会影响当前访问管理界面经过的转发 -->
-    <AccessRiskDialog v-if="role === 'admin'" />
+    <AccessRiskDialog v-if="role === 'admin' && used.risk" />
+    <!-- 删除或停用前的影响确认、恢复备份与回滚历史版本前的变更说明 -->
+    <ImpactDialog v-if="role === 'admin' && used.impact" />
+    <RestorePreview v-if="role === 'admin' && used.restore" />
+    <!-- 对象日志：各模块对象的「更多 → 日志」共用，第一次打开时才加载 -->
+    <ObjectLogDialog v-if="used.objectLogs" />
   </div>
 </template>
 
 <script setup lang="ts">
 import Onboarding from '../components/Onboarding.vue'
+import { objectLogs } from '../objectLogs'
 import DemoBanner from '../components/DemoBanner.vue'
 import UpdateBanner from '../components/UpdateBanner.vue'
 import SponsorBanner from '../components/SponsorBanner.vue'
 import SecurityBanner from '../components/SecurityBanner.vue'
-import ForcePasswordDialog from '../components/ForcePasswordDialog.vue'
 import ConfigConfirmDialog from '../components/ConfigConfirmDialog.vue'
-import AccessRiskDialog from '../components/AccessRiskDialog.vue'
+import { riskPrompt } from '../accessPath'
+import { impactState } from '../composables/useImpactConfirm'
+import { changePreview } from '../changePreview'
 import HoldBanner from '../components/HoldBanner.vue'
 import { loadConfirmStatus } from '../configConfirm'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -119,17 +131,57 @@ import { api } from '../api'
 import { bannerLevel, fixTarget, SEC_SNOOZE_KEY, SEC_SNOOZE_MS, snoozeKey } from '../security'
 import { confirmSecurityAck, loadSecurity, securityStatus as secStatus } from '../composables/useSecurity'
 import SideNav from '../components/SideNav.vue'
-import CommandPalette from '../components/CommandPalette.vue'
 import { isPaletteShortcut, pageKey, paletteOpen } from '../composables/usePalette'
 import AppLogo from '../components/AppLogo.vue'
 import ThemePicker from '../components/ThemePicker.vue'
 import LocaleSwitcher from '../components/LocaleSwitcher.vue'
-import InstallAppDialog from '../components/InstallAppDialog.vue'
 import { currentGuide, promptInstall, pwaState, type InstallGuide } from '../pwa'
-import { absentModules, disabledModules, fallbackPath, groupByPath, pathEnabled, sessionRole } from '../nav'
+import ReadonlyBanner from '../components/ReadonlyBanner.vue'
+import { instanceName } from '../instanceName'
+import { absentModules, disabledModules, fallbackPath, groupByPath, pathEnabled, sessionRole, sessionUser } from '../nav'
 import { useIsMobile } from '../composables/useIsMobile'
 import { useScrollLock } from '../composables/useScrollLock'
 import { syncThemeFromServer } from '../composables/useTheme'
+
+// 只在需要时才出现的对话框按需加载：代码不进外壳 chunk，第一次打开时才下载并挂载，之后保持挂载（保留关闭动画与内部状态）。
+// 强制改密只在密码有问题时出现；其余由全局状态触发
+const CommandPalette = defineAsyncComponent(() => import('../components/CommandPalette.vue'))
+const InstallAppDialog = defineAsyncComponent(() => import('../components/InstallAppDialog.vue'))
+const ForcePasswordDialog = defineAsyncComponent(() => import('../components/ForcePasswordDialog.vue'))
+const AccessRiskDialog = defineAsyncComponent(() => import('../components/AccessRiskDialog.vue'))
+const ImpactDialog = defineAsyncComponent(() => import('../components/ImpactDialog.vue'))
+const RestorePreview = defineAsyncComponent(() => import('../components/RestorePreview.vue'))
+const ObjectLogDialog = defineAsyncComponent(() => import('../components/ObjectLogDialog.vue'))
+const used = reactive({ palette: false, install: false, risk: false, impact: false, restore: false, objectLogs: false })
+// markUsed 在状态第一次变为打开时记下，对应对话框从此挂载
+function markUsed(key: keyof typeof used, open: () => boolean) {
+  watch(
+    open,
+    (v) => {
+      if (v) {
+        used[key] = true
+      }
+    },
+    { immediate: true },
+  )
+}
+markUsed('palette', () => paletteOpen.value)
+// 命令面板里的 router.afterEach 负责记录最近访问、跳到登录页时清除本用户记录，
+// 必须在会话一开始就挂载：首屏渲染完、浏览器空闲时提前挂载（对话框保持关闭），代码仍不进 Layout 块
+onMounted(() => {
+  const mount = () => {
+    used.palette = true
+  }
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(mount, { timeout: 3000 })
+  } else {
+    window.setTimeout(mount, 1000)
+  }
+})
+markUsed('risk', () => riskPrompt.visible)
+markUsed('impact', () => impactState.visible)
+markUsed('restore', () => changePreview.visible)
+markUsed('objectLogs', () => objectLogs.visible)
 
 const route = useRoute()
 const { t, locale } = useI18n()
@@ -173,16 +225,36 @@ function toggleCollapse() {
   localStorage.setItem('gately-collapsed', collapsed.value ? '1' : '0')
 }
 
-// 切换页面时关闭移动端抽屉
+// 切换页面时关闭移动端抽屉，并让新页面淡入
+const pageEl = ref<HTMLElement>()
 watch(
   () => route.path,
   () => {
     drawer.value = false
+    replayPageEnter()
   },
 )
 
+// replayPageEnter 重新播放页面进入动画：去掉类名、强制一次重排再加回，动画结束后移除类名，
+// 不留下 transform（否则页面里 position: fixed 的元素会以容器为参照）；系统要求减少动态效果时动画时长为 0
+function replayPageEnter() {
+  const el = pageEl.value
+  if (!el) {
+    return
+  }
+  el.classList.remove('is-entering')
+  void el.offsetWidth
+  el.classList.add('is-entering')
+}
+function onPageAnimEnd(e: AnimationEvent) {
+  if (e.target === pageEl.value) {
+    pageEl.value?.classList.remove('is-entering')
+  }
+}
+
 // 安装为应用：浏览器能直接弹出安装确认时直接弹出，否则打开按平台说明的引导
 const installOpen = ref(false)
+markUsed('install', () => installOpen.value)
 const installGuideMode = ref<InstallGuide>('menu')
 async function installApp() {
   const guide = currentGuide()
@@ -275,10 +347,12 @@ onBeforeUnmount(() => {
 
 // 读取会话信息；强制修改密码完成后也会再调用，刷新密码状态
 async function loadSession() {
-  const s = await api.get<{ username: string; role?: string; disabledModules?: string[]; absentModules?: string[]; passwordIssue?: '' | 'default' | 'weak' }>('/api/session')
+  const s = await api.get<{ username: string; role?: string; disabledModules?: string[]; absentModules?: string[]; passwordIssue?: '' | 'default' | 'weak'; serverName?: string }>('/api/session')
   username.value = s.username
   role.value = s.role ?? 'admin'
   sessionRole.value = role.value
+  sessionUser.value = s.username
+  instanceName.value = s.serverName ?? ''
   passwordIssue.value = s.passwordIssue ?? ''
   disabledModules.value = s.disabledModules ?? []
   absentModules.value = s.absentModules ?? []
@@ -324,7 +398,7 @@ onMounted(async () => {
   width: var(--aside-w);
   border-right: 1px solid var(--g-border);
   background: var(--g-sidebar-bg);
-  transition: width 0.2s ease;
+  transition: width var(--g-dur) var(--g-ease);
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -345,13 +419,20 @@ onMounted(async () => {
   justify-content: center;
 }
 .collapse-btn:hover {
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
+  background: var(--g-hover-bg);
+}
+.collapse-btn:focus-visible,
+.icon-btn:focus-visible,
+.user-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--g-focus-ring);
 }
 .main {
   flex: 1;
   min-width: 0;
   margin-left: var(--aside-w);
-  transition: margin-left 0.2s ease;
+  transition: margin-left var(--g-dur) var(--g-ease);
   display: flex;
   flex-direction: column;
 }
@@ -363,8 +444,8 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 0 20px;
+  gap: var(--g-space-5);
+  padding: 0 var(--g-space-7);
   border-bottom: 1px solid var(--g-border);
   background: var(--g-header-bg);
   backdrop-filter: saturate(180%) blur(10px);
@@ -374,7 +455,7 @@ onMounted(async () => {
 .header-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--g-space-3);
   min-width: 0;
 }
 /* 右侧按钮不压缩，空间不足时由左侧页面名省略显示 */
@@ -382,7 +463,7 @@ onMounted(async () => {
   flex-shrink: 0;
 }
 .crumb {
-  font-size: 14px;
+  font-size: var(--g-fs-md);
   color: var(--el-text-color-secondary);
   white-space: nowrap;
 }
@@ -392,7 +473,7 @@ onMounted(async () => {
 }
 .header-title {
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--g-fs-base);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -400,7 +481,7 @@ onMounted(async () => {
 .icon-btn {
   width: 40px;
   height: 40px;
-  border-radius: 8px;
+  border-radius: var(--g-radius-sm);
   border: none;
   background: transparent;
   color: var(--el-text-color-regular);
@@ -408,6 +489,7 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: background-color var(--g-dur-fast) var(--g-ease), color var(--g-dur-fast) var(--g-ease);
 }
 .icon-btn:hover {
   background: var(--el-fill-color-light);
@@ -416,30 +498,32 @@ onMounted(async () => {
 .user-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--g-space-3);
   height: 40px;
-  padding: 0 8px 0 4px;
-  border-radius: 18px;
+  padding: 0 var(--g-space-3) 0 var(--g-space-1);
+  border-radius: var(--g-radius-pill);
   border: 1px solid var(--g-border);
   background: var(--el-bg-color);
   color: var(--el-text-color-primary);
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--g-fs-md);
+  transition: border-color var(--g-dur-fast) var(--g-ease), background-color var(--g-dur-fast) var(--g-ease);
 }
 .user-btn:hover {
   border-color: var(--el-border-color);
+  background: var(--g-hover-bg);
 }
 .avatar {
   width: 28px;
   height: 28px;
   border-radius: 50%;
   background: var(--el-color-primary);
-  color: #fff;
+  color: var(--g-on-primary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--g-fs-md);
 }
 .user-name {
   max-width: 120px;
@@ -452,10 +536,10 @@ onMounted(async () => {
   top: 8px;
   left: 8px;
   z-index: 3000;
-  padding: 8px 14px;
-  border-radius: 6px;
-  font-size: 14px;
-  color: #fff;
+  padding: var(--g-space-3) var(--g-space-5);
+  border-radius: var(--g-radius-xs);
+  font-size: var(--g-fs-base);
+  color: var(--g-on-primary);
   background: var(--el-color-primary);
   text-decoration: none;
   transform: translateY(-200%);
@@ -479,12 +563,26 @@ onMounted(async () => {
 .top-banners {
   display: flow-root;
 }
+/* 页面进入动画：短距离上移淡入，结束后移除类名；减少动态效果时由全局规则把时长压到接近 0 */
+.page-view.is-entering {
+  animation: g-page-in var(--g-dur) var(--g-ease);
+}
+@keyframes g-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--g-space-1));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 @media (max-width: 767.98px) {
   .main {
     margin-left: 0;
   }
   .header {
-    padding: 0 8px 0 4px;
+    padding: 0 var(--g-space-3) 0 var(--g-space-1);
   }
 }
 </style>

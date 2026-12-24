@@ -7,6 +7,18 @@ description: Release-Ankündigungen und Versionshinweise zu jeder Gately-Version
 
 Unten stehen die Ankündigungen zu wichtigen Releases. Alle Änderungen und Downloads jeder Version finden Sie unter [GitHub Releases](https://github.com/wangwanjie/gately/releases).
 
+## [v0.8.0](/de/news/v0.8.0)
+
+23. Dezember 2026 · Laufzeitprotokolle grundlegend überarbeitet: Kontext, modulübergreifende Ansicht und Export, geschwärztes Teilen, temporäres Debugging und Objektprotokolle; Docker und Web-Terminal neu gestaltet, mit zuverlässigerer Eingabe am Handy; die Verwaltungsoberfläche insgesamt verfeinert, mit weniger Speicherbedarf und kleinerer Programmdatei.
+
+## [v0.7.9](/de/news/v0.7.9)
+
+20. Dezember 2026 · Neues Modul Verfügbarkeitsüberwachung und Störungs-Zeitleiste; die Site-Prüfung untersucht Domain, Zertifikat, Backends und Authentifizierung mit einem Klick; Route testen für Anfragen; vor dem Löschen, Deaktivieren oder Wiederherstellen von Konfiguration werden Verweise und Auswirkungen aufgelistet; Bearbeitungsdialoge schützen vor verlorenen Änderungen, und schreibgeschützte Konten können die gesamte Konfiguration ansehen; Listen auf dem Handy, Stapelaktionen und globale Suche sind einfacher zu bedienen.
+
+## [v0.7.8](/de/news/v0.7.8)
+
+19. Dezember 2026 · Eingebautes WireGuard-Modul für Overlay-Netze; DDNS kann den Cloudflare-Proxy-Status pro Eintrag festlegen; neuer Benachrichtigungskanal WPush; automatisches Öffnen der fnOS-Systemfirewall; GeoIP zeigt chinesische Namen für Provinzen und Städte; Administratoren, die über die übersprungene Authentifizierung der Verwaltung kommen, gelten als angemeldete Benutzer; Auth-Benutzer werden ein Tab der Seite Web-Dienste, und Docker-Aufgaben lassen sich wieder abbrechen.
+
 ## [v0.7.7](/de/news/v0.7.7)
 
 14. Dezember 2026 · Tailscale-Instanzen können Serve- / Funnel-Regeln verwalten; DDNS kann die IPv6-Adresse eines LAN-Geräts aus den DHCPv6-Leases unter OpenWrt übernehmen; der Webdienst erhält globale LAN-Bereiche; Wake-on-LAN unterstützt ICMP-Erreichbarkeitsprüfungen; die Seiten Docker und Speicher sind bequemer zu bedienen; behebt Sicherheitsprobleme wie die unbegrenzte Zahl der STUN-UDP-Sitzungen sowie den nft-Absturz unter Docker 29, doppelte Rückrufe der Drittanbieter-Anmeldung und mehr.

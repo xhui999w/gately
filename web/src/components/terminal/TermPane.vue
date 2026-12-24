@@ -22,7 +22,11 @@
     </div>
     <div v-if="status === 'reconnecting' || status === 'connecting' || status === 'closed' || status === 'ended'" class="term-badge" :class="status">
       <template v-if="status === 'connecting'">{{ t('terminal.pane.connecting') }}</template>
-      <template v-else-if="status === 'reconnecting'">{{ t('terminal.pane.reconnecting', { count: attempts }) }}</template>
+      <!-- 重连中就地显示次数，并可立即重试，不必等退避计时 -->
+      <template v-else-if="status === 'reconnecting'">
+        <span>{{ t('terminal.pane.reconnecting', { count: attempts }) }}</span>
+        <button class="badge-btn" @click="reconnect">{{ t('terminal.pane.retryNow') }}</button>
+      </template>
       <template v-else>
         <span>{{ status === 'ended' ? t('terminal.pane.ended') : t('terminal.pane.closed') }}</span>
         <button v-if="status === 'closed'" class="badge-btn" @click="reconnect">{{ t('terminal.pane.reconnect') }}</button>
@@ -49,6 +53,7 @@ import { ensureAccess, isCancel } from './security'
 import { ctrlChar, keySequence, type KeyName } from './terminalKeys'
 import { findTheme } from './themes'
 import { FONT_MAX, FONT_MIN } from './prefs'
+import { attachAndroidImeFix } from './androidIme'
 import type { PaneStatus } from './types'
 
 const { t } = useI18n()
@@ -91,6 +96,8 @@ let search: SearchAddon | undefined
 let ws: WebSocket | undefined
 let observer: ResizeObserver | undefined
 let sid = props.sessionId ?? ''
+// attachGen 为成功附着的次数（每收到一次会话确认加一）：发送前后比对，重连或新建后不把旧目标的输入补发过去
+let attachGen = 0
 let ended = false
 let disposed = false
 let generation = 0
@@ -213,6 +220,7 @@ function onControl(raw: string) {
       needReset = false
     }
     sid = m.d
+    attachGen++
     attempts.value = 0
     emit('session', sid)
     setStatus('connected')
@@ -462,6 +470,8 @@ function onTouchCancel() {
 }
 
 let lastDataAt = 0
+// 解除 Android 输入法去重监听
+let detachAndroidIme: () => void = () => undefined
 let lastData = ''
 
 // iOS 第三方键盘（如搜狗英文模式）常以 keyCode=229 且无 composition 事件的方式提交字符，
@@ -525,6 +535,8 @@ onMounted(() => {
     sendInput(applyModifiers(d))
   })
   setupIOSImeFallback()
+  // Android 输入法同一任务周期内的连续按键会被 xterm 重复发送，这里接管去重
+  detachAndroidIme = attachAndroidImeFix(term)
   term.onResize(({ cols, rows }) => sendJSON({ t: 'r', c: cols, r: rows }))
 
   observer = new ResizeObserver(() => doFit())
@@ -585,6 +597,7 @@ onBeforeUnmount(() => {
   el?.removeEventListener('touchend', onTouchEnd, { capture: true })
   el?.removeEventListener('touchcancel', onTouchCancel, { capture: true })
   ws?.close()
+  detachAndroidIme()
   term?.dispose()
   if (fitFrame) {
     cancelAnimationFrame(fitFrame)
@@ -910,7 +923,12 @@ function clearSearch() {
   term?.clearSelection()
 }
 
-defineExpose({ focus, refit, getSelection, getScreenText, paste, bracketedPaste, selectScreen, exitSelect, clear, findNext, findPrev, clearSearch, sendKey, sendText, sendInput, reconnect, restart })
+// connGen 返回当前的附着代次
+function connGen(): number {
+  return attachGen
+}
+
+defineExpose({ connGen, focus, refit, getSelection, getScreenText, paste, bracketedPaste, selectScreen, exitSelect, clear, findNext, findPrev, clearSearch, sendKey, sendText, sendInput, reconnect, restart })
 </script>
 
 <style scoped>
@@ -918,7 +936,7 @@ defineExpose({ focus, refit, getSelection, getScreenText, paste, bracketedPaste,
   position: relative;
   height: 100%;
   width: 100%;
-  padding: 6px 0 6px 8px;
+  padding: var(--g-space-2) 0 var(--g-space-2) var(--g-space-3);
   box-sizing: border-box;
   overflow: hidden;
   /* 单指拖动由脚本接管为回滚，避免浏览器自带的页面滚动 */
@@ -964,9 +982,9 @@ defineExpose({ focus, refit, getSelection, getScreenText, paste, bracketedPaste,
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px;
-  border-radius: 12px;
+  gap: var(--g-space-2);
+  padding: var(--g-space-2);
+  border-radius: var(--g-radius);
   background: var(--el-bg-color-overlay);
   box-shadow: var(--el-box-shadow-light);
   user-select: none;
@@ -975,15 +993,15 @@ defineExpose({ focus, refit, getSelection, getScreenText, paste, bracketedPaste,
 .sel-btn {
   flex: 0 0 auto;
   height: 36px;
-  padding: 0 10px;
+  padding: 0 var(--g-space-4);
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--g-space-1);
   border: 1px solid var(--g-border);
-  border-radius: 8px;
+  border-radius: var(--g-radius-sm);
   background: var(--el-fill-color-light);
   color: var(--el-text-color-primary);
-  font-size: 13px;
+  font-size: var(--g-fs-md);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -993,7 +1011,7 @@ defineExpose({ focus, refit, getSelection, getScreenText, paste, bracketedPaste,
   color: #fff;
 }
 .sel-btn.icon {
-  padding: 0 8px;
+  padding: 0 var(--g-space-3);
 }
 .sel-btn :deep(svg) {
   pointer-events: none;
@@ -1005,10 +1023,10 @@ defineExpose({ focus, refit, getSelection, getScreenText, paste, bracketedPaste,
   z-index: 3;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 10px;
+  gap: var(--g-space-3);
+  padding: var(--g-space-1) var(--g-space-4);
   border-radius: 14px;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: #fff;
   background: rgba(0, 0, 0, 0.7);
 }
@@ -1018,12 +1036,12 @@ defineExpose({ focus, refit, getSelection, getScreenText, paste, bracketedPaste,
 }
 .badge-btn {
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--g-space-4);
   border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 12px;
+  border-radius: var(--g-radius);
   background: transparent;
   color: #fff;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   cursor: pointer;
 }
 </style>

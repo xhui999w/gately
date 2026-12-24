@@ -163,37 +163,37 @@ onMounted(async () => {
 .head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--g-space-5);
 }
 .head-icon {
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
   flex-shrink: 0;
 }
 .title {
-  font-size: 17px;
+  font-size: var(--g-fs-lg);
   font-weight: 600;
 }
 .sub {
-  margin-top: 2px;
-  font-size: 13px;
+  margin-top: var(--g-space-0);
+  font-size: var(--g-fs-md);
   color: var(--el-text-color-secondary);
 }
 .scenes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--g-space-4);
 }
 .scene {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 12px;
+  gap: var(--g-space-4);
+  padding: var(--g-space-5);
   text-align: left;
   font: inherit;
   color: inherit;
   cursor: pointer;
   border: 1px solid var(--el-border-color);
-  border-radius: 10px;
+  border-radius: var(--g-radius);
   background: var(--el-bg-color);
   transition:
     border-color 0.15s,
@@ -217,11 +217,11 @@ onMounted(async () => {
   height: 36px;
   flex-shrink: 0;
   border-radius: 9px;
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
   background: var(--el-color-primary-light-9);
 }
 .scene.on .sc-icon {
-  color: #fff;
+  color: var(--g-on-primary);
   background: var(--el-color-primary);
 }
 .sc-text {
@@ -231,12 +231,12 @@ onMounted(async () => {
   min-width: 0;
 }
 .sc-title {
-  font-size: 14px;
+  font-size: var(--g-fs-base);
   font-weight: 600;
 }
 .sc-desc {
-  margin-top: 3px;
-  font-size: 12px;
+  margin-top: var(--g-space-0);
+  font-size: var(--g-fs-sm);
   line-height: 1.5;
   color: var(--el-text-color-secondary);
 }
@@ -248,15 +248,15 @@ onMounted(async () => {
   flex-shrink: 0;
   border-radius: 50%;
   border: 1px solid var(--el-border-color);
-  color: #fff;
+  color: var(--g-on-primary);
 }
 .scene.on .sc-check {
   border-color: var(--el-color-primary);
   background: var(--el-color-primary);
 }
 .hint {
-  margin-top: 12px;
-  font-size: 12px;
+  margin-top: var(--g-space-5);
+  font-size: var(--g-fs-sm);
   line-height: 1.6;
   color: var(--el-text-color-secondary);
 }
@@ -265,7 +265,7 @@ onMounted(async () => {
     grid-template-columns: 1fr;
   }
   .scene {
-    padding: 10px 12px;
+    padding: var(--g-space-4) var(--g-space-5);
   }
 }
 </style>

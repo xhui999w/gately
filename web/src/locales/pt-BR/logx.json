@@ -1,0 +1,360 @@
+{
+  "levelLabel": "Nível de log",
+  "rangeLabel": "Período",
+  "boundary": {
+    "start": "A partir de agora",
+    "startTip": "Mostra apenas os logs novos a partir deste momento, útil para testar de novo após mudar a configuração. O histórico permanece intacto e pode ser exibido de volta a qualquer momento",
+    "active": "Somente após {time}",
+    "reset": "A origem dos logs foi redefinida (reinício do serviço); a exibição passou a ser por horário",
+    "showHistory": "Mostrar histórico",
+    "unsupported": "A versão atual do backend não oferece suporte à visualização por limite"
+  },
+  "more": {
+    "exportCsv": "Exportar CSV (planilha)",
+    "exportJsonl": "Exportar JSON Lines",
+    "exportTxt": "Exportar texto simples",
+    "copyView": "Copiar os logs exibidos"
+  },
+  "marker": {
+    "add": "Inserir separador de teste",
+    "default": "Teste {n} · {time}",
+    "rename": "Renomear separador",
+    "renamePrompt": "Nome do separador (salvo apenas nesta visualização)",
+    "renameInvalid": "Digite de 1 a 80 caracteres",
+    "remove": "Remover separador"
+  },
+  "density": {
+    "comfortable": "Confortável",
+    "compact": "Compacto",
+    "raw": "Texto bruto",
+    "requests": "Tabela de requisições"
+  },
+  "view": {
+    "wrap": "Quebra de linha",
+    "ms": "Mostrar milissegundos",
+    "merge": "Mesclar duplicados adjacentes"
+  },
+  "clear": {
+    "menu": "Limpar todos os logs de {module}",
+    "title": "Limpar todos os logs de {module}",
+    "body": "Os logs de todos os objetos de {module} serão excluídos, incluindo registros na memória, histórico em disco e arquivos.",
+    "bodyWeb": "Os logs de todos os listeners e sites do serviço Web serão excluídos, incluindo registros na memória, histórico em disco e arquivos.",
+    "note": "Os filtros atuais servem apenas para consulta e não afetam o escopo da exclusão. Esta ação não pode ser desfeita.",
+    "failed": "Falha ao limpar: {error}. Os logs permanecem como estavam; você pode tentar de novo.",
+    "confirm": "Limpar todos os logs",
+    "done": "Todos os logs de {module} foram limpos"
+  },
+  "live": {
+    "live": "Ao vivo",
+    "browsing": "Navegando",
+    "paused": "Pausado",
+    "pausedCount": "Pausado · {n} logs novos",
+    "pausedOverflow": "Pausado · mais de {n} logs novos",
+    "history": "Consulta do histórico",
+    "error": "Falha na atualização",
+    "loading": "Carregando",
+    "pauseTip": "Pausar: congela o conteúdo atual e guarda os logs novos",
+    "resumeTip": "Retomar atualização ao vivo",
+    "failed": "Falha na atualização; exibindo os dados de {time}: {error}",
+    "sourceReset": "A origem dos logs foi redefinida (reinício do serviço ou retrocesso da sequência) e recarregada"
+  },
+  "select": {
+    "count": "{n} selecionados",
+    "copy": "Copiar seleção",
+    "clear": "Limpar seleção",
+    "copyContext": "Copiar com 5 linhas de contexto",
+    "redacted": "Copiar ocultando dados…"
+  },
+  "empty": {
+    "loading": "Carregando…",
+    "forbidden": "Sem permissão para ver os logs deste módulo",
+    "error": "Falha ao carregar",
+    "boundary": "Ainda não há logs novos após {time}; aguardando…"
+  },
+  "gap": {
+    "text": "Há logs não carregados aqui",
+    "load": "Carregar"
+  },
+  "group": {
+    "expand": "Expandir",
+    "collapse": "Recolher estes {n} logs idênticos",
+    "copyOne": "Copiar um",
+    "copyAll": "Copiar o grupo"
+  },
+  "row": {
+    "expand": "Expandir tudo ({n} caracteres)",
+    "collapse": "Recolher",
+    "stack": "Stack",
+    "copy": "Copiar",
+    "detail": "Detalhes"
+  },
+  "level": {
+    "debug": "Depuração",
+    "info": "Informação",
+    "warn": "Aviso",
+    "error": "Erro"
+  },
+  "field": {
+    "ip": "IP",
+    "host": "Domínio",
+    "site": "Site",
+    "status": "Código de status",
+    "method": "Método",
+    "path": "Caminho",
+    "rule": "Regra",
+    "user": "Usuário",
+    "deny": "Motivo do bloqueio",
+    "admin": "Usuário admin",
+    "dur": "Duração",
+    "upstream": "Backend",
+    "rid": "ID de correlação",
+    "listener": "Listener",
+    "obj": "ID do objeto",
+    "stage": "Etapa",
+    "result": "Resultado",
+    "target": "Destino da conexão",
+    "reason": "Motivo",
+    "tool": "Ferramenta"
+  },
+  "deny": {
+    "ban": "Banido",
+    "ip": "Controle de acesso por IP",
+    "country": "Filtro de país",
+    "rateLimit": "Limite de taxa",
+    "waf": "WAF"
+  },
+  "detail": {
+    "title": "Detalhes do log",
+    "copyMessage": "Copiar mensagem",
+    "copyLine": "Copiar registro completo",
+    "copyJson": "Copiar JSON",
+    "message": "Mensagem",
+    "text": "Texto original",
+    "time": "Hora",
+    "module": "Módulo",
+    "source": "Origem",
+    "related": "Ver registros relacionados"
+  },
+  "listSep": ", ",
+  "source": {
+    "recent": "Vistos recentemente",
+    "general": "Geral",
+    "unavailable": "O módulo “{module}” do link não está disponível (não compilado, desativado ou sem permissão); alternado para Sistema",
+    "dropped": "Condições que não se aplicam a este módulo foram removidas: {fields}"
+  },
+  "query": {
+    "title": "Consultas salvas",
+    "none": "Nenhuma consulta salva ainda",
+    "save": "Salvar a consulta atual",
+    "link": "Copiar link da consulta",
+    "manage": "Gerenciar consultas salvas",
+    "name": "Nome",
+    "full": "Salvar todas as condições (incluindo palavra-chave, IP, domínio, site e origem)",
+    "fullTip": "Por padrão, apenas módulo, nível, intervalo de tempo e código de status são salvos. Todas as condições podem conter dados pessoais; ficam somente neste navegador, separadas por conta",
+    "willSave": "Será salvo",
+    "linkTip": "O link contém apenas módulo, nível, intervalo de tempo e código de status, sem palavras-chave, IPs ou outras condições que possam ser privadas. Quem abrir o link precisa entrar na conta e ter permissão para ver este módulo",
+    "included": "O link contém",
+    "fullShort": "todas as condições",
+    "saveFailed": "Armazenamento do navegador indisponível; não foi salvo",
+    "saved": "Salvo"
+  },
+  "share": {
+    "title": "Copiar ocultando dados",
+    "tip": "{n} entradas (seleção e contexto). IPs, domínios, usuários, caminhos, parâmetros de URL, credenciais, Cookie e Authorization foram substituídos; valores iguais neste lote compartilham o mesmo alias. Revise mais uma vez antes de compartilhar.",
+    "failed": "Falha ao ocultar os dados: {error}. A seleção foi mantida; você pode tentar novamente.",
+    "copy": "Copiar texto com dados ocultos"
+  },
+  "context": {
+    "title": "Contexto",
+    "strict": "Somente entradas que correspondem aos filtros atuais",
+    "gone": "Esta entrada foi limpa ou rotacionada; mostrando entradas próximas",
+    "earlier": "20 anteriores",
+    "later": "20 posteriores"
+  },
+  "filter": {
+    "apply": "Ver resultados"
+  },
+  "object": {
+    "menu": "Logs",
+    "title": "Logs de {name}",
+    "nameMatched": "Alguns logs mais antigos não têm ID de objeto e são associados pelo nome \"{name}\": entradas de objetos com o mesmo nome podem se misturar, e entradas anteriores a uma renomeação ou exclusão podem estar ausentes",
+    "openPage": "Abrir nos logs de execução",
+    "chip": "Objeto: {name}",
+    "ridChip": "ID de correlação: {rid}",
+    "relatedTitle": "Registros relacionados {rid}"
+  },
+  "web": {
+    "quick": "Filtrar por resultado da requisição",
+    "slow": "Lenta ≥ 1 s",
+    "slowChip": "Duração ≥ {ms} ms"
+  },
+  "multi": {
+    "all": "Todos os módulos com acesso",
+    "modules": "Módulos para combinar",
+    "toggle": "Multimódulo",
+    "toggleTip": "Combina os logs de execução de vários módulos em uma única linha do tempo",
+    "missing": "Alguns módulos não retornaram resultados: {list}",
+    "reason": {
+      "disabled": "desabilitado",
+      "forbidden": "sem permissão",
+      "timeout": "tempo esgotado",
+      "unknown": "não encontrado"
+    },
+    "exportTip": "Exporta os logs de todos os módulos selecionados que correspondem aos filtros atuais (até 200.000)"
+  },
+  "stage": {
+    "issue": "Emissão",
+    "save": "Salvamento",
+    "deploy": "Implantação"
+  },
+  "result": {
+    "ok": "Sucesso",
+    "fail": "Falha",
+    "canceled": "Cancelado"
+  },
+  "ssl": {
+    "lastRun": "Última emissão",
+    "runTitle": "{name} · última emissão",
+    "runNote": "A emissão, o salvamento e cada destino de implantação desta execução compartilham o mesmo ID de execução e são rotulados por estágio e resultado, de modo que uma emissão bem-sucedida com uma implantação com falha aparece separadamente",
+    "noRun": "Ainda não há registro de emissão para este certificado"
+  },
+  "cron": {
+    "runLogs": "Logs desta execução",
+    "runTitle": "{name} · execução de {time}"
+  },
+  "notify": {
+    "relatedTip": "Mostra a tarefa ou requisição que disparou esta notificação e seus registros de entrega, nova tentativa e reenvio",
+    "noRid": "Registros mais antigos ou eventos sem ID de execução não têm registros relacionados"
+  },
+  "guard": {
+    "why": "Motivo",
+    "whyNote": "Logs de prevenção de intrusão filtrados por este endereço: os registros com contagem de ocorrências e o próprio bloqueio; para bloqueios por sondagem de caminhos, o detalhe mostra a requisição que o desencadeou"
+  },
+  "audit": {
+    "module": "Módulo",
+    "actor": "Operador",
+    "result": "Resultado",
+    "ok": "Sucesso",
+    "fail": "Falha",
+    "verb": {
+      "login": "Login realizado",
+      "loginFailed": "Falha no login",
+      "create": "Criado",
+      "update": "Alterado",
+      "delete": "Excluído",
+      "run": "Executou {action}",
+      "enable": "Habilitado ou desabilitado",
+      "view": "Visualizado",
+      "other": "Ação"
+    }
+  },
+  "history": {
+    "logs": "Logs ao redor",
+    "logsTitle": "Logs de {name} em um intervalo de 5 minutos ao redor de {time}"
+  },
+  "timeline": {
+    "logLevel": "Nível dos logs de execução",
+    "logLevels": {
+      "warn": "Logs: avisos e acima",
+      "info": "Logs: informação e acima",
+      "debug": "Logs: depuração e acima"
+    },
+    "scope": "Logs de execução: {modules} módulos consultados, {level}, no máximo {n} por módulo, {found} encontrados",
+    "capped": "; alguns módulos atingiram o limite e logs mais antigos não são listados",
+    "includeInfo": "Incluir nível de informação",
+    "raw": "Registros brutos",
+    "version": "Versão de configuração correspondente"
+  },
+  "stats": {
+    "title": "Visão geral de anomalias",
+    "tip": "Resume os logs recentes que correspondem aos filtros atuais: níveis, distribuição ao longo do tempo, ranking de origens e erros frequentes",
+    "scope": "Escopo: os últimos {n} logs que correspondem aos filtros atuais ({from} – {to})",
+    "none": "Nenhum log corresponde aos filtros atuais",
+    "truncated": "Somente os últimos {max} logs são contados; logs mais antigos não são incluídos",
+    "levels": "Níveis (clique para filtrar)",
+    "timeline": "Distribuição ao longo do tempo (cinza: outros, laranja: avisos, vermelho: erros)",
+    "sources": "Ranking de origens (clique para filtrar)",
+    "top": "Avisos e erros frequentes (clique para filtrar por este tipo)"
+  },
+  "export": {
+    "menu": "Exportar…",
+    "title": "Exportar logs",
+    "scope": "Escopo",
+    "scopeAll": "Todo o histórico que corresponde aos filtros atuais (incluindo arquivos salvos e compactados)",
+    "scopeView": "As {n} entradas na tela",
+    "scopeSelected": "As {n} entradas selecionadas",
+    "withContext": "Incluir 5 linhas de contexto",
+    "format": "Formato",
+    "redacted": "Exportação ocultando dados",
+    "redactedTip": "Mesmas regras de \"Copiar ocultando dados\": endereços, domínios, usuários, caminhos, parâmetros de URL e credenciais são substituídos por códigos, e valores iguais compartilham o mesmo código dentro do arquivo",
+    "download": "Baixar",
+    "empty": "Nada para exportar",
+    "help": {
+      "all": "Gerado em streaming pelo servidor, incluindo o histórico em arquivos de log e arquivos compactados, respeitando os filtros e o limite de visualização atuais; intervalos grandes podem levar algum tempo",
+      "view": "Somente as entradas carregadas e exibidas na página",
+      "selected": "As entradas originais selecionadas, opcionalmente com contexto"
+    }
+  },
+  "debug": {
+    "start": "Ativar logs de depuração temporariamente ({n} min)",
+    "stop": "Encerrar depuração temporária (até {time})",
+    "active": "Os logs de depuração estão ativos até {time}; depois voltam automaticamente ao nível {level}",
+    "end": "Encerrar agora",
+    "started": "Logs de depuração ativados; retornam automaticamente às {time}"
+  },
+  "storage": {
+    "settingsTab": "Configurações",
+    "tab": "Armazenamento",
+    "memoryOnly": "O salvamento em disco está desativado: os logs ficam somente na memória e são perdidos ao reiniciar",
+    "lowDisk": "Pouco espaço livre na partição dos logs (restam {free}); os logs podem parar de ser gravados",
+    "writeError": "Falha ao gravar em disco os logs de {module} ({time}): {error}",
+    "dir": "Diretório de logs",
+    "disk": "{free} livres de {total}",
+    "total": "Arquivos de log, total {size}",
+    "policy": "{lines} entradas na memória por módulo · {file} MB por arquivo · logs de acesso mantidos por {days} dias, até {access}",
+    "debugUntil": "Depuração até {time}",
+    "writeFailed": "Falha ao gravar em disco",
+    "notPersisted": "Não salvo em disco",
+    "memory": "Memória {n}/{cap}",
+    "range": "Mais antigo {from}, mais recente {to}",
+    "noRecords": "Nenhum registro no momento",
+    "files": "{n} arquivos",
+    "archived": "arquivamento diário, mantido por {days} dias",
+    "whyTitle": "Possíveis motivos pelos quais alguns logs não são encontrados:",
+    "why": {
+      "notCollected": "Não coletado: o nível está abaixo do nível efetivo atual, ou o recurso não grava esse tipo de log (é possível ativar os logs de depuração temporariamente)",
+      "expired": "Expirado: rotacionado após exceder o limite de memória ou de tamanho do arquivo, ou removido após o período de retenção dos logs de acesso",
+      "filtered": "Filtrado: excluído pelos filtros atuais, pelo limite de visualização ou pelos interruptores de ocultação; redefina os filtros ou mostre o histórico",
+      "failed": "Falha na consulta: interrupção de rede, permissão insuficiente ou falha ao gravar em disco; a página mostra o motivo específico"
+    }
+  },
+  "proc": {
+    "tail": "Linhas recentes",
+    "service": "Serviço",
+    "allServices": "Todos os serviços",
+    "stream": "Saída",
+    "streamAll": "Toda a saída",
+    "stdout": "Saída padrão",
+    "stderr": "Erro padrão",
+    "stderrShort": "Saída de erro",
+    "exited": "O contêiner saiu às {time} com o código {code}",
+    "oom": "encerrado por falta de memória",
+    "restarts": "reiniciado automaticamente {n} vezes",
+    "lastLines": "abaixo estão as últimas {n} linhas antes de sair"
+  },
+  "nettools": {
+    "copyReport": "Copiar relatório",
+    "related": "Registros relacionados",
+    "relatedNote": "Os logs de execução registram apenas o início e o resultado de cada diagnóstico; a saída linha a linha e os resultados da varredura ficam no resultado da página de diagnóstico",
+    "scopeNote": "O acima é o resultado interativo deste diagnóstico, mantido apenas na memória (as execuções mais recentes); os logs de execução registram apenas seu início e resultado, veja \"Registros relacionados\"",
+    "reportHeading": "Relatório de diagnóstico de rede do Gately",
+    "reportTask": "Diagnóstico",
+    "reportStatus": "Status",
+    "reportStarted": "Iniciado",
+    "reportFinished": "Concluído",
+    "reportDuration": "Duração",
+    "reportError": "Erro",
+    "reportOutput": "Saída",
+    "reportHosts": "Resultados da varredura"
+  }
+}

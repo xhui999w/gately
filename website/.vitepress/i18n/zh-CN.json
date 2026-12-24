@@ -60,10 +60,12 @@
       "modules/nettools": "网络诊断",
       "modules/notify": "通知中心",
       "modules/perf": "性能监控",
+      "modules/uptime": "可用性监控",
       "modules/backup": "配置备份",
       "modules/tools": "文件与运维工具",
       "guide/security": "安全模型与隐私承诺",
       "guide/audit": "审计与配置历史",
+      "guide/timeline": "故障时间线与实例收藏",
       "guide/hardening": "加固建议",
       "guide/verify": "校验发布产物",
       "reference/api": "API 令牌与 OpenAPI",
@@ -118,8 +120,8 @@
   "home": {
     "pill": "开源免费 · Apache-2.0",
     "announce": {
-      "text": "v0.7.7 发布：Tailscale Serve / Funnel、DHCPv6 租约 DDNS、全局内网网段 →",
-      "link": "/news/v0.7.7"
+      "text": "v0.8.0 发布：运行日志全面改造、Docker 与 Web 终端体验重做、界面精修 →",
+      "link": "/news/v0.8.0"
     },
     "titleLine1": "自托管服务的统一入口",
     "titleLine2": "反向代理、证书、动态域名、穿透、WAF 与封禁，一个程序",

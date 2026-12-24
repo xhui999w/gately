@@ -34,6 +34,8 @@ Les en-têtes de requête et les mots de passe de l'URL ne sont envoyés qu'à l
 
 Choisissez DNS-01 dans la « Méthode » du certificat, puis sélectionnez un fournisseur DNS. Lors de l'émission, Gately ajoute l'enregistrement TXT `_acme-challenge` via l'API du fournisseur et le supprime une fois la validation terminée.
 
+Les identifiants du fournisseur DNS peuvent venir d'un [identifiant enregistré](./ddns#saved-credentials) : plusieurs certificats et tâches DDNS en partagent un, et une modification s'applique à la prochaine émission.
+
 Le « Domaine racine » est la zone DNS qui contient l'enregistrement. S'il est laissé vide, Gately recherche la zone faisant autorité pour l'enregistrement de validation au moyen d'une requête SOA : un sous-domaine délégué à un autre fournisseur DNS (par exemple `web.example.com` hébergé séparément de `example.com`) et les suffixes à plusieurs niveaux comme `example.com.cn` sont ainsi correctement détectés. Si la recherche échoue, la zone est déduite du nom de domaine et la raison est consignée dans le journal. Vous pouvez aussi saisir vous-même le domaine racine, par exemple `web.example.com`.
 
 Lorsque `_acme-challenge` a un CNAME, Gately le suit par défaut et écrit l'enregistrement TXT sur le nom ciblé, ce qui permet de déléguer la validation à un autre domaine. Un CNAME issu d'un enregistrement générique (par exemple `*.example.com` pointant vers `example.com`) est détecté automatiquement : ce n'est qu'un effet de bord du générique, Gately ne le suit donc pas, écrit le TXT sur `_acme-challenge.example.com` et le signale dans le journal. Pour toujours écrire sur `_acme-challenge` lui-même, cochez « Ne pas suivre le CNAME de _acme-challenge » sous « CNAME ».
@@ -90,6 +92,10 @@ Dans « Déploiement automatique » d'un certificat, vous pouvez ajouter plusieu
 Le déploiement automatique ne fait jamais confiance à un hôte inconnu : connectez-vous une fois à la connexion SSH choisie depuis le terminal web pour enregistrer sa clé d'hôte avant tout envoi. En cas d'échec, le déploiement est retenté toutes les heures et déclenche l'événement « Certificat : échec du déploiement », auquel vous pouvez vous abonner dans le [Centre de notifications](/fr/docs/modules/notify). Le bouton « Déployer maintenant » de la carte du certificat ignore l'intervalle de nouvel essai, déploie immédiatement vers toutes les cibles activées et affiche le résultat de chacune.
 
 Lors de la modification d'un certificat, les déploiements dont les réglages de cible n'ont pas changé ne sont pas réexécutés ; modifier le répertoire distant, la commande ou les conteneurs déclenche un nouveau déploiement.
+
+## Impact avant de supprimer ou de désactiver un certificat {#impact}
+
+Avant de supprimer ou de désactiver un certificat (le module de service web doit être activé), la boîte de confirmation liste les domaines de sites qui obtiennent actuellement HTTPS grâce à ce certificat, ainsi que le certificat que la négociation utilisera à la place une fois qu'il aura disparu. Les domaines sans certificat de remplacement sont signalés, et ces domaines ne pourront plus établir de connexions HTTPS. Le certificat de remplacement est calculé avec les mêmes règles que la négociation : le domaine exact l'emporte, puis le certificat générique du niveau supérieur, et lorsque plusieurs certificats couvrent le même domaine, celui qui expire le plus tard est choisi. Lors d'une désactivation, la boîte n'apparaît que s'il existe des références. Les références sont revérifiées à la confirmation ; si la configuration a changé entre-temps, la liste est actualisée et une seconde confirmation est demandée. Le point d'accès est `GET /api/webservice/cert-impact?cert=<clé du certificat>`.
 
 ## Note de sécurité
 

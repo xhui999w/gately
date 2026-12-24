@@ -4,18 +4,20 @@
       <el-input v-model="keyword" :placeholder="t('docker.image.list.search')" clearable :prefix-icon="Search" class="t-search" />
       <CompactToggle v-model="compact" />
       <div class="t-ops">
-        <el-button type="primary" :icon="CloudDownload" @click="pullVisible = true">{{ t('docker.image.list.pull') }}</el-button>
-        <el-button :icon="Hammer" @click="buildVisible = true">{{ t('docker.image.list.build') }}</el-button>
-        <el-button :icon="PackageOpen" :loading="importing" @click="picker?.click()">{{ t('common.import') }}</el-button>
-        <el-button :icon="Eraser" @click="pruneDangling">{{ t('docker.image.list.pruneDangling') }}</el-button>
-        <el-button :icon="RefreshCw" :loading="loading" @click="load">{{ t('common.refresh') }}</el-button>
+        <el-button v-if="!readonly" :icon="Hammer" @click="buildVisible = true">{{ t('docker.image.list.build') }}</el-button>
+        <el-button v-if="!readonly" :icon="PackageOpen" :loading="importing" @click="picker?.click()">{{ t('common.import') }}</el-button>
+        <el-button v-if="!readonly" :icon="Eraser" @click="pruneDangling">{{ t('docker.image.list.pruneDangling') }}</el-button>
         <input ref="picker" type="file" accept=".tar,application/x-tar" class="hidden" @change="onImport" />
       </div>
     </div>
     <el-progress v-if="importing" :percentage="importPercent" :stroke-width="10" class="gap" />
 
-    <div v-loading="loading && !images.length" class="card-list" :class="{ 'is-compact': compact }">
-      <el-empty v-if="!loading && !filtered.length" :description="t('docker.image.list.empty')" />
+    <ListSkeleton v-if="loading && !images.length" />
+    <div class="card-list" :class="{ 'is-compact': compact }">
+      <!-- 连不上 Docker 时页面顶部已有错误说明，列表不再显示空状态，以免误以为条目都没了 -->
+      <LoadError v-if="loadErr && !images.length" :error="loadErr" @retry="load" />
+      <LoadError v-else-if="loadErr" bar :error="loadErr" @retry="load" />
+      <EmptyState v-else-if="!loading && !filtered.length && !dockerError" :description="t('docker.image.list.empty')" size="md" />
       <EntityCard :compact="compact" v-for="img in filtered" :key="img.id" :off="img.containers === 0 && img.dangling">
         <template #lead>
           <div class="ico"><Disc3 :size="18" /></div>
@@ -38,8 +40,8 @@
         </Field>
         <template #actions>
           <el-button text :icon="Info" class="btn" @click="showDetail(img)">{{ t('common.details') }}</el-button>
-          <el-button text :icon="Tag" class="btn" @click="openTag(img)">{{ t('docker.image.list.tags') }}</el-button>
-          <el-dropdown trigger="click" @command="(c: string) => onCommand(img, c)">
+          <el-button v-if="!readonly" text :icon="Tag" class="btn" @click="openTag(img)">{{ t('docker.image.list.tags') }}</el-button>
+          <el-dropdown v-if="!readonly" trigger="click" @command="(c: string) => onCommand(img, c)">
             <el-button text :icon="Ellipsis" class="btn">{{ t('common.more') }}</el-button>
             <template #dropdown>
               <el-dropdown-menu>
@@ -101,7 +103,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { CloudDownload, CloudUpload, Disc3, Download, Ellipsis, Eraser, Hammer, Info, PackageOpen, RefreshCw, Search, Tag, Trash2 } from 'lucide-vue-next'
+import { CloudUpload, Disc3, Download, Ellipsis, Eraser, Hammer, Info, PackageOpen, Search, Tag, Trash2 } from 'lucide-vue-next'
 import { api } from '../../api'
 import CompactToggle from '../../components/CompactToggle.vue'
 import EntityCard from '../../components/EntityCard.vue'
@@ -113,9 +115,14 @@ import ImageBuildDialog from './ImageBuildDialog.vue'
 import ImageDetailDialog from './ImageDetailDialog.vue'
 import ImagePullDialog from './ImagePullDialog.vue'
 import { download, formatBytes, formatTime, shortId, uploadFile } from './format'
-import { reportError } from './state'
+import { reportError, dockerError, errors } from './state'
+import { danglingEstimate } from './cleanupPlan'
+import LoadError from '../../components/LoadError.vue'
+import { isReadonly as readonly } from '../../nav'
 import { trackTask } from './tasks'
 import type { ImageView } from './types'
+import EmptyState from '../../components/EmptyState.vue'
+import ListSkeleton from '../../components/ListSkeleton.vue'
 
 const { t } = useI18n()
 const compact = useCompactView('docker.images')
@@ -151,9 +158,9 @@ async function load() {
   loading.value = true
   try {
     images.value = (await api.get<ImageView[]>('/api/docker/images')) ?? []
-    reportError('')
+    reportError('', 'images')
   } catch (e) {
-    reportError((e as Error).message)
+    reportError((e as Error).message, 'images')
   } finally {
     loading.value = false
   }
@@ -232,7 +239,9 @@ function onCommand(img: ImageView, cmd: string) {
 
 async function pruneDangling() {
   try {
-    await ElMessageBox.confirm(t('docker.image.list.pruneConfirm'), t('docker.image.list.pruneTitle'), { type: 'warning' })
+    // 这是引擎级的全局清理：写明范围与按当前列表的估算，结果以引擎返回为准
+    const est = danglingEstimate(images.value)
+    await ElMessageBox.confirm(`${t('dockerUx.cleanup.globalImages', { count: est.count, size: formatBytes(est.size) })} ${t('docker.image.list.pruneConfirm')}`, t('docker.image.list.pruneTitle'), { type: 'warning' })
     const r = await api.post<{ deleted: number; spaceReclaimed: number }>('/api/docker/prune', { target: 'images' })
     ElMessage.success(t('docker.image.list.pruned', { deleted: r.deleted, size: formatBytes(r.spaceReclaimed) }))
     await load()
@@ -263,7 +272,11 @@ async function onImport(ev: Event) {
   }
 }
 
-defineExpose({ reload: load })
+// 本标签的列表读取失败（引擎失联时由页面顶部统一提示，这里不再重复）
+const loadErr = computed(() => (dockerError.value ? '' : errors.images ?? ''))
+
+// reload 供页头「刷新」调用；create 供页头「新建」按当前标签执行
+defineExpose({ reload: load, create: () => { pullVisible.value = true } })
 onMounted(load)
 </script>
 
@@ -272,8 +285,8 @@ onMounted(load)
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  margin-bottom: 12px;
+  gap: var(--g-space-3) var(--g-space-5);
+  margin-bottom: var(--g-space-5);
 }
 .t-search {
   width: 240px;
@@ -281,7 +294,7 @@ onMounted(load)
 .t-ops {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--g-space-3);
   margin-left: auto;
 }
 .t-ops .el-button + .el-button {
@@ -291,7 +304,7 @@ onMounted(load)
   display: none;
 }
 .gap {
-  margin-bottom: 12px;
+  margin-bottom: var(--g-space-5);
 }
 .full {
   width: 100%;
@@ -307,10 +320,10 @@ onMounted(load)
   color: var(--el-text-color-secondary);
 }
 .tag-main {
-  font-size: 14px;
+  font-size: var(--g-fs-base);
 }
 .dlg-text {
-  margin: 0 0 12px;
+  margin: 0 0 var(--g-space-5);
   line-height: 1.6;
   word-break: break-all;
 }
@@ -328,11 +341,11 @@ onMounted(load)
   }
   .btn {
     min-height: 40px;
-    padding: 0 8px;
+    padding: 0 var(--g-space-3);
   }
   .toolbar :deep(input),
   :deep(.el-dialog input) {
-    font-size: 16px;
+    font-size: var(--g-fs-lg);
   }
 }
 </style>

@@ -14,7 +14,9 @@
     "next": "Próximo",
     "closeSearch": "Fechar pesquisa",
     "emptyTitle": "Selecione uma conexão para iniciar uma sessão",
-    "emptyHint": "Clique em \"Conectar\" ou dê um clique duplo em uma conexão. As sessões mantidas no servidor podem ser recuperadas em \"Sessões\"."
+    "emptyHint": "Clique em \"Conectar\" ou dê um clique duplo em uma conexão. As sessões mantidas no servidor podem ser recuperadas em \"Sessões\".",
+    "showConns": "Mostrar conexões",
+    "hideConns": "Ocultar conexões"
   },
   "msg": {
     "connDisabled": "Esta conexão está desativada",
@@ -39,7 +41,13 @@
     "splitMax": "A divisão comporta no máximo {max} painéis. O painel atual foi substituído.",
     "multilineTitle": "Colar várias linhas",
     "multilineConfirm": "O texto tem {count} linhas e o programa atual vai executá-las uma a uma. Colar?",
-    "multilinePaste": "Colar"
+    "multilinePaste": "Colar",
+    "splitReplaced": "A tela dividida comporta até {max} painéis; \"{title}\" foi substituído",
+    "targetChanged": "A sessão de destino mudou, reconectou ou não está conectada; nada foi enviado",
+    "multilineTarget": "Colar {count} linhas em \"{title}\"? O programa em execução as executará linha a linha.",
+    "shortcutMulti": "O atalho \"{name}\" tem {count} linhas e vai para \"{title}\". As quebras de linha executam cada linha em sequência, mesmo sem Enviar Enter. Enviar?",
+    "shortcutMultiTitle": "Enviar comando de várias linhas",
+    "shortcutSend": "Enviar"
   },
   "toolbar": {
     "sftp": "Gerenciador de arquivos (SFTP)",
@@ -68,7 +76,9 @@
     "copyMobile": "Selecionar e copiar",
     "fontIncWithSize": "Aumentar tamanho da fonte ({size})",
     "themeItem": "Esquema de cores: {name}",
-    "clips": "Histórico da área de transferência"
+    "clips": "Histórico da área de transferência",
+    "moreTools": "Mais ferramentas",
+    "searchContent": "Pesquisar no terminal"
   },
   "tabs": {
     "menu": "Menu da aba",
@@ -82,7 +92,8 @@
     "close": "Fechar aba",
     "newSession": "Nova sessão",
     "noConns": "Nenhuma conexão ainda",
-    "remarkTip": "Observação: {remark}"
+    "remarkTip": "Observação: {remark}",
+    "index": "Todas as abas ({count})"
   },
   "pane": {
     "connecting": "Conectando…",
@@ -95,7 +106,8 @@
     "failed": "Falha na conexão ou conexão recusada pelo servidor",
     "endedReason": "Sessão encerrada: {reason}",
     "retryGiveUp": "A reconexão falhou repetidamente, a reconexão automática foi interrompida",
-    "sessionGone": "A sessão não existe mais (pode ter expirado ou sido encerrada)"
+    "sessionGone": "A sessão não existe mais (pode ter expirado ou sido encerrada)",
+    "retryNow": "Tentar agora"
   },
   "keybar": {
     "shortcuts": "Atalhos",
@@ -218,5 +230,53 @@
     "lines": "{count} linhas",
     "remove": "Remover",
     "empty": "O texto copiado ou colado no terminal aparece aqui e fica salvo apenas nesta aba"
+  },
+  "switcher": {
+    "title": "Sessões ({count})",
+    "manage": "Gerenciar sessões",
+    "search": "Pesquisar nome, endereço ou nota",
+    "noMatch": "Nenhuma sessão correspondente",
+    "add": "Nova sessão",
+    "close": "Fechar {title}",
+    "openLabel": "Sessão atual {title}, {index} de {count}. Toque para trocar",
+    "status": {
+      "connecting": "Conectando",
+      "connected": "Conectado",
+      "reconnecting": "Reconectando",
+      "closed": "Desconectado",
+      "ended": "Encerrada"
+    }
+  },
+  "welcome": {
+    "title": "Ainda não há conexões de terminal",
+    "desc": "Adicione um host SSH para entrar pelo navegador. Telnet e o shell local também são compatíveis.",
+    "readonly": "Contas somente leitura podem ver conexões e sessões, mas não abrir um terminal.",
+    "addSsh": "Adicionar conexão SSH",
+    "other": "Outros tipos de conexão"
+  },
+  "cont": {
+    "title": "Continuar uma sessão",
+    "hint": "Sessões mantidas pelo servidor após o navegador desconectar",
+    "lastActive": "Última atividade {time}",
+    "attached": "{count} outro(s) cliente(s) conectado(s)",
+    "resume": "Continuar",
+    "create": "Nova sessão",
+    "newSession": "Nova sessão"
+  },
+  "close": {
+    "title": "Fechar aba",
+    "endConfirm": "A retenção de sessão é 0: fechar \"{title}\" encerra a sessão imediatamente e interrompe os programas em execução.",
+    "unknownConfirm": "Não foi possível ler a retenção de sessão. Fechar \"{title}\" pode encerrar a sessão imediatamente e interromper os programas em execução.",
+    "confirm": "Fechar",
+    "kept": "\"{title}\" fechado. A sessão é mantida por até {minutes} min após desconectar (tempo ocioso, reinício do serviço ou saída remota a encerram antes).",
+    "recover": "Recuperar",
+    "recoverGone": "A sessão não existe mais (pode ter expirado ou sido encerrada)",
+    "killConfirm": "Encerrar a sessão \"{title}\"? Todos os clientes conectados, inclusive outros navegadores, serão desconectados e os programas em execução interrompidos.",
+    "killButton": "Encerrar sessão"
+  },
+  "sc": {
+    "fill": "Preencher",
+    "enter": "Enviar + Enter",
+    "multi": "{count} linhas, uma a uma"
   }
 }

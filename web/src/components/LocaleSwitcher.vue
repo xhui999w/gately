@@ -61,16 +61,16 @@ async function onCommand(code: string) {
     border-color 0.15s;
 }
 .picker-btn:hover {
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
   border-color: var(--el-color-primary);
 }
 .check {
   display: inline-block;
   width: 14px;
-  margin-right: 6px;
+  margin-right: var(--g-space-2);
 }
 .active {
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
 }
 /* 手机上点击目标至少 40px */
 @media (max-width: 767.98px) {

@@ -22,6 +22,42 @@
   /* 吸顶区域的底边：页内工具栏吸在这里 */
   --g-sticky-top: calc(var(--g-header-h) + var(--g-page-head-h));
 
+  /* ---------- 设计令牌（组件样式一律引用这些变量，不再写死像素值；规范见 docs/UI-GUIDE.md） ---------- */
+  /* 间距阶梯：4 的倍数为主，2/6/10 用于紧凑控件内部 */
+  --g-space-0: 2px;
+  --g-space-1: 4px;
+  --g-space-2: 6px;
+  --g-space-3: 8px;
+  --g-space-4: 10px;
+  --g-space-5: 12px;
+  --g-space-6: 16px;
+  --g-space-7: 20px;
+  --g-space-8: 24px;
+  /* 字阶：xs 角标/图例，sm 说明与元信息，md 次级正文，base 正文，lg 小标题，xl 页面标题，2xl 数字指标 */
+  --g-fs-xs: 11px;
+  --g-fs-sm: 12px;
+  --g-fs-md: 13px;
+  --g-fs-base: 14px;
+  --g-fs-lg: 16px;
+  --g-fs-xl: 20px;
+  --g-fs-2xl: 26px;
+  --g-lh-tight: 1.3;
+  --g-lh-base: 1.5;
+  /* 小圆角给标签、输入内的小块；胶囊用于状态徽标 */
+  --g-radius-xs: 4px;
+  --g-radius-pill: 999px;
+  /* 阴影按主色和文字色混合，换肤后自动协调；暗色下由边框承担层次，阴影更淡 */
+  --g-shadow-sm: 0 1px 2px color-mix(in srgb, var(--el-text-color-primary) 6%, transparent);
+  --g-shadow-md: 0 4px 16px -4px color-mix(in srgb, var(--el-text-color-primary) 12%, transparent);
+  --g-shadow-lg: 0 12px 32px -8px color-mix(in srgb, var(--el-text-color-primary) 18%, transparent);
+  /* 悬停底色与键盘焦点环 */
+  --g-hover-bg: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
+  --g-focus-ring: 0 0 0 2px color-mix(in srgb, var(--el-color-primary) 45%, transparent);
+  /* 动效：时长短、曲线统一；用户开启「减少动态效果」时全部归零（见文件末尾） */
+  --g-ease: cubic-bezier(0.2, 0, 0, 1);
+  --g-dur-fast: 120ms;
+  --g-dur: 200ms;
+
   --el-color-primary: #0e7c66;
   --el-color-primary-light-3: #56a394;
   --el-color-primary-light-5: #87beb3;
@@ -35,7 +71,7 @@
   --el-border-color-lighter: #edf0f3;
 
   font-family: var(--g-font);
-  font-size: 14px;
+  font-size: var(--g-fs-base);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-text-size-adjust: 100%;
@@ -76,6 +112,9 @@ body,
 
 body {
   overflow-x: hidden;
+  /* 关闭 iOS / Android 的系统点击高亮：带点击监听的整卡在点到卡片里的按钮时会被整块染色；
+     按钮、卡片等各自有按下与悬停反馈 */
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* 锚点跳转、scrollIntoView 与键盘聚焦滚动时，目标停在吸顶区域下方，不被顶栏和页面头部挡住 */
@@ -84,7 +123,7 @@ html {
 }
 
 a {
-  color: var(--el-color-primary);
+  color: var(--g-text-primary, var(--el-color-primary));
 }
 
 .mono {
@@ -99,42 +138,42 @@ a {
   min-width: 0;
 }
 .g-card + .g-card {
-  margin-top: 16px;
+  margin-top: var(--g-space-6);
 }
 /* 卡片后面紧跟分组列表（及其排序工具栏）、分组列表后面紧跟卡片（如托管程序、文件浏览卡片）、标签页后面紧跟卡片时同样留出卡片间距，否则边框贴在一起 */
 .g-card + .grouped-list,
 .g-card + .sort-bar,
 .grouped-list + .g-card,
 .el-tabs + .g-card {
-  margin-top: 16px;
+  margin-top: var(--g-space-6);
 }
 .g-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 12px;
-  padding: 12px 16px;
+  gap: var(--g-space-3) var(--g-space-5);
+  padding: var(--g-space-5) var(--g-space-6);
   border-bottom: 1px solid var(--g-border);
   min-height: 48px;
 }
 .g-card-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--g-space-3);
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--g-fs-base);
 }
 .g-card-title svg {
   color: var(--el-text-color-secondary);
 }
 .g-card-desc {
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   font-weight: 400;
   color: var(--el-text-color-secondary);
 }
 .g-card-body {
-  padding: 16px;
+  padding: var(--g-space-6);
 }
 
 /* 页内列表工具栏吸顶：吸在页面头部下方，作用范围限于所在卡片或分区，滚出后随之离开。
@@ -161,15 +200,15 @@ a {
 .card-list {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 12px;
+  gap: var(--g-space-5);
 }
 .card-list.is-compact {
-  gap: 6px;
+  gap: var(--g-space-2);
 }
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-  gap: 12px;
+  gap: var(--g-space-5);
 }
 
 /* ---------- 文本辅助 ---------- */
@@ -177,12 +216,12 @@ a {
   color: var(--el-text-color-secondary);
 }
 .meta {
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .help {
-  margin-left: 10px;
-  font-size: 12px;
+  margin-left: var(--g-space-4);
+  font-size: var(--g-fs-sm);
   line-height: 1.5;
   color: var(--el-text-color-secondary);
 }
@@ -190,8 +229,8 @@ a {
 .form-help {
   display: block;
   width: 100%;
-  margin: 4px 0 0;
-  font-size: 12px;
+  margin: var(--g-space-1) 0 0;
+  font-size: var(--g-fs-sm);
   line-height: 1.5;
   color: var(--el-text-color-secondary);
 }
@@ -208,7 +247,7 @@ a {
 }
 .copyable {
   cursor: pointer;
-  color: var(--el-color-primary);
+  color: var(--g-text-primary, var(--el-color-primary));
 }
 .copyable:hover {
   text-decoration: underline;
@@ -228,7 +267,7 @@ a {
 .tags {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--g-space-1);
   vertical-align: middle;
 }
 
@@ -242,7 +281,7 @@ a {
   max-width: calc(100vw - 32px);
 }
 .el-dialog__header {
-  padding-bottom: 12px;
+  padding-bottom: var(--g-space-5);
 }
 .el-dialog__title {
   font-weight: 600;
@@ -320,7 +359,7 @@ a {
   overflow: clip;
 }
 .el-divider__text {
-  font-size: 13px;
+  font-size: var(--g-fs-md);
   color: var(--el-text-color-secondary);
   background: var(--el-bg-color);
 }
@@ -329,6 +368,50 @@ a {
 }
 .el-switch {
   --el-switch-on-color: var(--el-color-primary);
+}
+
+/* ---------- 主题对比度（WCAG 2.1 AA）----------
+   主色按钮上的文字取白色或深色中对比度达标的一个（--g-on-primary，自定义强调色同样自动计算），
+   悬停、按下的背景沿增强对比的方向变化；主色用作文字（链接、文字按钮、标签）时使用 --g-text-primary，
+   图标、描边与开关仍用原主色。算法见 src/themes.ts，全部配色在 tests/themeContrast.test.mjs 中校验。 */
+html .el-button--primary {
+  --el-button-text-color: var(--g-on-primary);
+  --el-button-hover-text-color: var(--g-on-primary);
+  --el-button-active-text-color: var(--g-on-primary);
+  --el-button-hover-bg-color: var(--g-on-primary-hover-bg);
+  --el-button-hover-border-color: var(--g-on-primary-hover-bg);
+  --el-button-active-bg-color: var(--g-on-primary-active-bg);
+  --el-button-active-border-color: var(--g-on-primary-active-bg);
+}
+html .el-button--primary.is-plain {
+  --el-button-text-color: var(--g-text-primary);
+  --el-button-hover-text-color: var(--g-on-primary);
+  --el-button-active-text-color: var(--g-on-primary);
+  --el-button-hover-bg-color: var(--el-color-primary);
+  --el-button-hover-border-color: var(--el-color-primary);
+}
+html .el-button--primary.is-text,
+html .el-button--primary.is-link {
+  --el-button-text-color: var(--g-text-primary);
+  --el-button-hover-text-color: var(--g-text-primary-hover);
+  --el-button-hover-link-text-color: var(--g-text-primary-hover);
+  --el-button-active-text-color: var(--g-text-primary-hover);
+}
+html .el-link--primary {
+  --el-link-text-color: var(--g-text-primary);
+  --el-link-hover-text-color: var(--g-text-primary-hover);
+}
+html .el-tag--primary {
+  --el-tag-text-color: var(--g-text-primary);
+}
+html .el-radio-button {
+  --el-radio-button-checked-text-color: var(--g-on-primary);
+}
+html .el-segmented {
+  --el-segmented-item-selected-color: var(--g-on-primary);
+}
+html .el-pagination.is-background .el-pager li.is-active {
+  color: var(--g-on-primary);
 }
 
 /* ---------- 移动端 ---------- */
@@ -343,27 +426,27 @@ a {
     grid-template-columns: 1fr;
   }
   .g-card-head {
-    padding: 10px 12px;
+    padding: var(--g-space-4) var(--g-space-5);
   }
   .g-card-body {
-    padding: 12px;
+    padding: var(--g-space-5);
   }
   /* 表单中的辅助说明换行显示 */
   .help {
     display: block;
     width: 100%;
-    margin: 4px 0 0;
+    margin: var(--g-space-1) 0 0;
   }
   .el-form--label-top .el-form-item {
     margin-bottom: 14px;
   }
   .el-form--label-top .el-form-item__label {
-    margin-bottom: 4px !important;
+    margin-bottom: var(--g-space-1) !important;
     line-height: 1.5 !important;
   }
   .el-radio-group {
     flex-wrap: wrap;
-    row-gap: 6px;
+    row-gap: var(--g-space-2);
   }
   .el-radio-button:first-child .el-radio-button__inner,
   .el-radio-button:last-child .el-radio-button__inner {
@@ -373,8 +456,8 @@ a {
     border-left: var(--el-border);
   }
   .el-dialog__body {
-    padding-left: 4px;
-    padding-right: 4px;
+    padding-left: var(--g-space-1);
+    padding-right: var(--g-space-1);
   }
   .el-input-number {
     max-width: 100%;
@@ -415,6 +498,10 @@ html[data-theme='punk'] .el-button--primary {
 html[data-theme='punk'] .nav-item.active {
   box-shadow: inset 2px 0 0 var(--el-color-primary);
 }
+/* 朋克的内描边已标出当前项，隐藏侧栏通用的指示条 */
+html[data-theme='punk'] .nav-item.active::before {
+  display: none;
+}
 html[data-theme='punk'] ::selection {
   background: var(--el-color-primary);
   color: #fff;
@@ -449,26 +536,117 @@ html.theme-vt *::after {
     min-height: 40px;
   }
   .el-button:not(.is-link):not(.is-circle).el-button--small {
-    padding-left: 10px;
-    padding-right: 10px;
+    padding-left: var(--g-space-4);
+    padding-right: var(--g-space-4);
   }
   .el-button.is-text:not(.is-link) {
     min-width: 40px;
   }
   .el-button.is-text + .el-button.is-text {
-    margin-left: 4px;
+    margin-left: var(--g-space-1);
+  }
+
+  /* 表单控件与按钮同高：Element 的输入框、日期框、数字框按 --el-component-size 取高度，默认与 small 尺寸都抬到 40px，
+     搜索框、筛选下拉与旁边的按钮排在一行时上下对齐。html:root 压过 Element 在 :root 上的默认值 */
+  html:root {
+    --el-component-size: 40px;
+    --el-component-size-small: 40px;
+  }
+  /* 下拉框、日期范围的输入、分段控件与单选按钮组的高度在 Element 里写死，逐个覆盖；多一层类名压过 --small 的写法 */
+  html .el-select .el-select__wrapper {
+    min-height: 40px;
+  }
+  html .el-date-editor .el-range-input {
+    height: 38px;
+    line-height: 38px;
+  }
+  html .el-segmented {
+    min-height: 40px;
+  }
+  html .el-radio-button .el-radio-button__inner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+  }
+  /* 卡片标题栏、工具栏里含搜索框（ListTools）的操作区撑满整行，搜索框才能吃掉剩余宽度、按钮贴右 */
+  .g-card-head > :has(> .list-filter),
+  .g-sticky-bar > :has(> .list-filter) {
+    flex: 1 1 100%;
+  }
+  /* 标签在左侧的表单项，标签行高跟随 40px 的控件，文字与输入框居中对齐 */
+  html .el-form-item:not(.el-form-item--label-top) > .el-form-item__label {
+    height: 40px;
+    line-height: 40px;
   }
 }
 
 /* 配置确认与批量修改的提示框中列出的错误（消息框挂在 body 下，不受组件内样式作用） */
 .rb-errors-title {
-  margin: 10px 0 4px;
+  margin: var(--g-space-4) 0 var(--g-space-1);
   font-weight: 600;
 }
 .rb-errors,
 .hold-problems {
-  margin: 4px 0 0;
+  margin: var(--g-space-1) 0 0;
   padding-left: 18px;
   line-height: 1.6;
   word-break: break-all;
+}
+
+/* 下拉菜单不超出可视区：项多时在菜单内滚动。手机上终端等页面整体锁定、不能滚动，超出视口的菜单项原本点不到；
+   滚动区可滚动时全局滚动锁会放行触摸滚动。100vh 为不支持 dvh 的浏览器兜底，组件自己传 max-height 时以内联样式为准 */
+.el-dropdown__popper .el-scrollbar__wrap {
+  max-height: calc(100vh - 120px);
+  max-height: calc(100dvh - 120px);
+  overscroll-behavior: contain;
+}
+
+/* iOS Safari 聚焦字号小于 16px 的可输入控件时会自动放大页面，且刷新后仍保持放大，只能双指缩回。
+   -webkit-touch-callout 只有 iOS / iPadOS 的 WebKit 支持，这里在 iOS 上全局兜底（不限宽度，横屏 iPhone 与 iPad 也会放大）：
+   输入框、多行文本、下拉选择与可编辑区域的字号不小于 16px；用 !important 压过组件里写的小字号。
+   xterm 的隐藏输入框不改，避免影响终端的输入法定位 */
+@supports (-webkit-touch-callout: none) {
+  html input:not(.xterm-helper-textarea),
+  html textarea:not(.xterm-helper-textarea),
+  html select,
+  html [contenteditable]:not([contenteditable='false']) {
+    font-size: max(var(--g-fs-lg), 1em) !important;
+  }
+}
+
+
+/* 可清空输入框：Element 在没有内容时只把清空按钮设为 visibility: hidden，仍占着右侧约 22px，窄输入框的占位文字因此被提前裁掉。
+   输入框为空（显示占位文字）时不渲染这块位置；有内容时保留，鼠标移入出现清空按钮时文字不跳动 */
+.el-input__wrapper:has(> .el-input__inner:placeholder-shown) .el-input__clear {
+  display: none;
+}
+/* 占位文字或未聚焦时的内容超出宽度时以省略号结尾，避免半个字被硬裁 */
+.el-input__inner {
+  text-overflow: ellipsis;
+}
+
+/* ---------- 键盘焦点与减少动态效果 ---------- */
+/* 只在键盘操作时显示焦点环，鼠标点击不出现；Element 控件自带的焦点样式不受影响 */
+.g-focusable:focus-visible,
+button.g-plain:focus-visible,
+a:focus-visible {
+  outline: none;
+  box-shadow: var(--g-focus-ring);
+  border-radius: var(--g-radius-xs);
+}
+/* 系统开启「减少动态效果」时关闭过渡与动画，令牌时长同步归零，组件里引用令牌的过渡也随之失效 */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --g-dur-fast: 0ms;
+    --g-dur: 0ms;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

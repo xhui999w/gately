@@ -2,13 +2,14 @@
   <!-- 分组列表：按 useGroupedList 的结果依次渲染分组标题与条目，处理排序模式下的拖动、勾选与分组操作。
        条目内容由 item 插槽提供，插槽根元素需绑定 bind（拖动事件与插入线样式）；排序模式下可用 SortCheck / SortMoves 显示勾选框与上下移按钮 -->
   <SortToolbar
-    v-if="toolbar && gl.sortMode.value"
+    v-if="toolbar && gl.selecting.value"
+    :batching="gl.batchMode.value"
     :class="{ 'is-flush': flush }"
     :selected-count="gl.selected.value.size"
-    :total="gl.total.value"
+    :total="gl.scopeIds.value.length"
     :groups="gl.groupNames.value"
     :busy="gl.busy.value"
-    :batch="gl.batchOps.value"
+    :batch="gl.batchMode.value ? gl.batchOps.value : null"
     @select-all="gl.selectAll()"
     @clear="gl.clearSelection()"
     @set-group="gl.setGroup"
@@ -19,18 +20,24 @@
     <!-- 加载失败：没有数据时显示错误块代替空状态；已有数据（轮询偶发失败）时保留数据，顶部显示一行提示 -->
     <LoadError v-if="error && gl.total.value" bar :error="error" @retry="emit('retry')" />
     <LoadError v-if="!loading && error && !gl.total.value" :error="error" :compact="!!emptyImageSize && emptyImageSize < 80" @retry="emit('retry')" />
-    <el-empty v-else-if="!loading && !gl.total.value" :description="emptyText" :image-size="emptyImageSize">
-      <!-- empty 插槽：空状态下的操作按钮（如场景模板） -->
-      <template v-if="$slots.empty" #default><slot name="empty" /></template>
-    </el-empty>
-    <el-empty v-else-if="!loading && !gl.items.value.length" :description="t('groupSort.noMatched')" :image-size="60" />
+    <!-- 空列表用统一的 EmptyState：emptyImageSize 为兼容旧写法的属性，小于 80（卡片内的小列表）时用小号 -->
+    <EmptyState v-else-if="!loading && !gl.total.value" :size="emptySize" :icon="emptyIcon" :title="emptyText">
+      <!-- empty / empty-actions 插槽：空状态下的操作按钮（如「新建」、场景模板） -->
+      <template v-if="$slots.empty || $slots['empty-actions']" #actions>
+        <slot name="empty" />
+        <slot name="empty-actions" />
+      </template>
+    </EmptyState>
+    <EmptyState v-else-if="!loading && !gl.items.value.length" size="sm" :icon="SearchX" :title="t('groupSort.noMatched')" />
     <div v-for="b in blocks" :key="b.id" class="gl-block">
       <GroupHeader
         v-if="b.header"
         :name="b.header.name"
         :count-text="countText ? countText(b.header.count) : t('groupSort.count', { count: b.header.count })"
         :collapsed="b.header.collapsed"
-        :sorting="sorting"
+        :sorting="gl.sortMode.value"
+        :batching="gl.batchMode.value"
+        :batch-count="b.header.ids.length"
         :can-up="b.header.canUp"
         :can-down="b.header.canDown"
         :checked="b.header.checked"
@@ -59,6 +66,9 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import GroupHeader from './GroupHeader.vue'
 import LoadError from './LoadError.vue'
+import EmptyState from './EmptyState.vue'
+import { SearchX } from 'lucide-vue-next'
+import type { Component } from 'vue'
 import SortToolbar from './SortToolbar.vue'
 import { useIsMobile } from '../composables/useIsMobile'
 import type { GroupedListState } from '../composables/useGroupSort'
@@ -74,6 +84,8 @@ const props = withDefaults(
     loading?: boolean
     emptyText?: string
     emptyImageSize?: number
+    // 空列表的图标（lucide 组件），不传时为默认的收件箱图标
+    emptyIcon?: Component
     compact?: boolean
     grid?: boolean
     flush?: boolean
@@ -85,16 +97,21 @@ const props = withDefaults(
   { toolbar: true, error: '' },
 )
 const emit = defineEmits<{ retry: [] }>()
+// 旧的插图尺寸映射为空状态大小：放在卡片内的小列表（小于 80）用 sm
+const emptySize = computed(() => (props.emptyImageSize && props.emptyImageSize < 80 ? 'sm' : 'md'))
 
 defineSlots<{
   item(props: { it: Extract<GroupItem<T>, { kind: 'item' }>; item: T; sorting: boolean; bind: Record<string, unknown> }): unknown
   // empty 为空状态下显示在说明文字下方的内容（可选）
   empty?(): unknown
+  // empty-actions 与 empty 相同，放空状态下的引导操作
+  'empty-actions'?(): unknown
 }>()
 
 const { t } = useI18n()
 const isMobile = useIsMobile()
-const sorting = computed(() => props.gl.sortMode.value)
+// 既有插槽用 sorting 切换勾选框和行操作，拖放与移动按钮单独由 sortMode 控制。
+const sorting = computed(() => props.gl.selecting.value)
 const dense = computed(() => props.compact || sorting.value)
 const layout = computed(() => {
   if (props.flush) {
@@ -127,7 +144,7 @@ function bindOf(it: Row) {
   const gl = props.gl
   return {
     class: ['gl-item', gl.dropClass(it.id)],
-    draggable: sorting.value && !isMobile.value,
+    draggable: gl.sortMode.value && !isMobile.value,
     onDragstart: (e: DragEvent) => gl.dragStart(it.id, e),
     onDragover: (e: DragEvent) => {
       e.preventDefault()
@@ -147,27 +164,25 @@ function bindOf(it: Row) {
 .grouped-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--g-space-5);
   min-height: 40px;
 }
 .grouped-list.is-compact {
-  gap: 8px;
+  gap: var(--g-space-3);
 }
 .gl-block {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--g-space-3);
   min-width: 0;
 }
 .grouped-list.is-compact .gl-block {
-  gap: 6px;
+  gap: var(--g-space-2);
 }
 .gl-block :deep(.group-header) {
   border-radius: var(--g-radius);
 }
-.gl-rows.is-grouped {
-  margin-left: 16px;
-}
+/* 分组内的卡片与分组标题左右边缘对齐，归属关系由标题在上、卡片紧随表达，不再额外缩进 */
 .grouped-list.is-sorting .gl-rows :deep(.gl-item[draggable='true']) {
   cursor: grab;
 }
@@ -181,7 +196,7 @@ function bindOf(it: Row) {
   box-shadow: 0 3px 0 var(--el-color-primary);
 }
 .sort-bar.is-flush {
-  margin: 8px;
+  margin: var(--g-space-3);
 }
 .grouped-list.is-flush,
 .grouped-list.is-flush .gl-block {
@@ -190,18 +205,10 @@ function bindOf(it: Row) {
 .grouped-list.is-flush .gl-block :deep(.group-header) {
   border-radius: 0;
 }
-.gl-rows.is-flush.is-grouped {
-  margin-left: 0;
-}
 .gl-rows.is-flush :deep(.gl-item.drop-before) {
   box-shadow: inset 0 3px 0 var(--el-color-primary);
 }
 .gl-rows.is-flush :deep(.gl-item.drop-after) {
   box-shadow: inset 0 -3px 0 var(--el-color-primary);
-}
-@media (max-width: 767.98px) {
-  .gl-rows.is-grouped {
-    margin-left: 8px;
-  }
 }
 </style>

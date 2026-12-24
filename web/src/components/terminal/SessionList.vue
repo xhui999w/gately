@@ -13,7 +13,7 @@
       <span class="meta">{{ t('termConn.sessions.intro', { count: list.length }) }}</span>
       <el-button size="small" :icon="RefreshCw" :loading="loading" @click="load">{{ t('common.refresh') }}</el-button>
     </div>
-    <el-empty v-if="!list.length && !loading" :description="t('termConn.sessions.empty')" :image-size="60" />
+    <EmptyState v-if="!list.length && !loading" :description="t('termConn.sessions.empty')" size="sm" />
     <div v-for="s in list" :key="s.id" class="item">
       <div class="info">
         <div class="line1">
@@ -47,10 +47,11 @@
         </div>
       </div>
       <div class="ops">
-        <el-button size="small" type="primary" plain :icon="Link2" @click="$emit('attach', s)">{{ openIds.includes(s.id) ? t('termConn.sessions.switch') : t('termConn.sessions.attach') }}</el-button>
-        <el-button size="small" :icon="StickyNote" @click="editRemark(s)">{{ t('termConn.sessions.remarkBtn') }}</el-button>
+        <!-- 附着、改备注与结束都是写操作，只读账号只能查看统计 -->
+        <el-button v-if="!readonly" size="small" type="primary" plain :icon="Link2" @click="$emit('attach', s)">{{ openIds.includes(s.id) ? t('termConn.sessions.switch') : t('termConn.sessions.attach') }}</el-button>
+        <el-button v-if="!readonly" size="small" :icon="StickyNote" @click="editRemark(s)">{{ t('termConn.sessions.remarkBtn') }}</el-button>
         <el-button size="small" :icon="BarChart3" @click="showStats(s)">{{ t('termConn.sessions.statsBtn') }}</el-button>
-        <el-button size="small" type="danger" plain :icon="Power" @click="kill(s)">{{ t('termConn.sessions.kill') }}</el-button>
+        <el-button v-if="!readonly" size="small" type="danger" plain :icon="Power" @click="kill(s)">{{ t('termConn.sessions.kill') }}</el-button>
       </div>
     </div>
   </el-dialog>
@@ -65,8 +66,9 @@ import { api, formatBytes, formatDuration } from '../../api'
 import { useIsMobile } from '../../composables/useIsMobile'
 import { usePolling } from '../../composables/usePolling'
 import { fmtTime, type SessionInfo, type SessionStats } from './types'
+import EmptyState from '../EmptyState.vue'
 
-defineProps<{ modelValue: boolean; openIds: string[] }>()
+defineProps<{ modelValue: boolean; openIds: string[]; readonly?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [v: boolean]; attach: [s: SessionInfo]; killed: [id: string]; remark: [id: string, remark: string] }>()
 
 const { t } = useI18n()
@@ -147,14 +149,14 @@ onBeforeUnmount(stopTimer)
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: var(--g-space-3);
+  margin-bottom: var(--g-space-3);
 }
 .item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 0;
+  gap: var(--g-space-5);
+  padding: var(--g-space-4) 0;
   border-top: 1px solid var(--g-border);
 }
 .info {
@@ -164,7 +166,7 @@ onBeforeUnmount(stopTimer)
 .line1 {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--g-space-2);
   flex-wrap: wrap;
 }
 .name {
@@ -172,19 +174,19 @@ onBeforeUnmount(stopTimer)
   font-weight: 500;
 }
 .remark {
-  margin-top: 2px;
-  font-size: 13px;
+  margin-top: var(--g-space-0);
+  font-size: var(--g-fs-md);
   color: var(--el-text-color-regular);
 }
 .stats {
-  margin-top: 2px;
-  color: var(--el-color-primary);
+  margin-top: var(--g-space-0);
+  color: var(--g-text-primary);
 }
 .ops {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 6px;
+  gap: var(--g-space-2);
   max-width: 250px;
 }
 .ops .el-button + .el-button {

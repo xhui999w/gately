@@ -7,6 +7,18 @@ description: Annonces et notes de version de chaque version de Gately.
 
 Les annonces des versions majeures sont listées ci-dessous. Consultez [GitHub Releases](https://github.com/wangwanjie/gately/releases) pour la liste complète des changements et les téléchargements de chaque version.
 
+## [v0.8.0](/fr/news/v0.8.0)
+
+23 décembre 2026 · Journaux d'exécution entièrement revus : contexte, affichage et export multi-modules, partage avec données masquées, débogage temporaire et journaux par objet ; Docker et le terminal Web repensés, avec une saisie plus fiable sur téléphone ; interface d'administration affinée, avec moins de mémoire et un binaire plus léger.
+
+## [v0.7.9](/fr/news/v0.7.9)
+
+20 décembre 2026 · Nouveau module de surveillance de disponibilité et chronologie des incidents ; le diagnostic du site vérifie domaine, certificat, backends et authentification en un clic ; test de route des requêtes ; références et impact listés avant de supprimer, désactiver ou restaurer la configuration ; les dialogues d'édition protègent contre la perte de modifications et les comptes en lecture seule peuvent consulter toute la configuration ; listes sur téléphone, actions groupées et recherche globale plus pratiques.
+
+## [v0.7.8](/fr/news/v0.7.8)
+
+19 décembre 2026 · Module de réseau WireGuard intégré ; DDNS peut définir l'état du proxy Cloudflare enregistrement par enregistrement ; nouveau canal de notification WPush ; ouverture automatique dans le pare-feu système de fnOS ; GeoIP affiche les noms chinois des provinces et des villes ; les administrateurs entrés via l'authentification ignorée avec session d'administration sont traités comme des utilisateurs connectés ; les utilisateurs d'auth deviennent un onglet de la page des services Web, et les tâches Docker peuvent de nouveau être arrêtées.
+
 ## [v0.7.7](/fr/news/v0.7.7)
 
 14 décembre 2026 · Les instances Tailscale peuvent gérer des règles Serve / Funnel ; DDNS peut récupérer l'adresse IPv6 d'un appareil du réseau local dans les baux DHCPv6 sous OpenWrt ; le service Web ajoute des plages LAN globales ; Wake-on-LAN prend en charge la vérification de présence par ICMP ; les pages Docker et stockage sont plus pratiques ; corrige des problèmes de sécurité comme le nombre illimité de sessions UDP de STUN, ainsi que le plantage de nft sous Docker 29, les rappels de connexion tierce en double et plus encore.

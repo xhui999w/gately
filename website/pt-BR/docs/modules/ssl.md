@@ -34,6 +34,8 @@ Cabeçalhos da requisição e senhas na URL são enviados apenas ao host informa
 
 Escolha DNS-01 em "Método de validação" do certificado e selecione um provedor de DNS. Na emissão, o Gately cria o registro TXT `_acme-challenge` pela API do provedor e o remove depois da validação.
 
+As credenciais do provedor DNS podem vir de uma [credencial salva](./ddns#saved-credentials): vários certificados e tarefas DDNS compartilham uma, e a alteração vale a partir da próxima emissão.
+
 "Domínio raiz" é a zona DNS que contém o registro. Quando fica vazio, o Gately descobre a zona autoritativa do registro de validação com uma consulta SOA, então um subdomínio delegado a outro provedor de DNS (por exemplo, `web.example.com` hospedado separado de `example.com`) e sufixos de vários níveis como `example.com.cn` são identificados corretamente. Se a consulta falhar, a zona é deduzida a partir do nome de domínio e o motivo fica registrado no log. Também é possível preencher o domínio raiz manualmente, por exemplo `web.example.com`.
 
 Quando `_acme-challenge` tem um CNAME, o Gately o segue por padrão e grava o registro TXT no nome de destino, para que a validação possa ser delegada a outro domínio. Um CNAME vindo de um registro curinga (por exemplo `*.example.com` apontando para `example.com`) é detectado automaticamente: ele é só um efeito colateral do curinga, então o Gately não o segue, grava o TXT em `_acme-challenge.example.com` e registra isso no log. Para gravar sempre no próprio `_acme-challenge`, marque "Não seguir o CNAME de _acme-challenge" em "CNAME".
@@ -90,6 +92,10 @@ Em "Implantação automática" do certificado, você pode adicionar vários dest
 A implantação automática nunca confia em um host desconhecido: conecte-se uma vez pela conexão SSH escolhida no Terminal Web para registrar a chave do host antes do primeiro envio. Implantações com falha são repetidas a cada hora e geram o evento "Certificado: falha na implantação", que pode ser assinado na [Central de notificações](/pt-BR/docs/modules/notify). O botão "Implantar agora" no cartão do certificado ignora o intervalo de nova tentativa, implanta imediatamente em todos os destinos ativados e mostra o resultado de cada um.
 
 Ao editar o certificado, destinos com configuração inalterada não são implantados de novo; alterar o diretório remoto, o comando ou os contêineres faz uma nova implantação.
+
+## Impacto antes de excluir ou desativar um certificado {#impact}
+
+Antes de excluir ou desativar um certificado (o módulo de serviço web precisa estar ativado), a janela de confirmação lista os domínios de sites que hoje obtêm HTTPS deste certificado e o certificado que o handshake passará a usar no lugar dele. Domínios sem certificado substituto são marcados, e esses domínios deixarão de conseguir estabelecer conexões HTTPS. O certificado substituto é calculado com as mesmas regras do handshake: o domínio exato tem prioridade, depois o certificado curinga do nível acima e, quando vários certificados cobrem o mesmo domínio, escolhe-se o que expira mais tarde. Ao desativar, a janela aparece apenas se houver referências. As referências são verificadas mais uma vez na confirmação; se a configuração mudou nesse intervalo, a lista é atualizada e uma segunda confirmação é exigida. O endpoint é `GET /api/webservice/cert-impact?cert=<chave do certificado>`.
 
 ## Nota de segurança
 

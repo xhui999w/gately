@@ -32,6 +32,8 @@ import { ElDialog, ElDrawer } from 'element-plus'
 import { X } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { clearClips, recentClips, removeClip } from './clipboard'
+import { useVisualViewport } from './useVisualViewport'
+import { sheetLiftStyle } from './sheetLift'
 
 const { t } = useI18n()
 
@@ -46,9 +48,16 @@ const emit = defineEmits<{ 'update:modelValue': [v: boolean]; send: [text: strin
 const text = ref('')
 const inputRef = ref<{ focus: () => void }>()
 
+const vv = useVisualViewport()
+
+// 手机上软键盘弹出时把抽屉抬到可视区域底部，避免发送按钮被键盘挡住
+const liftStyle = computed(() =>
+  sheetLiftStyle({ layoutHeight: window.innerHeight, vvTop: vv.top.value, vvHeight: vv.height.value, keyboardOpen: vv.keyboardOpen.value }),
+)
+
 const wrapperProps = computed(() =>
   props.isMobile
-    ? { direction: 'btt', size: 'auto', withHeader: false, class: 'sheet' }
+    ? { direction: 'btt', size: 'auto', withHeader: false, class: 'sheet', style: liftStyle.value }
     : { title: t('terminal.paste.title'), width: '520px', class: 'term-dialog', appendToBody: true },
 )
 
@@ -89,14 +98,14 @@ function send(s: string) {
 .paste-sheet {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--g-space-3);
   padding-bottom: env(safe-area-inset-bottom);
 }
 .sheet-head {
   font-weight: 600;
 }
 .tip {
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .actions {
@@ -108,7 +117,7 @@ function send(s: string) {
   align-items: center;
   justify-content: space-between;
   min-height: 28px;
-  font-size: 13px;
+  font-size: var(--g-fs-md);
   color: var(--el-text-color-secondary);
 }
 .list {
@@ -118,7 +127,7 @@ function send(s: string) {
 .item {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--g-space-1);
   border-bottom: 1px solid var(--g-border);
 }
 .body {
@@ -127,8 +136,8 @@ function send(s: string) {
   min-height: 44px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 4px;
+  gap: var(--g-space-3);
+  padding: var(--g-space-2) var(--g-space-1);
   border: none;
   background: transparent;
   color: var(--el-text-color-primary);
@@ -144,17 +153,17 @@ function send(s: string) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
 }
 .lines {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-placeholder);
 }
 .empty {
-  padding: 12px 0;
+  padding: var(--g-space-5) 0;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-placeholder);
 }
 </style>

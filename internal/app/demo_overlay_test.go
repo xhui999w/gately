@@ -71,6 +71,27 @@ func TestDemoOverlayAllEndpoints(t *testing.T) {
 	enabledHaveState("/api/frp/clients", "state")
 	enabledHaveState("/api/cron/tasks", "history")
 
+	// WireGuard：启用的实例显示运行中，运行状态带对端在线情况（演示环境不创建网卡）
+	for _, it := range asMaps(demoGet(t, c, srv.URL+"/api/wireguard/instances")) {
+		if isOn(it, "enable") && (str(it, "status") != "running" || str(it, "error") != "" || str(it, "iface") == "") {
+			t.Errorf("WireGuard 实例 %s 应显示运行中: %v", str(it, "key"), it)
+		}
+	}
+	wgSt := asMaps(demoGet(t, c, srv.URL+"/api/wireguard/status"))
+	if len(wgSt) == 0 {
+		t.Fatal("WireGuard 演示数据为空")
+	}
+	for _, it := range wgSt {
+		if !isOn(it, "enable") {
+			continue
+		}
+		peers := asMaps(it["peers"])
+		online, _ := it["online"].(float64)
+		if str(it, "status") != "running" || len(peers) < 2 || int(online) != len(peers)-1 || str(peers[0], "name") == "" || str(peers[0], "endpoint") == "" {
+			t.Errorf("WireGuard 运行状态不完整: %v", it)
+		}
+	}
+
 	// 监听器里启用的站点都有请求统计
 	for _, l := range asMaps(demoGet(t, c, srv.URL+"/api/webservice/listeners")) {
 		if !isOn(l, "enable") {
@@ -119,7 +140,7 @@ func TestDemoOverlayAllEndpoints(t *testing.T) {
 			}
 		}
 	}
-	for _, id := range []string{"portforward", "ddns", "stun", "guard", "knock", "webservice", "frp"} {
+	for _, id := range []string{"portforward", "ddns", "stun", "guard", "knock", "webservice", "frp", "wireguard"} {
 		if !seen[id] {
 			t.Errorf("演示总览缺少模块 %s 的摘要", id)
 		}
@@ -203,5 +224,35 @@ func TestDemoPublicIPHidesRealAddress(t *testing.T) {
 	m, _ := v.(map[string]any)
 	if m["ipv4"] != "203.0.113.10" || m["ipv6"] != "2001:db8::10" {
 		t.Fatalf("演示模式返回了 %v", v)
+	}
+}
+
+// 演示实例的可用性监控：模块配置为关闭（不真正探测），接口显示运行中，启用的监控为正常并带最近采样，详情抽屉有 24 小时采样。
+func TestDemoOverlayUptime(t *testing.T) {
+	_, srv := newDemoApp(t, 0)
+	c := demoClient()
+	if code, body := doJSON(t, c, "POST", srv.URL+"/api/login/demo", nil); code != 200 {
+		t.Fatalf("一键进入失败 %d %s", code, body)
+	}
+	if st, _ := demoGet(t, c, srv.URL+"/api/uptime/status").(demoMap); !isOn(st, "enable") || !isOn(st, "running") || st["up"].(float64) == 0 {
+		t.Fatalf("status %+v", st)
+	}
+	mons := asMaps(demoGet(t, c, srv.URL+"/api/uptime/monitors"))
+	if len(mons) == 0 {
+		t.Fatal("no demo monitors")
+	}
+	for _, m := range mons {
+		st, _ := m["status"].(demoMap)
+		if isOn(m, "enable") && (str(st, "state") != "up" || len(st["recent"].([]any)) != 60 || st["uptime24h"] == nil) {
+			t.Fatalf("monitor %s status %+v", str(m, "key"), st)
+		}
+	}
+	key := str(mons[0], "key")
+	res, _ := demoGet(t, c, srv.URL+"/api/uptime/monitors/"+key+"/samples").(demoMap)
+	if s, _ := res["samples"].([]any); len(s) == 0 {
+		t.Fatalf("samples %+v", res)
+	}
+	if _, ok := demoUptimeSamplesPath("/api/uptime/monitors/a/b/samples"); ok {
+		t.Fatal("nested path matched")
 	}
 }

@@ -3,24 +3,26 @@
     <div class="toolbar g-sticky-bar g-sticky-desktop">
       <el-input v-model="keyword" :placeholder="t('docker.compose.tab.search')" clearable :prefix-icon="Search" class="t-search" />
       <CompactToggle v-model="compact" />
-      <div class="t-ops">
-        <el-button type="primary" :icon="Plus" @click="newProject">{{ t('docker.compose.tab.newProject') }}</el-button>
-        <el-button :icon="RefreshCw" :loading="loading" @click="load">{{ t('common.refresh') }}</el-button>
-      </div>
     </div>
     <el-alert v-if="info && !info.composeCli" type="warning" :closable="false" show-icon class="gap" :title="t('docker.compose.tab.noCli')">
       {{ t('docker.compose.tab.noCliDesc') }}
     </el-alert>
 
-    <div v-loading="loading && !projects.length" class="card-list" :class="{ 'is-compact': compact }">
-      <el-empty v-if="!loading && !filtered.length" :description="t('docker.compose.tab.empty')" />
+    <ListSkeleton v-if="loading && !projects.length" />
+    <div class="card-list" :class="{ 'is-compact': compact }">
+      <!-- 连不上 Docker 时页面顶部已有错误说明，列表不再显示空状态，以免误以为条目都没了 -->
+      <LoadError v-if="loadErr && !projects.length" :error="loadErr" @retry="load" />
+      <LoadError v-else-if="loadErr" bar :error="loadErr" @retry="load" />
+      <EmptyState v-else-if="!loading && !filtered.length && !dockerError" :description="t('docker.compose.tab.empty')" size="md" />
       <EntityCard :compact="compact" v-for="p in filtered" :key="p.name" :off="p.status === 'stopped'">
         <template #lead>
           <div class="ico" :class="{ on: p.status !== 'stopped' }"><Layers :size="18" /></div>
         </template>
         <template #title>
           <!-- 点击项目名称直接打开 Compose 文件编辑器（只打开，保存/部署仍由编辑器里的按钮触发） -->
-          <NameLink :text="p.name" :hint="t('docker.compose.tab.editFile')" @open="onCommand(p, 'edit')" />
+          <!-- Compose 配置可能含密钥，只读账号不能打开，名称只显示文字 -->
+          <NameLink v-if="!readonly" :text="p.name" :hint="t('docker.compose.tab.editFile')" @open="onCommand(p, 'edit')" />
+          <span v-else class="p-name">{{ p.name }}</span>
           <el-tag v-if="p.managed" size="small" type="success">{{ t('docker.compose.tab.managed') }}</el-tag>
         </template>
         <template #sub>{{ p.workingDir || '-' }}</template>
@@ -29,19 +31,23 @@
         </template>
         <Field :label="t('docker.compose.tab.containers')" wide>{{ t('docker.compose.tab.runningCount', { running: p.running, total: p.total }) }}</Field>
         <Field :label="t('docker.compose.tab.services')" wide>
-          <div v-for="s in p.services" :key="s.name" class="svc">
+          <!-- 服务名打开对应实例的日志；同名副本附短 ID 区分 -->
+          <div v-for="s in p.services" :key="s.containerId || s.name" class="svc">
             <span class="svc-dot" :class="s.state === 'running' ? 'on' : ''" />
-            <b>{{ s.name }}</b>
+            <button v-if="s.containerId" type="button" class="svc-link" :data-cid="s.containerId" :title="t('dockerUx.link.openLogs')" @click="host?.openContainer(s.containerId, 'logs')">{{ s.name }}</button>
+            <b v-else>{{ s.name }}</b>
+            <span v-if="s.containerId && replicaCount(p, s.name) > 1" class="mono svc-id">{{ s.containerId.slice(0, 12) }}</span>
             <span class="muted mono svc-img">{{ s.image }}</span>
             <span v-for="port in s.ports ?? []" :key="port" class="mono svc-port">{{ port }}</span>
           </div>
           <span v-if="!p.services?.length" class="muted">-</span>
         </Field>
         <template #actions>
-          <el-button v-if="p.status !== 'running'" text type="primary" :icon="Play" class="btn" :loading="busy[p.name]" @click="simple(p, 'start')">{{ t('common.start') }}</el-button>
-          <el-button text :icon="RotateCw" class="btn" :loading="busy[p.name]" @click="simple(p, 'restart')">{{ t('common.restart') }}</el-button>
+          <el-button v-if="!readonly && p.status !== 'running'" text type="primary" :icon="Play" class="btn" :loading="busy[p.name]" :disabled="!online" @click="simple(p, 'start')">{{ t('common.start') }}</el-button>
+          <!-- 项目重启先列出受影响的服务再执行 -->
+          <el-button v-if="!readonly" text :icon="RotateCw" class="btn" :loading="busy[p.name]" :disabled="!online" @click="restartProject(p)">{{ t('common.restart') }}</el-button>
           <el-button text :icon="ScrollText" class="btn" @click="showLogs(p)">{{ t('docker.compose.tab.logs') }}</el-button>
-          <el-dropdown trigger="click" @command="(c: string) => onCommand(p, c)">
+          <el-dropdown v-if="!readonly" trigger="click" :disabled="!online" @command="(c: string) => onCommand(p, c)">
             <el-button text :icon="Ellipsis" class="btn">{{ t('common.more') }}</el-button>
             <template #dropdown>
               <el-dropdown-menu>
@@ -61,11 +67,9 @@
 
     <ComposeEditor v-model="editorVisible" :project="editorProject" @done="load" />
 
-    <el-dialog v-model="logsVisible" :title="t('docker.compose.tab.logsTitle', { name: logsName })" width="900px" :fullscreen="isMobile" top="5vh" append-to-body>
-      <pre class="logs mono">{{ logs }}</pre>
-      <template #footer>
-        <el-button :icon="RefreshCw" @click="refreshLogs">{{ t('common.refresh') }}</el-button>
-      </template>
+    <!-- Compose 日志：按服务筛选，区分标准输出与标准错误；每次打开重新挂载 -->
+    <el-dialog v-model="logsVisible" :title="t('docker.compose.tab.logsTitle', { name: logsName })" width="1000px" :fullscreen="isMobile" top="5vh" append-to-body destroy-on-close>
+      <ProcessLogView v-if="logsProject" :key="logsSeq" :fetch="fetchComposeLogs" :name="`compose-${logsName}`" />
     </el-dialog>
 
     <el-dialog v-model="downVisible" :title="t('docker.compose.tab.downTitle')" width="440px" append-to-body>
@@ -82,10 +86,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowDownToLine, CloudDownload, Ellipsis, FilePen, Layers, Play, Plus, RefreshCw, Rocket, RotateCw, ScrollText, Search, Square, Trash2 } from 'lucide-vue-next'
+import { ArrowDownToLine, CloudDownload, Ellipsis, FilePen, Layers, Play, Rocket, RotateCw, ScrollText, Search, Square, Trash2 } from 'lucide-vue-next'
 import { api, ApiError } from '../../api'
 import CompactToggle from '../../components/CompactToggle.vue'
 import EntityCard from '../../components/EntityCard.vue'
@@ -95,9 +99,16 @@ import StatusBadge, { type StatusType } from '../../components/StatusBadge.vue'
 import { useIsMobile } from '../../composables/useIsMobile'
 import ComposeEditor from './ComposeEditor.vue'
 import NameLink from './NameLink.vue'
-import { dockerInfo, reportError } from './state'
+import { dockerInfo, reportError, dockerError, errors, composeRequest } from './state'
+import { DETAIL_HOST } from './detailHost'
+import LoadError from '../../components/LoadError.vue'
+import { isReadonly as readonly } from '../../nav'
 import { trackTask } from './tasks'
 import type { ComposeProject } from './types'
+import EmptyState from '../../components/EmptyState.vue'
+import ProcessLogView from '../../components/ProcessLogView.vue'
+import type { ProcResult } from '../../procLog'
+import ListSkeleton from '../../components/ListSkeleton.vue'
 
 const { t } = useI18n()
 const compact = useCompactView('docker.compose')
@@ -112,11 +123,38 @@ const editorVisible = ref(false)
 const editorProject = ref<string>()
 const logsVisible = ref(false)
 const logsName = ref('')
-const logs = ref('')
 const downVisible = ref(false)
 const downTarget = ref<ComposeProject>()
 const downVolumes = ref(false)
 const downBusy = ref(false)
+
+// 详情抽屉由 Docker 页面统一承载
+const host = inject(DETAIL_HOST, undefined)
+
+// replicaCount 同一项目里同名服务的实例数（多副本时附短 ID）
+function replicaCount(p: ComposeProject, name: string): number {
+  return (p.services ?? []).filter((s) => s.name === name).length
+}
+
+// 其他标签请求定位项目：筛选到该项目，需要时打开编辑器（只读账号不能打开配置）
+watch(
+  composeRequest,
+  (req) => {
+    if (!req) {
+      return
+    }
+    composeRequest.value = null
+    keyword.value = req.project
+    if (req.edit && !readonly.value && needCli()) {
+      editorProject.value = req.project
+      editorVisible.value = true
+    }
+  },
+  { immediate: true },
+)
+
+// online 为引擎可用：失联时保留列表，写动作置灰
+const online = computed(() => !dockerError.value)
 
 const filtered = computed(() => {
   const k = keyword.value.trim().toLowerCase()
@@ -154,9 +192,9 @@ async function load() {
   loading.value = true
   try {
     projects.value = (await api.get<ComposeProject[]>('/api/docker/compose/projects')) ?? []
-    reportError('')
+    reportError('', 'compose')
   } catch (e) {
-    reportError((e as Error).message)
+    reportError((e as Error).message, 'compose')
   } finally {
     loading.value = false
   }
@@ -175,6 +213,20 @@ async function simple(p: ComposeProject, action: string) {
   } finally {
     busy[p.name] = false
   }
+}
+
+// restartProject 重启项目前列出受影响的服务（同名副本按次数计）
+async function restartProject(p: ComposeProject) {
+  if (busy[p.name]) {
+    return
+  }
+  const names = Array.from(new Set((p.services ?? []).map((s) => s.name)))
+  try {
+    await ElMessageBox.confirm(t('dockerUx.action.projectRestartConfirm', { name: p.name, count: p.total, services: names.join(', ') || '-' }), t('dockerUx.action.restartTitle'), { type: 'warning' })
+  } catch {
+    return
+  }
+  await simple(p, 'restart')
 }
 
 async function stop(p: ComposeProject) {
@@ -253,28 +305,29 @@ function newProject() {
   editorVisible.value = true
 }
 
-let logsProject: ComposeProject | undefined
-async function showLogs(p: ComposeProject) {
-  logsProject = p
+const logsProject = ref<ComposeProject>()
+const logsSeq = ref(0)
+function showLogs(p: ComposeProject) {
+  logsProject.value = p
   logsName.value = p.name
-  logs.value = t('common.loading')
+  logsSeq.value++
   logsVisible.value = true
-  await refreshLogs()
 }
 
-async function refreshLogs() {
-  if (!logsProject) {
-    return
+// fetchComposeLogs 按服务读取 Compose 项目的日志（按行，带服务与输出流）
+function fetchComposeLogs(tail: number, service: string): Promise<ProcResult> {
+  const q = new URLSearchParams({ tail: String(tail), format: 'lines' })
+  if (service) {
+    q.set('service', service)
   }
-  try {
-    const r = await api.get<{ logs: string }>(url(logsProject, '/logs?tail=300'))
-    logs.value = r.logs || t('docker.compose.tab.noLogs')
-  } catch (e) {
-    logs.value = (e as Error).message
-  }
+  return api.get<ProcResult>(url(logsProject.value!, `/logs?${q.toString()}`))
 }
 
-defineExpose({ reload: load })
+// 本标签的列表读取失败（引擎失联时由页面顶部统一提示，这里不再重复）
+const loadErr = computed(() => (dockerError.value ? '' : errors.compose ?? ''))
+
+// reload 供页头「刷新」调用；create 供页头「新建」按当前标签执行
+defineExpose({ reload: load, create: () => newProject() })
 onMounted(load)
 </script>
 
@@ -283,19 +336,23 @@ onMounted(load)
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  margin-bottom: 12px;
+  gap: var(--g-space-3) var(--g-space-5);
+  margin-bottom: var(--g-space-5);
 }
 .t-search {
   width: 240px;
 }
 .t-ops {
   display: flex;
-  gap: 8px;
+  gap: var(--g-space-3);
   margin-left: auto;
 }
+.p-name {
+  font-weight: 600;
+  word-break: break-all;
+}
 .gap {
-  margin-bottom: 12px;
+  margin-bottom: var(--g-space-5);
 }
 .ico {
   width: 34px;
@@ -309,14 +366,14 @@ onMounted(load)
 }
 .ico.on {
   background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
+  color: var(--g-text-primary);
 }
 .svc {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 2px 8px;
-  padding: 2px 0;
+  gap: var(--g-space-0) var(--g-space-3);
+  padding: var(--g-space-0) 0;
 }
 .svc-dot {
   width: 7px;
@@ -328,9 +385,29 @@ onMounted(load)
 .svc-dot.on {
   background: var(--el-color-success);
 }
+.svc-link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--g-text-primary);
+  cursor: pointer;
+}
+.svc-link:hover {
+  text-decoration: underline;
+}
+.svc-link:focus-visible {
+  outline: none;
+  box-shadow: var(--g-focus-ring);
+}
+.svc-id {
+  font-size: var(--g-fs-xs);
+  color: var(--el-text-color-secondary);
+}
 .svc-img,
 .svc-port {
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
 }
 .svc-port {
   color: var(--el-text-color-secondary);
@@ -341,14 +418,14 @@ onMounted(load)
   overflow: auto;
   background: var(--el-fill-color-lighter);
   border: 1px solid var(--g-border);
-  padding: 10px;
-  border-radius: 8px;
-  font-size: 12px;
+  padding: var(--g-space-4);
+  border-radius: var(--g-radius-sm);
+  font-size: var(--g-fs-sm);
   white-space: pre-wrap;
   word-break: break-all;
 }
 .dlg-text {
-  margin: 0 0 12px;
+  margin: 0 0 var(--g-space-5);
   line-height: 1.6;
   word-break: break-all;
 }
@@ -366,13 +443,13 @@ onMounted(load)
   }
   .btn {
     min-height: 40px;
-    padding: 0 8px;
+    padding: 0 var(--g-space-3);
   }
   .logs {
     max-height: none;
   }
   .toolbar :deep(input) {
-    font-size: 16px;
+    font-size: var(--g-fs-lg);
   }
 }
 </style>

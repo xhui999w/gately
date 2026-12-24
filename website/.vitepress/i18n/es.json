@@ -60,10 +60,12 @@
       "modules/nettools": "Diagnóstico de red",
       "modules/notify": "Centro de notificaciones",
       "modules/perf": "Rendimiento",
+      "modules/uptime": "Monitorización de disponibilidad",
       "modules/backup": "Copia de seguridad de la configuración",
       "modules/tools": "Archivos y herramientas de operación",
       "guide/security": "Modelo de seguridad y compromiso de privacidad",
       "guide/audit": "Auditoría e historial de configuración",
+      "guide/timeline": "Cronología de incidencias e instancias guardadas",
       "guide/hardening": "Guía de refuerzo",
       "guide/verify": "Verificar versiones",
       "reference/api": "Tokens de API y OpenAPI",
@@ -99,8 +101,8 @@
   "home": {
     "pill": "Gratis y de código abierto · Apache-2.0",
     "announce": {
-      "text": "v0.7.7: Tailscale Serve / Funnel, DDNS con concesiones DHCPv6, rangos de LAN globales →",
-      "link": "/es/news/v0.7.7"
+      "text": "v0.8.0 publicado: registros de ejecución renovados, Docker y terminal web rediseñados, interfaz pulida →",
+      "link": "/es/news/v0.8.0"
     },
     "titleLine1": "Una sola puerta de entrada para tus servicios autoalojados",
     "titleLine2": "Proxy inverso, HTTPS, DDNS, traversal de NAT, WAF y bloqueos en un solo binario",

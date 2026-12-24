@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/check-element.mjs && vue-tsc --noEmit && vite build",
+    "build": "node scripts/check-element.mjs && node scripts/check-style-tokens.mjs && vue-tsc --noEmit && vite build",
     "typecheck": "vue-tsc --noEmit",
     "test": "node --test tests/*.test.mjs"
   },
@@ -29,7 +29,7 @@
     "@types/qrcode": "^1.5.6",
     "@vitejs/plugin-vue": "^6.0.10",
     "typescript": "^5.9.3",
-    "vite": "^8.3.4",
+    "vite": "^8.4.4",
     "vue-tsc": "^3.3.13"
   },
   "packageManager": "pnpm@12.6.0"

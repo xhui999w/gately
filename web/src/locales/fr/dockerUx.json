@@ -1,0 +1,191 @@
+{
+  "selection": {
+    "clear": "Effacer la sélection",
+    "groupSelected": "{count} sélectionné(s)",
+    "cleared": "Filtre modifié, {count} sélection(s) effacée(s)",
+    "count": "{count} sélectionné(s)",
+    "done": "Terminé",
+    "batch": "Sélection multiple"
+  },
+  "batch": {
+    "titleSelected": "Mettre à jour les conteneurs sélectionnés",
+    "titleAll": "Mettre à jour tous les conteneurs concernés",
+    "titleRetry": "Relancer les échecs et les ignorés",
+    "scopeSelected": "Les {count} conteneurs sélectionnés seront mis à jour un par un. Les services concernés sont brièvement interrompus ; l’ancien conteneur est restauré si le nouveau ne démarre pas.",
+    "scopeAll": "Les {count} conteneurs pouvant être mis à jour le seront un par un. Les services concernés sont brièvement interrompus ; l’ancien conteneur est restauré si le nouveau ne démarre pas.",
+    "scopeAllOutside": "Les {count} conteneurs pouvant être mis à jour le seront un par un, dont {outside} hors du filtre actuel. Les services concernés sont brièvement interrompus.",
+    "scopeRetry": "Les {count} conteneurs en échec ou ignorés la dernière fois seront de nouveau mis à jour ; leurs ID d’origine ont été vérifiés.",
+    "busyNote": "{count} conteneur(s) sont en cours de mise à jour ou de recréation et seront ignorés par le serveur",
+    "selfTag": "Gately lui-même",
+    "busyTag": "Occupé",
+    "outsideTag": "Hors filtre",
+    "lastReason": "Dernière raison : {reason}",
+    "rebuiltTitle": "Ces conteneurs ont été recréés avec un nouvel ID. Cochez-les de nouveau pour les mettre à jour :",
+    "missing": "{count} conteneur(s) n’existent plus et seront ignorés",
+    "confirm": "Mettre à jour {count}",
+    "nothing": "Aucun conteneur à mettre à jour",
+    "changed": "La liste a changé pendant la confirmation ({missing} disparus, {busy} occupés, {self} avec un indicateur Gately modifié). Elle a été actualisée, veuillez confirmer de nouveau"
+  },
+  "filter": {
+    "moreStates": "Autres états"
+  },
+  "action": {
+    "exitCode": "Code de sortie {code}",
+    "unhealthyHint": "Le contrôle de santé échoue ; voir les journaux et l’aperçu pour la cause",
+    "hintBusy": "Le conteneur est en cours de mise à jour ou de recréation ; réessayez plus tard",
+    "hintOffline": "Le moteur Docker est indisponible ; les actions reprendront après la reconnexion",
+    "hintPending": "L’action précédente est encore en cours d’envoi",
+    "restartTitle": "Confirmer le redémarrage",
+    "restartConfirm": "Le conteneur {name} va redémarrer ; son service est brièvement interrompu.",
+    "projectRestartConfirm": "Les {count} conteneurs du projet Compose {name} (services : {services}) vont redémarrer ; les services sont brièvement interrompus.",
+    "pausedTermHint": "Le conteneur est en pause : reprenez-le pour utiliser le terminal et les statistiques"
+  },
+  "term": {
+    "shell": "Shell",
+    "idle": "Non connecté",
+    "connecting": "Connexion",
+    "connected": "Connecté",
+    "closed": "Déconnecté",
+    "failed": "Échec de connexion",
+    "frozen": "Figé",
+    "newSession": "Nouveau terminal",
+    "reconnect": "Reconnecter",
+    "frozenStopped": "Le conteneur ne tourne plus ; la saisie du terminal est figée.",
+    "frozenGone": "Le conteneur n’existe plus (il a peut-être été recréé) ; la saisie du terminal est figée.",
+    "newSessionLine": "— Nouvelle session de terminal : l’ancien shell n’est pas restauré après un rechargement ou une déconnexion —",
+    "closeTitle": "Déconnecter le terminal du conteneur",
+    "closeConfirm": "Fermer déconnecte le terminal du conteneur {name} ; tout programme interactif en cours s’arrête.",
+    "closeOk": "Déconnecter et fermer",
+    "keepOpen": "Continuer",
+    "find": "Rechercher",
+    "findPrev": "Précédent",
+    "findNext": "Suivant",
+    "findNone": "Aucun résultat",
+    "fontSmaller": "Texte plus petit",
+    "fontLarger": "Texte plus grand",
+    "paste": "Coller",
+    "fullscreen": "Plein écran",
+    "exitFullscreen": "Quitter le plein écran"
+  },
+  "guard": {
+    "discardMessage": "Abandonner vos modifications de {target} ?",
+    "keepEditing": "Continuer à modifier",
+    "discard": "Abandonner",
+    "replaceSample": "Il y a déjà du contenu. Insérer l’exemple remplace tout le texte. Remplacer ?"
+  },
+  "list": {
+    "noMatch": "Aucun conteneur ne correspond au filtre",
+    "clearFilters": "Effacer les filtres",
+    "groupRunning": "Actifs {running}/{total}",
+    "groupProblems": "Problèmes {count}",
+    "ungroup": "Ne pas grouper par projet",
+    "morePorts": "{count} de plus"
+  },
+  "engine": {
+    "stale": "Affichage de la dernière lecture réussie ({time}) ; les modifications sont suspendues",
+    "showDetail": "Détails techniques",
+    "hideDetail": "Masquer les détails",
+    "copyDetail": "Copier les détails"
+  },
+  "logs": {
+    "count": "{total} lignes chargées",
+    "countMatched": "{matched} correspondances / {total} lignes chargées",
+    "context": "Afficher le contexte",
+    "paused": "Suivi en pause · Voir les dernières",
+    "empty": "Le conteneur n’a encore rien écrit",
+    "noMatch": "Aucune ligne ne correspond à « {keyword} »",
+    "copyResult": "Copier le résultat",
+    "copySelection": "Copier la sélection",
+    "gap": "… {count} lignes masquées …"
+  },
+  "link": {
+    "gone": "Le conteneur n’existe plus (il a peut-être été recréé). Actualisez et réessayez",
+    "viewLogs": "Voir les journaux",
+    "openLogs": "Ouvrir les journaux de cette instance"
+  },
+  "issue": {
+    "restarting": "Le conteneur redémarre en boucle",
+    "unhealthy": "Le contrôle de santé échoue",
+    "restarts": "Redémarré {count} fois",
+    "exitCode": "Dernier code de sortie {code}",
+    "killed": "Dernier code de sortie 137 (tué, par ex. SIGKILL ou limite mémoire)"
+  },
+  "port": {
+    "copy": "Copier la correspondance",
+    "open": "Ouvrir",
+    "target": "Adresse",
+    "invalid": "Seules les adresses http ou https peuvent être ouvertes",
+    "copyOnly": "Les ports UDP ou non publiés ne s’ouvrent pas dans le navigateur ; copiez la correspondance",
+    "fromEngine": "Hôte du moteur Docker distant : {host}",
+    "fromBinding": "Hôte de l’adresse liée au port : {host}",
+    "fromPage": "Hôte de l’adresse d’administration actuelle : {host} ; modifiez-le via un proxy inverse ou un moteur distant",
+    "loopback": "Le port n’est lié qu’à la boucle locale et peut être injoignable depuis d’autres appareils"
+  },
+  "rebuild": {
+    "composeOwned": "Ce conteneur appartient au projet Compose {project}. Une modification faite ici peut être écrasée au prochain déploiement du projet ; mieux vaut modifier la configuration du projet.",
+    "editProject": "Modifier la configuration du projet",
+    "noChanges": "Aucun changement détecté ; le conteneur sera tout de même recréé avec les réglages actuels.",
+    "hidden": "Contenu masqué",
+    "area": {
+      "image": "Image",
+      "ports": "Ports",
+      "mounts": "Montages",
+      "network": "Réseau",
+      "permission": "Permissions",
+      "resources": "Limites de ressources",
+      "env": "Environnement (clés seulement)",
+      "command": "Commande et point d’entrée",
+      "labels": "Étiquettes",
+      "restart": "Politique de redémarrage",
+      "other": "Autres"
+    },
+    "kind": {
+      "added": "Ajouté",
+      "removed": "Supprimé",
+      "changed": "Modifié"
+    }
+  },
+  "compose": {
+    "modified": "Modifications non enregistrées",
+    "cursor": "Ligne {line}, colonne {col}",
+    "lintNote": "Vérification de base uniquement ; non validé par docker compose",
+    "atLine": "Ligne {line} : {message}",
+    "lint": {
+      "empty": "La configuration ne peut pas être vide",
+      "tab": "L’indentation ne peut pas utiliser de tabulations ; utilisez des espaces",
+      "noServices": "Aucune section services de premier niveau"
+    },
+    "reapply": "Réappliquer la version enregistrée",
+    "backupNote": "L’enregistrement conserve l’ancien fichier en sauvegarde .bak ; un échec d’application ne restaure pas le fichier et n’annule pas les données des conteneurs.",
+    "applyFailedAsk": "La configuration du projet {project} est enregistrée mais son application a échoué : {error}. Réappliquer la version enregistrée ?",
+    "phase": {
+      "saved": "Enregistré",
+      "applying": "Enregistré, application en cours",
+      "checkFailed": "Enregistré mais non appliqué : {error}",
+      "applyFailed": "Enregistré mais l’application a échoué : {error}",
+      "notSaved": "Non enregistré : {error}",
+      "unknown": "Résultat de l’enregistrement inconnu et non vérifiable ; actualisez plus tard",
+      "applyFailedTitle": "Échec de l’application"
+    }
+  },
+  "task": {
+    "entry": "Tâches",
+    "entryLabel": "Tâches en arrière-plan : {running} en cours, {failed} en échec",
+    "retry": "Relancer {count}",
+    "stopping": "Arrêt demandé",
+    "partial": "Partiellement terminé"
+  },
+  "cleanup": {
+    "noRefs": "Aucun conteneur ne référence actuellement ces volumes.",
+    "resultDeleted": "{count} supprimés, environ {size} libérés",
+    "estimated": " (estimé d’après les tailles avant nettoyage)",
+    "skip": {
+      "inUse": "{name} : utilisé par un conteneur pendant la confirmation ; ignoré",
+      "gone": "{name} : n’existe plus ; ignoré"
+    },
+    "failedItem": "{name} : échec de la suppression ({error})",
+    "globalImages": "Il s’agit d’un nettoyage de tout le moteur : il supprime toutes les images orphelines, pas seulement celles de la liste ou du filtre actuels (environ {count}, {size} d’après la liste).",
+    "globalNetworks": "Il s’agit d’un nettoyage de tout le moteur : il supprime tous les réseaux personnalisés sans conteneur ; les réseaux intégrés sont conservés (environ {count} d’après la liste).",
+    "globalScope": "Il s’agit d’un nettoyage de tout le moteur, qui ne se limite pas aux objets affichés sur cette page."
+  }
+}

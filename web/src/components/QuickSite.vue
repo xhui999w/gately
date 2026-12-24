@@ -43,6 +43,8 @@
         </button>
       </div>
       <el-alert v-if="tpl" type="info" :closable="false" show-icon class="qs-note" :title="t(`quickSite.tpl.${tpl.id}`)" />
+      <!-- 以现有站点为模板：与上面的应用模板二选一 -->
+      <SiteTemplatePicker :model-value="reuse" @update:model-value="pickReuse" />
 
       <label class="qs-label" for="qs-target">{{ t('quickSite.targetLabel') }}</label>
       <div class="qs-row">
@@ -93,6 +95,9 @@
             <el-radio-button value="http" data-challenge="http">{{ t('ssl.challengeHttp') }}</el-radio-button>
           </el-radio-group>
           <el-form v-if="challenge === 'dns'" label-width="150px" :label-position="isMobile ? 'top' : 'right'" class="qs-form" data-testid="qs-cert-form">
+            <!-- 有已保存的 DNS 服务商凭据时默认选用，免得每次重新填写（issue #217） -->
+            <DNSCredentialPicker v-model:mode="credMode" v-model:credential-key="credKey" :providers="providers" acme :missing="credMissing" @select="credMissing = false" />
+            <template v-if="credMode === 'inline'">
             <el-form-item :label="t('ssl.dnsProvider')">
               <el-select v-model="provider" filterable class="qs-provider" @change="extra = {}">
                 <el-option v-for="p in providers" :key="p.name" :label="p.title" :value="p.name" />
@@ -118,6 +123,7 @@
               </el-select>
               <el-input v-else v-model="extra[f.key]" :placeholder="f.placeholder" />
             </el-form-item>
+            </template>
           </el-form>
           <el-alert v-else type="info" :closable="false" show-icon class="qs-note" :title="t('ssl.httpTip')" data-testid="qs-cert-form" />
           <!-- ACME 账户邮箱：证书模块的续签设置里有默认邮箱时预填，没有时必填 -->
@@ -163,6 +169,7 @@
       </template>
       <template v-else>
         <el-button @click="restart">{{ t('quickSite.another') }}</el-button>
+        <el-button v-if="created" data-testid="qs-diagnose" @click="diagnoseNow">{{ t('siteDiag.quickAction') }}</el-button>
         <el-button type="primary" @click="visible = false">{{ t('common.close') }}</el-button>
       </template>
     </template>
@@ -199,8 +206,13 @@ import {
   type ListenerBrief,
   type SiteTemplate,
 } from '../quickSite'
+import { mergeReusable, type SiteTemplateView } from '../siteReuse'
+import SiteTemplatePicker from './SiteTemplatePicker.vue'
+import DNSCredentialPicker from './dnscreds/DNSCredentialPicker.vue'
+import { useDNSCreds } from '../composables/useDNSCreds'
+import { initialCred, usableCreds, type CredMode } from '../dnscreds'
 
-const emit = defineEmits<{ done: [] }>()
+const emit = defineEmits<{ done: []; diagnose: [listenerKey: string, siteKey: string] }>()
 
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -214,6 +226,7 @@ interface ProviderMeta {
   secretLabel?: string
   extra?: { key: string; label: string; placeholder?: string; options?: { value: string; label: string }[] }[]
   docUrl?: string
+  supportsAcme?: boolean
 }
 
 // 监听列表接口里只用于展示的运行态字段，保存时去掉
@@ -236,6 +249,8 @@ const domainErr = ref('')
 const targetInput = ref('')
 const targetErr = ref('')
 const tpl = ref<SiteTemplate | null>(null)
+// 以现有站点为模板时选中的站点，与 tpl 互斥
+const reuse = ref<SiteTemplateView | null>(null)
 const skipVerify = ref(false)
 const probing = ref(false)
 const probeResult = ref<ProbeResult | null>(null)
@@ -250,6 +265,11 @@ const provider = ref('cloudflare')
 const credId = ref('')
 const credSecret = ref('')
 const extra = ref<Record<string, string>>({})
+// 凭据来源：已保存的凭据（credKey）或就地填写
+const dnsCreds = useDNSCreds()
+const credMode = ref<CredMode>('inline')
+const credKey = ref('')
+const credMissing = ref(false)
 const email = ref('')
 // defaultEmail 为证书模块续签设置中的默认邮箱
 const defaultEmail = ref('')
@@ -304,12 +324,21 @@ function pickTemplate(tp: SiteTemplate) {
     tpl.value = null
     return
   }
+  reuse.value = null
   tpl.value = tp
   targetInput.value = templateTarget(tp, hostOfTarget(targetInput.value))
   skipVerify.value = !!tp.site.insecureSkipVerify
   https.value = tp.https && sslOn.value
   probeResult.value = null
   targetErr.value = ''
+}
+
+// pickReuse 选择现有站点作模板，同时清掉应用模板
+function pickReuse(v: SiteTemplateView | null) {
+  reuse.value = v
+  if (v) {
+    tpl.value = null
+  }
 }
 
 async function probe() {
@@ -353,6 +382,7 @@ function next() {
 // 证书申请的请求体：只填向导里的字段，其余取后端默认值
 function certPayload() {
   const extraVals = Object.fromEntries(Object.entries(extra.value).filter(([, v]) => v.trim()))
+  const saved = challenge.value === 'dns' && credMode.value === 'saved'
   return {
     remark: '',
     enable: true,
@@ -365,8 +395,9 @@ function certPayload() {
       keyType: 'P256',
       challenge: challenge.value,
       httpPort: 0,
-      provider: challenge.value === 'dns' ? provider.value : '',
-      credentials: challenge.value === 'dns' ? { id: credId.value.trim(), secret: credSecret.value.trim(), extra: extraVals } : { id: '', secret: '' },
+      provider: challenge.value === 'dns' ? (saved ? (dnsCreds.find(credKey.value)?.provider ?? '') : provider.value) : '',
+      credentials: challenge.value === 'dns' && !saved ? { id: credId.value.trim(), secret: credSecret.value.trim(), extra: extraVals } : { id: '', secret: '' },
+      credentialKey: saved ? credKey.value : '',
       propagationTimeout: 300,
     },
     mapping: { enable: false, dir: '', script: '' },
@@ -382,23 +413,57 @@ function plainListener(l: ListenerView): Record<string, unknown> {
   return out
 }
 
+// created 为刚建好的站点所在的监听与站点 key，供完成页的「立即体检」使用；找不到时不显示按钮
+const created = ref<{ listener: string; site: string } | null>(null)
+
+// findCreated 重新读取监听列表，按域名与端口找到新站点的 key（站点 key 由服务端生成）
+async function findCreated(domainName: string, port: number): Promise<{ listener: string; site: string } | null> {
+  try {
+    const list = await api.get<{ key: string; port: number; sites?: { key?: string; domains?: string[] }[] | null }[]>('/api/webservice/listeners')
+    for (const l of list) {
+      const hit = l.port === port ? (l.sites ?? []).find((s) => s.key && (s.domains ?? []).includes(domainName)) : undefined
+      if (hit?.key) {
+        return { listener: l.key, site: hit.key }
+      }
+    }
+  } catch {
+    // 读取失败时不提供体检入口，不影响建站结果
+  }
+  return null
+}
+
+// diagnoseNow 关闭向导并请页面对新站点运行体检
+function diagnoseNow() {
+  if (!created.value) {
+    return
+  }
+  visible.value = false
+  emit('diagnose', created.value.listener, created.value.site)
+}
+
 async function submit() {
   if (https.value && !cert.value && challenge.value === 'http' && domain.value.startsWith('*.')) {
     return
   }
   emailErr.value = https.value && !cert.value && !/^[^\s]+@[^\s]+$/.test(email.value.trim()) ? t('quickSite.emailRequired') : ''
-  if (emailErr.value) {
+  credMissing.value = https.value && !cert.value && challenge.value === 'dns' && credMode.value === 'saved' && !credKey.value
+  if (emailErr.value || credMissing.value) {
     return
   }
   saving.value = true
   try {
     certRequested.value = false
+    created.value = null
     // 先申请证书：凭据填错时在建站之前就报错；签发在后台进行
     if (https.value && !cert.value) {
       await api.post('/api/ssl/certs', certPayload())
       certRequested.value = true
     }
-    const site = sitePayload(domain.value, target.value, tpl.value, skipVerify.value)
+    let site = sitePayload(domain.value, target.value, tpl.value, skipVerify.value)
+    // 选了现有站点作模板时沿用它的设置，域名与后端仍以这里填写的为准
+    if (reuse.value) {
+      site = mergeReusable(site, reuse.value.site)
+    }
     let port = newPort.value
     if (listenerKey.value) {
       // 复用已有监听：重新读取最新内容再追加站点，避免覆盖别处的修改
@@ -419,6 +484,7 @@ async function submit() {
       await api.post('/api/webservice/listeners', listenerPayload(plan.value, [site]))
     }
     resultURL.value = siteURL(domain.value, https.value, port)
+    created.value = await findCreated(domain.value, port)
     step.value = 3
     emit('done')
   } catch (e) {
@@ -444,11 +510,15 @@ function reset() {
   targetInput.value = ''
   targetErr.value = ''
   tpl.value = null
+  reuse.value = null
   skipVerify.value = false
   probeResult.value = null
   credId.value = ''
   credSecret.value = ''
   extra.value = {}
+  credMode.value = 'inline'
+  credKey.value = ''
+  credMissing.value = false
   challenge.value = 'dns'
   emailErr.value = ''
   certRequested.value = false
@@ -493,7 +563,15 @@ async function loadRefs() {
       )
     }
   }
+  if (sslOn.value) {
+    jobs.push(dnsCreds.load().then(() => undefined))
+  }
   await Promise.all(jobs)
+  if (sslOn.value && !credKey.value) {
+    const cred = initialCred('', true, usableCreds(dnsCreds.list.value, providers.value, true))
+    credMode.value = cred.mode
+    credKey.value = cred.key
+  }
   resetListener()
 }
 
@@ -515,35 +593,35 @@ defineExpose({ open })
 
 <style scoped>
 .qs-steps {
-  margin-bottom: 18px;
+  margin-bottom: var(--g-space-6);
 }
 .qs-body {
   min-height: 220px;
 }
 .qs-label {
   display: block;
-  margin: 14px 0 6px;
-  font-size: 13px;
+  margin: 14px 0 var(--g-space-2);
+  font-size: var(--g-fs-md);
   font-weight: 600;
 }
 .qs-label:first-child {
   margin-top: 0;
 }
 .qs-help {
-  margin-top: 6px;
-  font-size: 12px;
+  margin-top: var(--g-space-2);
+  font-size: var(--g-fs-sm);
   line-height: 1.6;
   color: var(--el-text-color-secondary);
 }
 .qs-error {
-  margin-top: 6px;
-  font-size: 12px;
+  margin-top: var(--g-space-2);
+  font-size: var(--g-fs-sm);
   color: var(--el-color-danger);
 }
 .qs-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--g-space-3);
 }
 .qs-row .el-input {
   flex: 1;
@@ -552,41 +630,41 @@ defineExpose({ open })
   width: 100%;
 }
 .qs-port {
-  margin-top: 10px;
-  font-size: 13px;
+  margin-top: var(--g-space-4);
+  font-size: var(--g-fs-md);
 }
 .qs-note {
-  margin: 10px 0 0;
+  margin: var(--g-space-4) 0 0;
 }
 .qs-check {
-  margin-top: 8px;
+  margin-top: var(--g-space-3);
 }
 .qs-cert-hint {
-  margin: 0 0 8px;
+  margin: 0 0 var(--g-space-3);
 }
 .qs-email {
-  margin-top: 12px;
-  font-size: 13px;
+  margin-top: var(--g-space-5);
+  font-size: var(--g-fs-md);
 }
 .qs-email > span {
   flex-shrink: 0;
   min-width: 70px;
 }
 .qs-form {
-  margin-top: 12px;
+  margin-top: var(--g-space-5);
 }
 .qs-provider {
   width: 240px;
 }
 .cred-link {
-  margin-left: 12px;
+  margin-left: var(--g-space-5);
 }
 .qs-probe {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  font-size: 13px;
+  gap: var(--g-space-2);
+  margin-top: var(--g-space-2);
+  font-size: var(--g-fs-md);
 }
 .qs-probe.ok {
   color: var(--el-color-success);
@@ -597,21 +675,21 @@ defineExpose({ open })
 .tpl-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 8px;
+  gap: var(--g-space-3);
 }
 .tpl {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--g-space-3);
   min-height: 42px;
-  padding: 6px 10px;
+  padding: var(--g-space-2) var(--g-space-4);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--g-fs-md);
   color: inherit;
   text-align: left;
   cursor: pointer;
   border: 1px solid var(--el-border-color);
-  border-radius: 8px;
+  border-radius: var(--g-radius-sm);
   background: var(--el-bg-color);
 }
 .tpl:hover {
@@ -637,44 +715,44 @@ defineExpose({ open })
   color: var(--el-color-success);
 }
 .done-title {
-  margin-top: 8px;
-  font-size: 17px;
+  margin-top: var(--g-space-3);
+  font-size: var(--g-fs-lg);
   font-weight: 600;
 }
 .done-url {
-  margin: 10px 0 14px;
-  font-size: 15px;
+  margin: var(--g-space-4) 0 14px;
+  font-size: var(--g-fs-base);
   word-break: break-all;
 }
 .dns-tip {
-  margin-top: 14px;
-  padding: 12px 14px;
+  margin-top: var(--g-space-5);
+  padding: var(--g-space-5) 14px;
   text-align: left;
-  font-size: 13px;
+  font-size: var(--g-fs-md);
   line-height: 1.7;
-  border-radius: 8px;
+  border-radius: var(--g-radius-sm);
   background: var(--el-fill-color-light);
 }
 .dns-title {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--g-space-2);
   font-weight: 600;
 }
 .dns-tip ul {
-  margin: 6px 0 8px;
-  padding-left: 20px;
+  margin: var(--g-space-2) 0 var(--g-space-3);
+  padding-left: var(--g-space-7);
 }
 @media (max-width: 640px) {
   /* 窄屏：步骤条只显示标题，不换行 */
   .qs-steps {
-    padding: 10px 8px;
+    padding: var(--g-space-4) var(--g-space-3);
   }
   .qs-steps :deep(.el-step__head) {
     display: none;
   }
   .qs-steps :deep(.el-step__title) {
-    font-size: 13px;
+    font-size: var(--g-fs-md);
     white-space: nowrap;
     word-break: keep-all;
   }
@@ -686,7 +764,7 @@ defineExpose({ open })
   }
   .cred-link {
     margin-left: 0;
-    margin-top: 6px;
+    margin-top: var(--g-space-2);
   }
   .qs-row {
     flex-wrap: wrap;

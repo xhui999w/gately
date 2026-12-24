@@ -14,7 +14,9 @@
     "next": "Next",
     "closeSearch": "Close search",
     "emptyTitle": "Select a connection to start a session",
-    "emptyHint": "Click \"Connect\" or double-click a connection. Sessions kept on the server can be recovered from \"Sessions\"."
+    "emptyHint": "Click \"Connect\" or double-click a connection. Sessions kept on the server can be recovered from \"Sessions\".",
+    "showConns": "Show connections",
+    "hideConns": "Hide connections"
   },
   "msg": {
     "connDisabled": "This connection is disabled",
@@ -39,7 +41,13 @@
     "splitMax": "Split view holds at most {max} panes. The current pane was replaced.",
     "multilineTitle": "Paste multiple lines",
     "multilineConfirm": "The text has {count} lines and the current program will run them line by line. Paste it?",
-    "multilinePaste": "Paste"
+    "multilinePaste": "Paste",
+    "splitReplaced": "Split view holds up to {max} panes; replaced \"{title}\"",
+    "targetChanged": "The target session changed, reconnected or is not connected; nothing was sent",
+    "multilineTarget": "Paste {count} lines into \"{title}\"? The running program will execute them line by line.",
+    "shortcutMulti": "Shortcut \"{name}\" has {count} lines and goes to \"{title}\". Line breaks run each line in turn, even without Send Enter. Send it?",
+    "shortcutMultiTitle": "Send multi-line command",
+    "shortcutSend": "Send"
   },
   "toolbar": {
     "sftp": "File manager (SFTP)",
@@ -68,7 +76,9 @@
     "copyMobile": "Select and copy",
     "fontIncWithSize": "Increase font size ({size})",
     "themeItem": "Color scheme: {name}",
-    "clips": "Clipboard history"
+    "clips": "Clipboard history",
+    "moreTools": "More tools",
+    "searchContent": "Search terminal output"
   },
   "tabs": {
     "menu": "Tab menu",
@@ -82,7 +92,8 @@
     "close": "Close tab",
     "newSession": "New session",
     "noConns": "No connections yet",
-    "remarkTip": "Note: {remark}"
+    "remarkTip": "Note: {remark}",
+    "index": "All tabs ({count})"
   },
   "pane": {
     "connecting": "Connecting…",
@@ -95,7 +106,8 @@
     "failed": "Connection failed or was rejected by the server",
     "endedReason": "Session ended: {reason}",
     "retryGiveUp": "Reconnection failed repeatedly, automatic reconnect stopped",
-    "sessionGone": "The session no longer exists (it may have timed out or been ended)"
+    "sessionGone": "The session no longer exists (it may have timed out or been ended)",
+    "retryNow": "Retry now"
   },
   "keybar": {
     "shortcuts": "Shortcuts",
@@ -218,5 +230,53 @@
     "lines": "{count} lines",
     "remove": "Remove",
     "empty": "Text copied or pasted in the terminal shows up here, kept in this browser tab only"
+  },
+  "switcher": {
+    "title": "Sessions ({count})",
+    "manage": "Manage sessions",
+    "search": "Search name, address or note",
+    "noMatch": "No matching sessions",
+    "add": "New session",
+    "close": "Close {title}",
+    "openLabel": "Current session {title}, {index} of {count}. Tap to switch",
+    "status": {
+      "connecting": "Connecting",
+      "connected": "Connected",
+      "reconnecting": "Reconnecting",
+      "closed": "Disconnected",
+      "ended": "Ended"
+    }
+  },
+  "welcome": {
+    "title": "No terminal connections yet",
+    "desc": "Add an SSH host to log in from the browser. Telnet and the local shell are also supported.",
+    "readonly": "Read-only accounts can view connections and sessions but cannot open a terminal.",
+    "addSsh": "Add SSH connection",
+    "other": "Other connection types"
+  },
+  "cont": {
+    "title": "Continue a session",
+    "hint": "Sessions the server kept after the browser disconnected",
+    "lastActive": "Last active {time}",
+    "attached": "{count} other client(s) attached",
+    "resume": "Continue",
+    "create": "New session",
+    "newSession": "New session"
+  },
+  "close": {
+    "title": "Close tab",
+    "endConfirm": "Session keep-alive is 0: closing \"{title}\" ends the session immediately and stops running programs.",
+    "unknownConfirm": "The session keep-alive setting could not be read. Closing \"{title}\" may end the session immediately and stop running programs.",
+    "confirm": "Close",
+    "kept": "Closed \"{title}\". The session is kept for up to {minutes} min after disconnecting (idle timeout, a service restart or the remote exiting end it sooner).",
+    "recover": "Restore",
+    "recoverGone": "The session no longer exists (it may have timed out or been ended)",
+    "killConfirm": "End session \"{title}\"? Every attached client, including other browsers, is disconnected and running programs are stopped.",
+    "killButton": "End session"
+  },
+  "sc": {
+    "fill": "Fill in",
+    "enter": "Send + Enter",
+    "multi": "{count} lines, run one by one"
   }
 }

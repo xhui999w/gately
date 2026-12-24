@@ -163,17 +163,28 @@
       "title": "Performance",
       "desc": "Performance trends and threshold alerts"
     },
+    "uptime": {
+      "title": "Uptime monitoring",
+      "desc": "Probe availability and latency"
+    },
     "logsHub": {
       "title": "Logs"
     },
     "logs": {
-      "title": "System Logs"
+      "title": "Runtime Logs"
     },
     "audit": {
       "title": "Audit Log"
     },
     "history": {
       "title": "Config History"
+    },
+    "timeline": {
+      "title": "Incident timeline"
+    },
+    "instances": {
+      "title": "Saved instances",
+      "desc": "Bookmark other Gately instances and open them in one click"
     },
     "apiTokens": {
       "title": "API Tokens"

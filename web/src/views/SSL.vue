@@ -3,12 +3,13 @@
     <PageHeader :title="t('ssl.title')" doc="modules/ssl" :desc="t('ssl.desc')" :icon="ShieldCheck">
       <CompactToggle v-model="compact" />
       <ListTools :gl="gl" :placeholder="t('ssl.filterPlaceholder')" />
-      <el-button :icon="SlidersHorizontal" @click="openSettings">{{ t('ssl.settingsTitle') }}</el-button>
-      <el-button type="primary" :icon="Plus" @click="openEditor()">{{ t('ssl.addCert') }}</el-button>
+      <el-button v-if="!readonly" :icon="KeyRound" @click="credsVisible = true">{{ t('dnsCreds.title') }}</el-button>
+      <el-button v-if="!readonly" :icon="SlidersHorizontal" @click="openSettings">{{ t('ssl.settingsTitle') }}</el-button>
+      <el-button v-if="!readonly" type="primary" :icon="Plus" @click="openEditor()">{{ t('ssl.addCert') }}</el-button>
     </PageHeader>
 
     <ModuleBanner
-      v-if="renewSettings && !renewSettings.enable"
+      v-if="renewSettings && !renewSettings.enable && !readonly"
       :title="t('ssl.renewOffTitle')"
       :desc="t('ssl.renewOffDesc')"
       :action="t('ssl.renewOffAction')"
@@ -16,12 +17,17 @@
       @enable="enableRenew"
     />
 
-    <GroupedList :gl="gl" :error="loadError" @retry="load" :loading="loading" :compact="compact" :empty-text="t('ssl.empty')">
+    <!-- 首次加载完成前显示骨架屏，避免先闪出空状态 -->
+    <ListSkeleton v-if="loading" />
+    <GroupedList v-else :gl="gl" :error="loadError" @retry="load" :compact="compact" :empty-text="t('ssl.empty')">
+      <template #empty>
+        <el-button v-if="!readonly" type="primary" :icon="Plus" @click="openEditor()">{{ t('ssl.addCert') }}</el-button>
+      </template>
       <template #item="{ it, item: c, sorting, bind }">
-        <EntityCard v-bind="bind" :off="!c.enable" :compact="compact || sorting">
+        <EntityCard v-bind="bind" dense :off="!c.enable" :compact="compact || sorting" :clickable="!sorting" :click-label="t('common.edit')" @open="openEditor(c)">
           <template #lead>
             <SortCheck v-if="sorting" :gl="gl" :id="it.id" />
-            <el-switch v-else :model-value="c.enable" :aria-label="t('common.toggleItem', { name: c.remark || c.acme?.domains?.[0] || '-' })" @change="(v: string | number | boolean) => toggle(c, Boolean(v))" />
+            <el-switch v-else :model-value="c.enable" :disabled="readonly" :aria-label="t('common.toggleItem', { name: c.remark || c.acme?.domains?.[0] || '-' })" @change="(v: string | number | boolean) => toggle(c, Boolean(v))" />
           </template>
           <template #title>
             <span>{{ c.remark || t('ssl.unnamed') }}</span>
@@ -31,12 +37,14 @@
           <template #status>
             <StatusBadge v-bind="certStatus(c)" />
           </template>
-          <Field :label="t('ssl.domain')" mono wide>{{ domainsOf(c).join(', ') || '-' }}</Field>
+          <!-- 域名很多时只显示两行，点击展开；桌面端与其他字段同占一行 -->
+          <Field :label="t('ssl.domain')" mono wide class="ssl-domain"><ClampText :text="domainsOf(c).join(', ') || '-'" /></Field>
           <Field :label="t('ssl.validUntil')">{{ validUntil(c) }}</Field>
-          <Field :label="t('ssl.issuer')">{{ c.info?.issuer || '-' }}</Field>
-          <Field :label="t('ssl.updatedAt')">{{ c.updatedAt ? new Date(c.updatedAt).toLocaleString() : '-' }}</Field>
+          <Field :label="t('ssl.issuer')"><span class="one-line" :title="c.info?.issuer || ''">{{ c.info?.issuer || '-' }}</span></Field>
+          <!-- 手机上更新时间并入底部操作栏左侧，省一行 -->
+          <Field v-if="!isMobile" :label="t('ssl.updatedAt')">{{ c.updatedAt ? new Date(c.updatedAt).toLocaleString() : '-' }}</Field>
           <template v-if="!sorting && (c.enable && (c.state.lastError || c.state.mappingNote || c.state.nextRetry || enabledDeploys(c).length))" #extra>
-            <div v-if="c.state.lastError" class="err-line">{{ c.state.lastError }}</div>
+            <div v-if="c.state.lastError" class="err-line"><ClampText :text="c.state.lastError" /></div>
             <div v-if="c.state.nextRetry" class="meta">{{ t('ssl.nextRetry', { time: new Date(c.state.nextRetry).toLocaleString() }) }}</div>
             <div v-if="c.state.mappingNote" class="meta">{{ c.state.mappingNote }}</div>
             <div v-for="d in enabledDeploys(c)" :key="d.index" class="deploy-line" :class="deployLine(c, d.index).cls">
@@ -45,12 +53,21 @@
               <span class="meta">{{ deployLine(c, d.index).text }}</span>
             </div>
           </template>
+          <template v-if="isMobile && !sorting" #meta>
+            <span class="one-line">{{ t('ux3c.updatedAt', { time: c.updatedAt ? new Date(c.updatedAt).toLocaleString() : '-' }) }}</span>
+          </template>
           <template v-if="sorting" #actions>
             <SortMoves :gl="gl" :it="it" />
           </template>
+          <!-- 手机：只保留续签（ACME）与编辑，其余收进「更多」；只读账号只看到查看与下载 -->
+          <template v-else-if="isMobile" #actions>
+            <el-button v-if="!readonly && c.source === 'acme'" text size="small" :icon="RotateCw" :disabled="c.state.obtaining || !c.enable" @click="renew(c)">{{ t('ssl.renew') }}</el-button>
+            <el-button text size="small" :icon="readonly ? Eye : Pencil" @click="openEditor(c)">{{ editText }}</el-button>
+            <MoreActions v-if="moreItems(c).length" :items="moreItems(c)" />
+          </template>
           <template v-else #actions>
-            <el-button v-if="c.source === 'acme'" text size="small" :icon="RotateCw" :disabled="c.state.obtaining || !c.enable" @click="renew(c)">{{ t('ssl.renew') }}</el-button>
-            <el-button v-if="c.info && enabledDeploys(c).length" text size="small" :icon="Send" :loading="deploying === c.key" :disabled="!c.enable" @click="deployNow(c)">{{ t('ssl.deployNow') }}</el-button>
+            <el-button v-if="!readonly && c.source === 'acme'" text size="small" :icon="RotateCw" :disabled="c.state.obtaining || !c.enable" @click="renew(c)">{{ t('ssl.renew') }}</el-button>
+            <el-button v-if="!readonly && c.info && enabledDeploys(c).length" text size="small" :icon="Send" :loading="deploying === c.key" :disabled="!c.enable" @click="deployNow(c)">{{ t('ssl.deployNow') }}</el-button>
             <el-dropdown v-if="c.info" trigger="click" @command="(cmd: string) => download(c, cmd)">
               <el-button text size="small" :icon="Download">{{ t('common.download') }}</el-button>
               <template #dropdown>
@@ -61,25 +78,23 @@
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
-            <el-button text size="small" :icon="Pencil" @click="openEditor(c)">{{ t('common.edit') }}</el-button>
-            <el-button text size="small" :icon="CopyPlus" @click="openEditor(c, true)">{{ t('common.duplicate') }}</el-button>
-            <el-popconfirm :title="t('ssl.confirmDelete')" width="240" @confirm="remove(c)">
-              <template #reference>
-                <el-button text size="small" type="danger" :icon="Trash2">{{ t('common.delete') }}</el-button>
-              </template>
-            </el-popconfirm>
+            <el-button text size="small" :icon="readonly ? Eye : Pencil" @click="openEditor(c)">{{ editText }}</el-button>
+            <el-button v-if="!readonly" text size="small" :icon="CopyPlus" @click="openEditor(c, true)">{{ t('common.duplicate') }}</el-button>
+            <el-button text size="small" :icon="ScrollText" @click="openObjectLogs(logTarget(c))">{{ t('logx.object.menu') }}</el-button>
+            <el-button v-if="c.source === 'acme'" text size="small" :icon="ListChecks" data-test="ssl-last-run" @click="openRun(c)">{{ t('logx.ssl.lastRun') }}</el-button>
+            <el-button v-if="!readonly" text size="small" type="danger" :icon="Trash2" @click="remove(c)">{{ t('common.delete') }}</el-button>
           </template>
         </EntityCard>
       </template>
     </GroupedList>
 
-    <LogCard url="/api/ssl/logs" clearable />
+    <LogCard url="/api/ssl/logs" :clearable="!readonly" />
 
-    <el-dialog v-model="editorVisible" :title="editing.key ? t('ssl.editCert') : t('ssl.addCert')" width="760px" top="5vh" :fullscreen="isMobile">
+    <el-dialog v-model="editorVisible" :title="readonly ? t('viewState.viewItem') : editing.key ? t('ssl.editCert') : t('ssl.addCert')" width="760px" top="5vh" :fullscreen="isMobile" :before-close="editorGuard.beforeClose">
       <CopyHint :from="copyFrom" secrets />
       <el-alert v-if="copyFrom && editing.source !== 'upload'" type="warning" :closable="false" show-icon :title="t('ssl.copyReissue')" class="copy-reissue" />
       <el-alert v-if="copyFrom && editing.deploys.length" type="warning" :closable="false" show-icon :title="t('ssl.copyDeploysOff')" class="copy-reissue" />
-      <el-form ref="formRef" :model="editing" :rules="rules" label-width="130px" :label-position="labelPosition">
+      <el-form ref="formRef" :model="editing" :rules="rules" label-width="130px" :label-position="labelPosition" :disabled="readonly" @submit.prevent>
         <el-form-item :label="t('ssl.source')">
           <el-radio-group v-model="editing.source" :disabled="!!editing.key">
             <el-radio-button value="acme">{{ t('ssl.sourceAcme') }}</el-radio-button>
@@ -113,6 +128,17 @@
           </template>
           <template v-else>
             <el-divider content-position="left">{{ t('ssl.dnsVerify') }}</el-divider>
+            <DNSCredentialPicker
+              v-model:mode="credMode"
+              v-model:credential-key="credKey"
+              :providers="providers"
+              acme
+              :readonly="readonly"
+              :missing="credMissing"
+              :save-as="saveCredAs"
+              @select="onCredSelect"
+            />
+            <template v-if="credMode === 'inline'">
             <el-form-item :label="t('ssl.dnsProvider')">
               <el-select v-model="editing.acme.provider" class="w-260" @change="extra = {}">
                 <el-option v-for="p in providers" :key="p.name" :label="p.title" :value="p.name" />
@@ -138,10 +164,11 @@
               </el-select>
               <el-input v-else v-model="extra[f.key]" :placeholder="f.placeholder" />
             </el-form-item>
+            </template>
           </template>
           <!-- 邮箱、CA、密钥类型与 DNS 检查参数多数情况用默认值，收在「高级设置」里；有改动时打开编辑框会自动展开 -->
-          <AdvancedToggle v-model="advOpen" :count="advCount" />
-          <div v-show="advOpen">
+          <AdvancedToggle v-model="adv.open.value" :count="adv.count.value" />
+          <div v-show="adv.open.value">
             <el-form-item :label="t('ssl.email')"><el-input v-model="editing.acme.email" :placeholder="t('ssl.emailPlaceholder')" /></el-form-item>
             <el-form-item :label="t('ssl.ca')">
               <el-select v-model="editing.acme.ca" class="w-260">
@@ -244,6 +271,7 @@
           <div class="form-help">{{ t('ssl.fileNameHelp') }}</div>
         </el-form-item>
         <GroupInput v-model="editing.group" :groups="gl.groupNames.value" />
+        <el-form-item :label="t('common.enable')"><el-switch v-model="editing.enable" /></el-form-item>
         <el-divider content-position="left">{{ t('ssl.mapping') }}</el-divider>
         <el-form-item :label="t('ssl.writeDir')"><el-switch v-model="editing.mapping.enable" /></el-form-item>
         <template v-if="editing.mapping.enable">
@@ -320,15 +348,15 @@
           </el-form-item>
         </div>
         <el-button size="small" :icon="Plus" @click="addDeploy">{{ t('ssl.addDeploy') }}</el-button>
-        <el-form-item :label="t('common.enable')" class="enable-row"><el-switch v-model="editing.enable" /></el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editorVisible = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" :loading="saving" @click="save">{{ t('common.save') }}</el-button>
+        <EditFooter :saving="saving" @cancel="editorGuard.close()" @save="save" />
       </template>
     </el-dialog>
 
-    <el-dialog v-model="settingsVisible" :title="t('ssl.settingsTitle')" width="520px" :fullscreen="isMobile">
+    <DNSCredentialManager v-if="!readonly" v-model="credsVisible" @changed="dnsCreds.set" />
+
+    <el-dialog v-model="settingsVisible" :title="t('ssl.settingsTitle')" width="520px" :fullscreen="isMobile" :before-close="settingsGuard.beforeClose">
       <el-form v-if="settings" :model="settings" label-width="170px" :label-position="labelPosition">
         <el-form-item :label="t('ssl.autoRenew')"><el-switch v-model="settings.enable" /></el-form-item>
         <el-form-item :label="t('ssl.renewBeforeDays')"><el-input-number v-model="settings.renewBeforeDays" :min="1" :max="60" /></el-form-item>
@@ -336,8 +364,7 @@
         <el-form-item :label="t('ssl.defaultEmail')"><el-input v-model="settings.defaultEmail" /></el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="settingsVisible = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" @click="saveSettings">{{ t('common.save') }}</el-button>
+        <EditFooter @cancel="settingsGuard.close()" @save="saveSettings" />
       </template>
     </el-dialog>
   </div>
@@ -348,16 +375,25 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { CopyPlus, Download, Pencil, Plus, RotateCw, Send, ShieldCheck, SlidersHorizontal, Trash2, Upload } from 'lucide-vue-next'
+import { CopyPlus, Download, Eye, KeyRound, ListChecks, Pencil, Plus, RotateCw, ScrollText, Send, ShieldCheck, SlidersHorizontal, Trash2, Upload } from 'lucide-vue-next'
 import { api, errorText } from '../api'
-import { moduleBuilt } from '../nav'
+import { isReadonly as readonly, moduleBuilt } from '../nav'
+import EditFooter from '../components/EditFooter.vue'
+import { useEditGuard } from '../composables/useEditGuard'
+import { confirmImpact } from '../composables/useImpactConfirm'
 import SecretInput from '../components/SecretInput.vue'
 import ProxyInput from '../components/ProxyInput.vue'
 import HookTestButton from '../components/HookTestButton.vue'
-import { secretOf } from '../secrets'
+import { SECRET_MASK, fetchSecret, secretOf } from '../secrets'
+import DNSCredentialPicker from '../components/dnscreds/DNSCredentialPicker.vue'
+import DNSCredentialManager from '../components/dnscreds/DNSCredentialManager.vue'
+import { useDNSCreds } from '../composables/useDNSCreds'
+import { initialCred, suggestName, usableCreds, type CredMode, type DNSCredential } from '../dnscreds'
 import type { HookTestResult } from '../hookTest'
 import CopyHint from '../components/CopyHint.vue'
 import AdvancedToggle from '../components/AdvancedToggle.vue'
+import ListSkeleton from '../components/ListSkeleton.vue'
+import { useAdvancedFields } from '../composables/useAdvancedFields'
 import { asciiCopyName, createItem, uniqueName, type CopySource } from '../copyDraft'
 import PageHeader from '../components/PageHeader.vue'
 import ModuleBanner from '../components/ModuleBanner.vue'
@@ -373,6 +409,9 @@ import { useCompactView } from '../composables/useCompactView'
 import Field from '../components/Field.vue'
 import StatusBadge, { type StatusType } from '../components/StatusBadge.vue'
 import LogCard from '../components/LogCard.vue'
+import ClampText from '../components/ClampText.vue'
+import MoreActions, { type MoreItem } from '../components/MoreActions.vue'
+import { logAction, objectTarget, openObjectLogs } from '../objectLogs'
 import { useFormLayout } from '../composables/useIsMobile'
 import { useListText, splitLinesOrCommas } from '../composables/useListText'
 import { usePolling } from '../composables/usePolling'
@@ -386,6 +425,7 @@ interface ProviderMeta {
   extra?: { key: string; label: string; placeholder?: string; options?: { value: string; label: string }[] }[]
   // docUrl 为服务商获取 API 凭据的页面
   docUrl?: string
+  supportsAcme?: boolean
 }
 
 interface Cert {
@@ -409,6 +449,8 @@ interface Cert {
     httpPort: number
     provider: string
     credentials: { id: string; secret: string; extra?: Record<string, string> }
+    // credentialKey 引用已保存的 DNS 服务商凭据（issue #217），非空时服务商取自凭据、credentials 留空
+    credentialKey?: string
     zone: string
     resolvers: string[] | null
     propagationTimeout: number
@@ -462,7 +504,7 @@ interface DeployState {
 interface CertView extends Cert {
   key: string
   info?: { domains: string[]; issuer: string; notBefore: string; notAfter: string }
-  state: { obtaining: boolean; lastError?: string; nextRetry?: string; mappingNote?: string; deploys?: DeployState[] }
+  state: { obtaining: boolean; lastError?: string; nextRetry?: string; mappingNote?: string; deploys?: DeployState[]; lastRun?: string }
 }
 
 // DeployTargets 对应 GET /api/ssl/deploy-targets
@@ -493,6 +535,12 @@ const copyFrom = ref<CopySource | null>(null)
 // 查看密钥明文时取自哪个证书：复制时为模板，提交占位符即沿用模板的密钥
 const secretKey = computed(() => editing.value.key || copyFrom.value?.key)
 const extra = ref<Record<string, string>>({})
+// 凭据来源（issue #217）：已保存的凭据或就地填写；credKey 为所选凭据，保存时写入 acme.credentialKey
+const dnsCreds = useDNSCreds()
+const credsVisible = ref(false)
+const credMode = ref<CredMode>('inline')
+const credKey = ref('')
+const credMissing = ref(false)
 const settingsVisible = ref(false)
 interface RenewSettings {
   enable: boolean
@@ -514,6 +562,12 @@ const loadError = ref('')
 const { isMobile, labelPosition } = useFormLayout()
 // 定时刷新，标签页在后台时暂停
 const polling = usePolling(load, 5000)
+// 编辑弹窗的未保存保护：Esc、遮罩、关闭按钮、路由离开、刷新与搜索跳转都会先询问；只读查看不保护
+// extra 是保存时写入 acme.credentials.extra 的独立缓冲，一并纳入比较
+const editorGuard = useEditGuard({ visible: editorVisible, value: () => [editing.value, extra.value, credMode.value, credKey.value], disabled: () => readonly.value })
+const settingsGuard = useEditGuard({ visible: settingsVisible, value: () => settings.value, disabled: () => readonly.value })
+// 只读查看时编辑入口显示为「查看」
+const editText = computed(() => (readonly.value ? t('viewState.view') : t('common.edit')))
 
 const currentProvider = computed(() => providers.value.find((p) => p.name === editing.value.acme.provider))
 // 输入框保留原始文本，回车、逗号可正常输入（见 useListText）
@@ -611,9 +665,8 @@ const rules = computed<FormRules>(() => ({
   keyUrl: [{ required: true, whitespace: true, message: t('ssl.urlRequired'), trigger: 'blur' }],
 }))
 
-// advOpen 为编辑框是否展开 ACME 的「高级设置」；advCount 为与默认值不同的高级字段数
-const advOpen = ref(false)
-const advCount = computed(() => {
+// 高级设置：ACME 的邮箱、CA、密钥类型与 DNS 检查参数与默认值不同时计数，打开编辑框时有改动则自动展开
+const adv = useAdvancedFields(() => {
   const a = editing.value.acme
   const dns = a.challenge !== 'http'
   return [
@@ -627,7 +680,7 @@ const advCount = computed(() => {
     dns && !!a.resolvers?.length,
     dns && a.propagationTimeout && a.propagationTimeout !== 300,
     dns && (a.skipPropagationCheck || a.disableAuthoritativeCheck),
-  ].filter(Boolean).length
+  ]
 })
 
 function addDeploy() {
@@ -838,7 +891,12 @@ function openEditor(row?: CertView, copy = false) {
   loadTargets()
   loadFnOS()
   extra.value = { ...(editing.value.acme.credentials.extra ?? {}) }
-  advOpen.value = advCount.value > 0
+  const cred = initialCred(editing.value.acme.credentialKey, !row, usableCreds(dnsCreds.list.value, providers.value, true))
+  credMode.value = cred.mode
+  credKey.value = cred.key
+  credMissing.value = false
+  onCredSelect(credMode.value === 'saved' ? dnsCreds.find(credKey.value) : undefined)
+  adv.reset()
   editorVisible.value = true
   void nextTick(() => formRef.value?.clearValidate())
 }
@@ -855,15 +913,50 @@ function testScript() {
   return api.post<HookTestResult>('/api/ssl/test-script', { remark: editing.value.remark, mapping: editing.value.mapping })
 }
 
+// onCredSelect 选中已保存的凭据后表单改用它的服务商
+function onCredSelect(c: DNSCredential | undefined) {
+  if (c) {
+    editing.value.acme.provider = c.provider
+    credMissing.value = false
+  }
+}
+
+// saveCredAs 返回把当前就地填写的凭据存为常用凭据的预填内容；已保存的密钥先取回明文
+async function saveCredAs(): Promise<Partial<DNSCredential> | null> {
+  const acme = editing.value.acme
+  let secret = acme.credentials.secret
+  if (secret === SECRET_MASK && secretKey.value) {
+    secret = (await fetchSecret(`/api/ssl/certs/${secretKey.value}/secrets`, 'secret')) ?? ''
+  }
+  const title = currentProvider.value?.title ?? acme.provider
+  return {
+    name: suggestName(title, dnsCreds.list.value.map((c) => c.name)),
+    provider: acme.provider,
+    credentials: { id: acme.credentials.id, secret, extra: { ...extra.value } },
+  }
+}
+
 async function save() {
   // 必填项先在前端检查，未填时标红并聚焦
-  if (!(await validateForm(formRef.value))) {
+  if (!(await validateForm(formRef.value, adv.reveal))) {
     return
   }
-  editing.value.acme.credentials.extra = { ...extra.value }
+  const dnsSaved = editing.value.source === 'acme' && editing.value.acme.challenge !== 'http' && credMode.value === 'saved'
+  if (dnsSaved && !credKey.value) {
+    credMissing.value = true
+    return
+  }
   saving.value = true
   try {
-    const { key, ...body } = editing.value
+    // 在副本上写凭据来源，保存失败时表单里就地填写的内容不受影响
+    const { key, ...body } = JSON.parse(JSON.stringify(editing.value)) as Cert
+    if (dnsSaved) {
+      body.acme.credentialKey = credKey.value
+      body.acme.credentials = { id: '', secret: '' }
+    } else {
+      body.acme.credentialKey = ''
+      body.acme.credentials.extra = { ...extra.value }
+    }
     if (key) {
       await api.put(`/api/ssl/certs/${key}`, body)
     } else {
@@ -880,12 +973,67 @@ async function save() {
 }
 
 async function toggle(row: CertView, enable: boolean) {
+  if (!enable && !(await confirmImpact({ kind: 'cert', key: row.key, name: row.remark || row.acme?.domains?.[0] || row.key, action: 'disable' }))) {
+    return
+  }
   try {
     await api.put(`/api/ssl/certs/${row.key}/enable`, { enable })
     await load()
   } catch (e) {
     ElMessage.error((e as Error).message)
   }
+}
+
+// logTarget 返回证书的对象日志目标；日志来源名称与后端一致：备注 > 首个 ACME 域名 > key
+function logTarget(c: CertView) {
+  return objectTarget('ssl', { key: c.key, name: c.remark || c.acme?.domains?.[0] || c.key || '' })
+}
+
+// openRun 本轮签发：签发、保存与随后各部署目标的日志带同一个执行 ID，按阶段与结果标注，区分签发成功与部署失败。
+// 执行 ID 优先取运行状态；服务重启后状态里没有，就从日志里找这张证书最近一次签发的记录
+async function openRun(c: CertView) {
+  const base = logTarget(c)
+  let rid = c.state.lastRun ?? ''
+  if (!rid) {
+    try {
+      const q = new URLSearchParams({ limit: '1', objKey: base.scope.objKey ?? '', objName: base.scope.objName ?? '' })
+      q.append('field', 'stage:issue')
+      q.append('field', 'rid')
+      const list = await api.get<{ fields?: Record<string, string> }[] | null>(`/api/ssl/logs?${q.toString()}`)
+      rid = list?.[0]?.fields?.rid ?? ''
+    } catch (e) {
+      ElMessage.error(errorText(e))
+      return
+    }
+  }
+  if (!rid) {
+    ElMessage.info(t('logx.ssl.noRun'))
+    return
+  }
+  openObjectLogs({ ...base, title: t('logx.ssl.runTitle', { name: base.title }), scope: { ...base.scope, rid }, nameMatched: false, note: t('logx.ssl.runNote') })
+}
+
+// 手机端卡片「更多」菜单里的次要操作，行为与桌面端按钮一致；只读账号保留下载类与日志
+function moreItems(c: CertView): MoreItem[] {
+  const items: MoreItem[] = []
+  if (!readonly.value && c.info && enabledDeploys(c).length) {
+    items.push({ key: 'deploy', label: t('ssl.deployNow'), icon: Send, disabled: !c.enable || deploying.value === c.key, run: () => deployNow(c) })
+  }
+  if (c.info) {
+    items.push({ key: 'dl-crt', label: t('ssl.dlCrt'), icon: Download, run: () => download(c, 'crt') })
+    items.push({ key: 'dl-key', label: t('ssl.dlKey'), icon: Download, run: () => download(c, 'key') })
+    items.push({ key: 'dl-issuer', label: t('ssl.dlIssuer'), icon: Download, disabled: !c.issuerPem, run: () => download(c, 'issuer') })
+  }
+  items.push(logAction(() => logTarget(c)))
+  if (c.source === 'acme') {
+    items.push({ key: 'lastRun', label: t('logx.ssl.lastRun'), icon: ListChecks, run: () => void openRun(c) })
+  }
+  if (readonly.value) {
+    return items
+  }
+  items.push({ key: 'dup', label: t('common.duplicate'), icon: CopyPlus, run: () => openEditor(c, true) })
+  items.push({ key: 'del', label: t('common.delete'), icon: Trash2, danger: true, confirm: t('ssl.confirmDelete'), run: () => remove(c) })
+  return items
 }
 
 async function renew(row: CertView) {
@@ -903,6 +1051,9 @@ function download(row: CertView, type: string) {
 }
 
 async function remove(row: CertView) {
+  if (!(await confirmImpact({ kind: 'cert', key: row.key, name: row.remark || row.acme?.domains?.[0] || row.key, action: 'delete', message: t('ssl.confirmDelete') }))) {
+    return
+  }
   try {
     await api.del(`/api/ssl/certs/${row.key}`)
     await load()
@@ -954,6 +1105,7 @@ onMounted(async () => {
   loadFnOS()
   try {
     providers.value = await api.get<ProviderMeta[]>('/api/ssl/providers')
+    void dnsCreds.load()
   } catch {
     // 服务商列表读取失败不阻止证书列表加载；列表本身失败时显示错误
   }
@@ -991,19 +1143,37 @@ watch(
 </script>
 
 <style scoped>
+.one-line {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 桌面卡片视图：域名字段占多列而不是整行，与有效期、颁发者、更新时间同排 */
+@media (min-width: 768px) {
+  .entity-body .ssl-domain.field.wide {
+    grid-column: span 2;
+  }
+}
+@media (min-width: 1100px) {
+  .entity-body .ssl-domain.field.wide {
+    grid-column: span 3;
+  }
+}
 .cred-link {
-  margin-left: 12px;
+  margin-left: var(--g-space-5);
 }
 .http-tip {
-  margin-bottom: 14px;
+  margin-bottom: var(--g-space-5);
 }
 .err-line {
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-color-danger);
   word-break: break-all;
 }
 .copy-reissue {
-  margin-bottom: 16px;
+  margin-bottom: var(--g-space-6);
 }
 .w-260 {
   width: 260px;
@@ -1013,41 +1183,41 @@ watch(
 }
 .fnos-opt-note {
   float: right;
-  margin-left: 16px;
+  margin-left: var(--g-space-6);
   color: var(--el-text-color-secondary);
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
 }
 .file-pick {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--el-color-primary);
+  gap: var(--g-space-1);
+  margin-top: var(--g-space-2);
+  font-size: var(--g-fs-sm);
+  color: var(--g-text-primary);
   cursor: pointer;
 }
 .file-pick input {
   display: none;
 }
 .deploy-help {
-  margin: -6px 0 12px;
+  margin: calc(-1 * var(--g-space-2)) 0 var(--g-space-5);
 }
 .deploy-box {
   border: 1px solid var(--g-border);
-  border-radius: 8px;
-  padding: 10px 10px 0;
-  margin-bottom: 10px;
+  border-radius: var(--g-radius-sm);
+  padding: var(--g-space-4) var(--g-space-4) 0;
+  margin-bottom: var(--g-space-4);
 }
 .deploy-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 10px;
+  gap: var(--g-space-3) var(--g-space-4);
   align-items: center;
-  margin-bottom: 12px;
+  margin-bottom: var(--g-space-5);
 }
 .deploy-names {
   display: flex;
-  gap: 8px;
+  gap: var(--g-space-3);
   width: 100%;
 }
 .deploy-remark {
@@ -1057,27 +1227,25 @@ watch(
   width: 100%;
 }
 .opt-meta {
-  margin-left: 8px;
-  font-size: 12px;
+  margin-left: var(--g-space-3);
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .opt-warn {
-  margin-left: 8px;
-  font-size: 12px;
+  margin-left: var(--g-space-3);
+  font-size: var(--g-fs-sm);
   color: var(--el-color-warning);
 }
 .form-help.warn {
   color: var(--el-color-warning);
 }
-.enable-row {
-  margin-top: 16px;
-}
+
 .deploy-line {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--g-space-2);
   flex-wrap: wrap;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
 }
 .deploy-line .dot {
   width: 6px;

@@ -75,6 +75,8 @@ type listenerRunner struct {
 	realIP *realIPSource
 	// acts 为在监听层处理、不属于任何站点的请求的统计
 	acts listenerActs
+	// geo 为监听级国家过滤，未开启时为 nil（见 listengeo.go）
+	geo atomic.Pointer[listenerGeo]
 }
 
 // listenerAct 是一种监听级处理的计数、秒级速率与近期访客地址。
@@ -89,6 +91,8 @@ type listenerAct struct {
 type listenerActs struct {
 	redirect listenerAct
 	notFound listenerAct
+	// country 为被监听级国家过滤拒绝的连接与请求
+	country listenerAct
 }
 
 // hit 登记一次监听级处理。
@@ -185,11 +189,18 @@ func (l *listenerRunner) misdirected(r *http.Request) bool {
 
 // match 返回明确配置了该域名（已规范化）的站点，没有时为 nil，不回落到默认站点。
 func (t *siteTable) match(host string) *siteHandler {
+	s, _ := t.matchWithDomain(host)
+	return s
+}
+
+// matchWithDomain 与 match 相同，另返回命中的站点域名规则，供请求路由试匹配说明命中原因。
+func (t *siteTable) matchWithDomain(host string) (*siteHandler, string) {
 	// 精确匹配的优先级最高，命中索引即可直接返回
 	if s, ok := t.exact[host]; ok {
-		return s
+		return s, host
 	}
 	var best *siteHandler
+	bestDomain := ""
 	bestScore, bestLen := 0, 0
 	consider := func(s *siteHandler, d string) {
 		score := matchDomain(d, host)
@@ -197,7 +208,7 @@ func (t *siteTable) match(host string) *siteHandler {
 			return
 		}
 		if score > bestScore || (score == bestScore && len(d) > bestLen) {
-			best, bestScore, bestLen = s, score, len(d)
+			best, bestScore, bestLen, bestDomain = s, score, len(d), d
 		}
 	}
 	if t.wildReady {
@@ -212,7 +223,7 @@ func (t *siteTable) match(host string) *siteHandler {
 			}
 		}
 	}
-	return best
+	return best, bestDomain
 }
 
 // redirectable 判断明文请求能否跳转到 HTTPS：域名没有对应站点（也没有默认站点），或默认站点是断开连接时不跳转，
@@ -245,67 +256,128 @@ func (l *listenerRunner) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.TLS == nil && acmehttp.Serve(w, r) {
 		return
 	}
-	// HTTPS 端口收到的明文请求按设置跳转到同端口的 https 地址，额外 HTTP 端口的请求跳转到主端口（ACME 验证已在上面应答）；
-	// 可信反向代理已终止 TLS 并以 X-Forwarded-Proto: https 转来的请求不再跳转，否则会循环跳转
-	if fromHTTPPort(r) {
-		if l.httpPortMode == PlainHTTPRedirect && !requestIsHTTPS(r) && l.redirectable(r) {
-			l.acts.redirect.hit(r)
-			redirectToHTTPSPort(w, r, l.current().httpsPort)
-			return
-		}
-	} else if l.plainHTTP == PlainHTTPRedirect && !requestIsHTTPS(r) && l.redirectable(r) {
+	// 监听级国家过滤（#221）：先于站点匹配，被拒绝的请求不计入未知域名与入侵防护的路径探测
+	if l.serveCountryDenied(w, r) {
+		return
+	}
+	d := l.dispatch(r)
+	switch d.step {
+	case stepRedirectHTTPSPort:
+		l.acts.redirect.hit(r)
+		redirectToHTTPSPort(w, r, l.current().httpsPort)
+		return
+	case stepRedirectHTTPS:
 		l.acts.redirect.hit(r)
 		redirectToHTTPS(w, r)
 		return
-	}
-	// 第三方登录回调只在配置的认证域名上处理，与站点路由无关
-	if r.URL.Path == oauthCallback && l.auth != nil {
-		env := l.auth.oauthEnv()
-		if u, err := url.Parse(env.callbackBase); err == nil && env.callbackBase != "" && hostOnly(u.Host) == hostOnly(r.Host) {
-			l.auth.handleOAuthCallback(w, r, env)
-			return
-		}
-	}
-	// 内置 OIDC 身份提供方只在签发者域名的协议路径上处理，其余请求照常按站点路由
-	if l.auth != nil {
-		if e := l.auth.oidcTarget(r); e != nil {
-			// 签发者域名配有站点时，先执行该站点的访问控制（IP 名单、国家过滤、限流），不能借协议路径绕过
-			if s := l.route(r.Host); s != nil {
-				release, ok := s.accessCheck(w, r)
-				if !ok {
-					return
-				}
-				defer release()
+	case stepOAuthCallback:
+		l.auth.handleOAuthCallback(w, r, d.oauth)
+		return
+	case stepOIDC:
+		// 签发者域名配有站点时，先执行该站点的访问控制（IP 名单、国家过滤、限流），不能借协议路径绕过
+		if d.site != nil {
+			release, ok := d.site.accessCheck(w, r)
+			if !ok {
+				return
 			}
-			l.auth.serveOIDC(w, r, e, l.log)
-			return
+			defer release()
 		}
-	}
-	// 浏览器连接合并把别的域名的请求投到了这里：应答 421 让其新建连接重试，不计入未知域名与路径探测
-	if l.misdirected(r) {
+		l.auth.serveOIDC(w, r, d.oidc, l.log)
+		return
+	case stepMisdirected:
+		// 浏览器连接合并把别的域名的请求投到了这里：应答 421 让其新建连接重试，不计入未知域名与路径探测
 		http.Error(w, "421 Misdirected Request", http.StatusMisdirectedRequest)
 		return
-	}
-	s := l.route(r.Host)
-	if s == nil {
+	case stepNotFound:
 		l.acts.notFound.hit(r)
 		writeNotFound(l.current().missPage, w, r, "站点不存在", "这个域名没有配置对应的站点，请检查访问地址是否正确。")
-		// 未知域名且没有默认站点时，同样交给路径探测规则计数
-		webprobe.Report(webprobe.Hit{Addr: clientAddr(r).Addr(), Listener: l.key, Unknown: true,
-			Method: r.Method, Host: r.Host, Path: r.URL.Path, Status: http.StatusNotFound})
+		// 未知域名且没有默认站点时，同样交给路径探测规则计数（站点体检自己的请求除外，见 diagconns.go）
+		if !isDiagPeer(r.RemoteAddr) {
+			webprobe.Report(webprobe.Hit{Addr: clientAddr(r).Addr(), Listener: l.key, Unknown: true,
+				Method: r.Method, Host: r.Host, Path: r.URL.Path, Status: http.StatusNotFound})
+		}
 		if l.auth != nil {
 			l.auth.visits.Record(visitors.Hit{Addr: clientAddr(r).Addr(), Listener: l.key, Unmatched: true, Host: hostOnly(r.Host),
 				Method: r.Method, Path: r.URL.Path, Status: http.StatusNotFound, UA: r.UserAgent()})
 		}
 		return
 	}
-	s.ServeHTTP(w, r)
+	d.site.ServeHTTP(w, r)
+}
+
+// routeStep 是监听层对一个请求的处理方式，见 dispatch。
+type routeStep int
+
+const (
+	// stepSite 交给 routeDecision.site 处理（明确配置的站点或默认站点）
+	stepSite routeStep = iota
+	// stepRedirectHTTPS HTTPS 端口收到明文请求，跳转到同端口的 https 地址
+	stepRedirectHTTPS
+	// stepRedirectHTTPSPort 额外 HTTP 端口收到的请求，跳转到主端口的 https 地址
+	stepRedirectHTTPSPort
+	// stepOAuthCallback 认证域名上的第三方登录回调
+	stepOAuthCallback
+	// stepOIDC 内置 OIDC 身份提供方的协议路径（site 为签发者域名所在站点，可为 nil）
+	stepOIDC
+	// stepMisdirected HTTP/2 连接合并误投，应答 421
+	stepMisdirected
+	// stepNotFound 没有站点匹配且没有启用默认站点，应答 404
+	stepNotFound
+)
+
+// routeDecision 是 dispatch 的结果。
+type routeDecision struct {
+	step routeStep
+	// site 为处理请求的站点（stepSite），或签发者域名所在站点（stepOIDC，可为 nil）
+	site *siteHandler
+	// oauth 为第三方登录回调使用的设置（stepOAuthCallback）
+	oauth oauthEnv
+	// oidc 为命中的 OIDC 身份提供方（stepOIDC）
+	oidc *oidcEnv
+}
+
+// dispatch 按监听设置与站点表决定请求的去向，不写响应、不计数，没有副作用。
+// ServeHTTP 与管理界面的请求路由试匹配（routematch.go）共用这一个函数，保证预览与实际处理一致。
+// ACME HTTP-01 验证只在签发进行中命中，由 ServeHTTP 在调用前处理。
+func (l *listenerRunner) dispatch(r *http.Request) routeDecision {
+	// HTTPS 端口收到的明文请求按设置跳转到同端口的 https 地址，额外 HTTP 端口的请求跳转到主端口（ACME 验证已在之前应答）；
+	// 可信反向代理已终止 TLS 并以 X-Forwarded-Proto: https 转来的请求不再跳转，否则会循环跳转
+	if fromHTTPPort(r) {
+		if l.httpPortMode == PlainHTTPRedirect && !requestIsHTTPS(r) && l.redirectable(r) {
+			return routeDecision{step: stepRedirectHTTPSPort}
+		}
+	} else if l.plainHTTP == PlainHTTPRedirect && !requestIsHTTPS(r) && l.redirectable(r) {
+		return routeDecision{step: stepRedirectHTTPS}
+	}
+	// 第三方登录回调只在配置的认证域名上处理，与站点路由无关
+	if r.URL.Path == oauthCallback && l.auth != nil {
+		env := l.auth.oauthEnv()
+		if u, err := url.Parse(env.callbackBase); err == nil && env.callbackBase != "" && hostOnly(u.Host) == hostOnly(r.Host) {
+			return routeDecision{step: stepOAuthCallback, oauth: env}
+		}
+	}
+	// 内置 OIDC 身份提供方只在签发者域名的协议路径上处理，其余请求照常按站点路由
+	if l.auth != nil {
+		if e := l.auth.oidcTarget(r); e != nil {
+			return routeDecision{step: stepOIDC, site: l.route(r.Host), oidc: e}
+		}
+	}
+	if l.misdirected(r) {
+		return routeDecision{step: stepMisdirected}
+	}
+	s := l.route(r.Host)
+	if s == nil {
+		return routeDecision{step: stepNotFound}
+	}
+	return routeDecision{step: stepSite, site: s}
 }
 
 func newListenerRunner(cfg Listener, log *logbuf.Logger, auth *authenticator, waf WAFProvider) (*listenerRunner, error) {
 	l := &listenerRunner{cfg: cfg, key: cfg.Key, plainHTTP: cfg.PlainHTTP, httpPortMode: cfg.HTTPPortMode, log: log, auth: auth}
 	l.acts.redirect.recent = newRecentIPs()
 	l.acts.notFound.recent = newRecentIPs()
+	l.acts.country.recent = newRecentIPs()
+	l.geo.Store(newListenerGeo(cfg))
 	t, err := buildSiteTable(cfg, log, auth, waf, nil)
 	if err != nil {
 		return nil, err
@@ -375,9 +447,17 @@ func (l *listenerRunner) reportTLSFail(addr, reason string) {
 	if err != nil {
 		return
 	}
+	// 站点体检自己的握手（如缺少证书的站点）不算访客的异常握手，见 diagconns.go
+	if isDiagPeer(addr) {
+		return
+	}
 	// 对端是可信代理（CDN / WAF 回源节点）时，握手阶段拿不到访客的真实地址，计数只会落到代理身上。
 	// 别人可以把自己的 CDN 指向本机并制造握手失败，借此封掉代理、让经它访问的站点全部中断，所以不上报
 	if l.realIP.trustsPeer(ap.Addr().Unmap()) {
+		return
+	}
+	// 被监听级国家过滤拒绝的访客（经 PROXY 协议接入，连接阶段没有拦下）已经访问不了，握手失败不再计数封禁
+	if l.countryDenied(ap.Addr().Unmap()) {
 		return
 	}
 	kind := webprobe.ClassifyTLS(reason)
@@ -488,6 +568,7 @@ func (l *listenerRunner) reload(cfg Listener, waf WAFProvider) error {
 	startTable(t, l.baseCtx)
 	l.cfg = cfg
 	l.setECH(cfg.echOf())
+	l.geo.Store(newListenerGeo(cfg))
 	l.table.Store(t)
 	prev.retire(t)
 	l.log.Infof("站点配置已更新（%d 个站点），监听未中断", len(t.sites))
@@ -505,6 +586,9 @@ func (l *listenerRunner) start(certs CertSource, trusted []string) (err error) {
 	if ln, err = l.wrapProxyProtocol(ln, trusted); err != nil {
 		return err
 	}
+	// 监听级国家过滤在 TLS 之前执行（见 listengeo.go）；同一端口同时接受明文 HTTP 时可能收到 HTTP-01 验证请求
+	tlsOnly := l.cfg.TLS && l.cfg.PlainHTTP == ""
+	ln = l.wrapGeo(ln, tlsOnly)
 	// 监听成功后立即登记为开放端口，启动失败时撤销；停止时由 stop 撤销
 	// 同时登记为本实例的 Web 服务监听：站点后端指向它时后台登录 Cookie 原样交给它（见 admincookie.go）
 	l.releases = append(l.releases, openports.Hold(ln.Addr()), httpx.HoldWebListen(ln.Addr()))
@@ -579,6 +663,9 @@ func (l *listenerRunner) start(certs CertSource, trusted []string) (err error) {
 		if err == nil {
 			hl, err = l.wrapProxyProtocol(hl, trusted)
 		}
+		if err == nil {
+			hl = l.wrapGeo(hl, false)
+		}
 		if err != nil {
 			l.httpErr = fmt.Sprintf("HTTP 端口 %d 监听失败: %v", l.cfg.HTTPPort, err)
 			l.log.Errorf("%s", l.httpErr)
@@ -595,7 +682,7 @@ func (l *listenerRunner) start(certs CertSource, trusted []string) (err error) {
 		l.log.Warnf("登记进程内监听失败: %v", err)
 	} else {
 		l.memLn = ml
-		memLn = wrapTLS(ml)
+		memLn = wrapTLS(l.wrapGeo(ml, tlsOnly))
 	}
 	l.startAt = time.Now()
 	startTable(l.current(), baseCtx)

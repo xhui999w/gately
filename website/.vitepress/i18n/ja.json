@@ -60,10 +60,12 @@
       "modules/nettools": "ネットワーク診断",
       "modules/notify": "通知センター",
       "modules/perf": "パフォーマンス監視",
+      "modules/uptime": "可用性監視",
       "modules/backup": "設定バックアップ",
       "modules/tools": "ファイルと運用ツール",
       "guide/security": "セキュリティモデルとプライバシーの約束",
       "guide/audit": "監査ログと設定履歴",
+      "guide/timeline": "障害タイムラインとインスタンスのお気に入り",
       "guide/hardening": "ハードニングの推奨事項",
       "guide/verify": "リリースの検証",
       "reference/api": "API トークンと OpenAPI",
@@ -99,8 +101,8 @@
   "home": {
     "pill": "無料・オープンソース · Apache-2.0",
     "announce": {
-      "text": "v0.7.7 リリース：Tailscale Serve / Funnel、DHCPv6 リースによる DDNS、グローバルな LAN の範囲 →",
-      "link": "/ja/news/v0.7.7"
+      "text": "v0.8.0 リリース：実行ログを全面刷新、Docker と Web ターミナルを作り直し、画面を磨き上げ →",
+      "link": "/ja/news/v0.8.0"
     },
     "titleLine1": "セルフホストサービスの統一された入口",
     "titleLine2": "リバースプロキシ、HTTPS、DDNS、NAT 越え、WAF、BAN をひとつのバイナリで",

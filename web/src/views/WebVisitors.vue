@@ -2,9 +2,7 @@
   <!-- 访客审计：按访客地址汇总全部站点的访问，数据来自 GET /api/webservice/visitors -->
   <div class="visitors-page">
     <PageHeader :title="t('visitors.title')" doc="modules/web#visitor-audit" :desc="t('visitors.desc')" :icon="Footprints">
-      <el-radio-group v-model="days" size="small" class="range" @change="reload">
-        <el-radio-button v-for="r in ranges" :key="r.value" :value="r.value">{{ r.label }}</el-radio-button>
-      </el-radio-group>
+      <RangeSwitch v-model="days" size="small" class="range" :options="ranges" @change="reload" />
       <el-button :icon="RefreshCw" :loading="loading" @click="load">{{ t('common.refresh') }}</el-button>
       <el-button v-if="!isReadonly" :icon="Settings2" @click="openSettings">{{ t('visitors.settings') }}</el-button>
     </PageHeader>
@@ -76,10 +74,12 @@
         <span class="g-card-desc total">{{ t('visitors.total', { n: num(total) }) }}</span>
       </div>
 
-      <div v-loading="loading" class="g-card-body list-body">
+      <!-- 首次加载显示骨架，之后切换条件时保留旧列表并加遮罩 -->
+      <div v-loading="loading && loaded" class="g-card-body list-body">
         <LoadError v-if="loadError && items.length" bar :error="loadError" class="list-load-error" @retry="load" />
-        <LoadError v-if="loadError && !items.length && !loading" compact :error="loadError" @retry="load" />
-        <el-empty v-else-if="!items.length && !loading" :description="emptyText" :image-size="72" />
+        <ListSkeleton v-if="loading && !loaded" class="list-skeleton" :rows="3" />
+        <LoadError v-else-if="loadError && !items.length && !loading" compact :error="loadError" @retry="load" />
+        <EmptyState v-else-if="!items.length && !loading" :icon="Footprints" :description="emptyText" />
 
         <!-- 桌面端：表格 -->
         <el-table v-else-if="!isMobile" :data="items" row-key="ip" class="v-table" @row-click="(row: Item) => openDetail(row.ip)">
@@ -377,7 +377,11 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import EmptyState from '../components/EmptyState.vue'
+import RangeSwitch from '../components/RangeSwitch.vue'
+import ListSkeleton from '../components/ListSkeleton.vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Activity,
@@ -441,11 +445,15 @@ const sorts = computed(() => [
 const days = ref(7)
 const keyword = ref('')
 const filter = ref('')
-const site = ref('')
+// 站点体检等页面带来 ?site=监听/站点（默认站点为 -）时按该站点筛选
+const route = useRoute()
+const site = ref(typeof route.query.site === 'string' ? route.query.site : '')
 const sort = ref('last')
 const page = ref(1)
 const pageSize = 50
 const loading = ref(false)
+// loaded 为列表是否已加载过一次：首次加载显示骨架，之后的加载只加遮罩
+const loaded = ref(false)
 const listCard = ref<HTMLElement>()
 
 const items = ref<Item[]>([])
@@ -619,6 +627,7 @@ async function load() {
   } finally {
     if (listSeq.isLatest(seq)) {
       loading.value = false
+      loaded.value = true
     }
   }
 }
@@ -828,25 +837,25 @@ onMounted(load)
 
 <style scoped>
 .paused {
-  margin-bottom: 12px;
+  margin-bottom: var(--g-space-5);
 }
 .paused :deep(.el-alert__content) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: var(--g-space-3) var(--g-space-5);
 }
 .tiles {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: var(--g-space-5);
+  margin-bottom: var(--g-space-6);
 }
 .tile {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
+  gap: var(--g-space-1);
+  padding: var(--g-space-5) 14px;
   text-align: left;
   font: inherit;
   color: inherit;
@@ -873,12 +882,12 @@ button.tile:focus-visible {
 .tile-label {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: var(--g-space-2);
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .tile b {
-  font-size: 24px;
+  font-size: var(--g-fs-2xl);
   line-height: 1.2;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -890,20 +899,20 @@ button.tile:focus-visible {
   color: var(--el-color-warning);
 }
 .tile-sub {
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .chart-card {
-  margin-bottom: 16px;
+  margin-bottom: var(--g-space-6);
 }
 .day-readout {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  font-size: 12px;
+  gap: var(--g-space-1) var(--g-space-5);
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -937,10 +946,10 @@ button.tile:focus-visible {
   min-height: 120px;
 }
 .list-load-error {
-  margin: 8px 12px;
+  margin: var(--g-space-3) var(--g-space-5);
 }
-.list-body > .el-empty {
-  padding: 32px 0;
+.list-skeleton {
+  padding: var(--g-space-5);
 }
 .v-table :deep(.el-table__row) {
   cursor: pointer;
@@ -949,7 +958,7 @@ button.tile:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--g-space-2);
   min-width: 0;
 }
 .ip {
@@ -958,18 +967,18 @@ button.tile:focus-visible {
 }
 .cc {
   flex: none;
-  font-size: 11px;
+  font-size: var(--g-fs-xs);
   line-height: 16px;
-  padding: 0 5px;
-  border-radius: 4px;
+  padding: 0 var(--g-space-1);
+  border-radius: var(--g-radius-xs);
   color: var(--el-text-color-regular);
   background: var(--el-fill-color);
 }
 .tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 4px;
+  gap: var(--g-space-1);
+  margin-top: var(--g-space-1);
 }
 .tags:empty {
   display: none;
@@ -978,7 +987,7 @@ button.tile:focus-visible {
   font-weight: 600;
 }
 .small {
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
 }
 .meta {
   color: var(--el-text-color-secondary);
@@ -986,18 +995,18 @@ button.tile:focus-visible {
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--g-space-1);
   min-width: 0;
 }
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--g-space-1);
   max-width: 100%;
-  padding: 0 7px;
-  font-size: 12px;
+  padding: 0 var(--g-space-2);
+  font-size: var(--g-fs-sm);
   line-height: 20px;
-  border-radius: 10px;
+  border-radius: var(--g-radius);
   background: var(--el-fill-color-light);
   border: 1px solid var(--g-border);
   overflow: hidden;
@@ -1029,7 +1038,7 @@ button.tile:focus-visible {
 .req-line {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--g-space-2);
   min-width: 0;
 }
 .st {
@@ -1045,20 +1054,20 @@ button.tile:focus-visible {
 .pager {
   display: flex;
   justify-content: flex-end;
-  padding: 12px 16px;
+  padding: var(--g-space-5) var(--g-space-6);
   border-top: 1px solid var(--g-border);
 }
 .pager.mobile {
   justify-content: center;
-  padding: 10px 4px;
+  padding: var(--g-space-4) var(--g-space-1);
 }
 .storage {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  margin-top: 10px;
-  font-size: 12px;
+  gap: var(--g-space-1) var(--g-space-5);
+  margin-top: var(--g-space-4);
+  font-size: var(--g-fs-sm);
 }
 .v-cards {
   display: flex;
@@ -1067,8 +1076,8 @@ button.tile:focus-visible {
 .v-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px 14px;
+  gap: var(--g-space-2);
+  padding: var(--g-space-5) 14px;
   font: inherit;
   color: inherit;
   text-align: left;
@@ -1088,18 +1097,18 @@ button.tile:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--g-space-2);
 }
 .vc-time {
   margin-left: auto;
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .vc-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  font-size: 12px;
+  gap: var(--g-space-1) var(--g-space-5);
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-regular);
   font-variant-numeric: tabular-nums;
 }
@@ -1110,36 +1119,36 @@ button.tile:focus-visible {
 /* ---------- 详情抽屉 ---------- */
 .drawer {
   min-height: 100%;
-  padding: 0 2px 16px;
+  padding: 0 var(--g-space-0) var(--g-space-6);
 }
 .d-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--g-space-3);
   position: sticky;
   top: 0;
   z-index: 2;
-  padding: 2px 0 8px;
+  padding: var(--g-space-0) 0 var(--g-space-3);
   background: var(--el-bg-color);
 }
 .d-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--g-space-2);
   min-width: 0;
 }
 .d-ip {
-  font-size: 18px;
+  font-size: var(--g-fs-lg);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 .d-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
+  gap: var(--g-space-3);
+  margin-bottom: var(--g-space-5);
 }
 .d-actions .el-button + .el-button {
   margin-left: 0;
@@ -1147,24 +1156,24 @@ button.tile:focus-visible {
 .d-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: var(--g-space-3);
+  margin-bottom: var(--g-space-6);
 }
 .d-cell {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 8px 10px;
-  border-radius: 8px;
+  gap: var(--g-space-0);
+  padding: var(--g-space-3) var(--g-space-4);
+  border-radius: var(--g-radius-sm);
   background: var(--el-fill-color-light);
   min-width: 0;
 }
 .d-cell span {
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   color: var(--el-text-color-secondary);
 }
 .d-cell b {
-  font-size: 15px;
+  font-size: var(--g-fs-base);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   overflow: hidden;
@@ -1172,19 +1181,19 @@ button.tile:focus-visible {
   white-space: nowrap;
 }
 .d-sec {
-  margin-top: 18px;
+  margin-top: var(--g-space-6);
 }
 .d-sec h4 {
-  margin: 0 0 8px;
-  font-size: 13px;
+  margin: 0 0 var(--g-space-3);
+  font-size: var(--g-fs-md);
   font-weight: 600;
 }
 .status-bar {
   display: flex;
   height: 10px;
-  border-radius: 5px;
+  border-radius: var(--g-radius-xs);
   overflow: hidden;
-  gap: 2px;
+  gap: var(--g-space-0);
   background: var(--el-fill-color);
 }
 .seg {
@@ -1213,9 +1222,9 @@ button.tile:focus-visible {
 .status-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
-  margin-top: 8px;
-  font-size: 12px;
+  gap: var(--g-space-1) 14px;
+  margin-top: var(--g-space-3);
+  font-size: var(--g-fs-sm);
   font-variant-numeric: tabular-nums;
   color: var(--el-text-color-regular);
 }
@@ -1224,25 +1233,25 @@ button.tile:focus-visible {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  margin-right: 5px;
+  margin-right: var(--g-space-1);
   vertical-align: 0;
 }
 .deny {
-  margin-top: 10px;
+  margin-top: var(--g-space-4);
   align-items: center;
 }
 .rows {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--g-border);
-  border-radius: 8px;
+  border-radius: var(--g-radius-sm);
 }
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 7px 10px;
+  gap: var(--g-space-5);
+  padding: 7px var(--g-space-4);
   min-width: 0;
 }
 .row + .row {
@@ -1251,14 +1260,14 @@ button.tile:focus-visible {
 .row-main {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--g-space-3);
   min-width: 0;
   flex: 1 1 auto;
 }
 .row-side {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--g-space-3);
   flex: none;
   font-variant-numeric: tabular-nums;
 }
@@ -1266,17 +1275,17 @@ button.tile:focus-visible {
   align-items: flex-start;
 }
 .ua {
-  font-size: 12px;
+  font-size: var(--g-fs-sm);
   overflow-wrap: anywhere;
   color: var(--el-text-color-regular);
 }
 .note {
-  margin-top: 6px;
+  margin-top: var(--g-space-2);
 }
 .ban-hours {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--g-space-4);
   flex-wrap: wrap;
 }
 
@@ -1288,16 +1297,16 @@ button.tile:focus-visible {
 @media (max-width: 767.98px) {
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--g-space-3);
   }
   .tiles > :first-child {
     grid-column: 1 / -1;
   }
   .tile {
-    padding: 10px 12px;
+    padding: var(--g-space-4) var(--g-space-5);
   }
   .tile b {
-    font-size: 20px;
+    font-size: var(--g-fs-xl);
   }
   .f-kw {
     width: 100%;

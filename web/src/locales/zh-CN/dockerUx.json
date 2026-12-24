@@ -1,0 +1,191 @@
+{
+  "selection": {
+    "clear": "清空选择",
+    "groupSelected": "已选 {count}",
+    "cleared": "筛选已改变，已清除 {count} 项选择",
+    "count": "已选 {count} 项",
+    "done": "完成",
+    "batch": "批量选择"
+  },
+  "batch": {
+    "titleSelected": "升级选中的容器",
+    "titleAll": "升级全部可更新项",
+    "titleRetry": "重试失败与跳过项",
+    "scopeSelected": "将依次升级选中的 {count} 个容器，期间相关服务会短暂中断；新容器启动失败时自动恢复旧容器。",
+    "scopeAll": "将依次升级全部 {count} 个可更新容器，期间相关服务会短暂中断；新容器启动失败时自动恢复旧容器。",
+    "scopeAllOutside": "将依次升级全部 {count} 个可更新容器，含当前筛选外 {outside} 个；期间相关服务会短暂中断。",
+    "scopeRetry": "将重新升级上一轮失败或跳过的 {count} 个容器，已按原 ID 重新核对。",
+    "busyNote": "{count} 个容器正在升级或重建，提交后会被后端跳过",
+    "selfTag": "Gately 自身",
+    "busyTag": "处理中",
+    "outsideTag": "筛选外",
+    "lastReason": "上轮原因：{reason}",
+    "rebuiltTitle": "以下容器已被重建为新 ID，需要重新勾选才会升级：",
+    "missing": "{count} 个容器已不存在，将跳过",
+    "confirm": "升级 {count} 个",
+    "nothing": "没有可升级的容器",
+    "changed": "确认期间名单有变化（消失 {missing} 个、正忙 {busy} 个、自身标记变化 {self} 个），已按最新状态更新，请重新确认"
+  },
+  "filter": {
+    "moreStates": "更多状态"
+  },
+  "action": {
+    "exitCode": "退出码 {code}",
+    "unhealthyHint": "健康检查失败，可在日志与概览里查看原因",
+    "hintBusy": "容器正在升级或重建，请稍后再试",
+    "hintOffline": "Docker 引擎当前不可用，恢复连接后才能操作",
+    "hintPending": "上一次操作仍在提交中",
+    "restartTitle": "重启确认",
+    "restartConfirm": "将重启容器 {name}，期间服务会短暂中断。",
+    "projectRestartConfirm": "将重启 Compose 项目 {name} 的 {count} 个容器（服务：{services}），期间服务会短暂中断。",
+    "pausedTermHint": "容器已暂停：恢复运行后才能使用终端与监控"
+  },
+  "term": {
+    "shell": "Shell",
+    "idle": "未连接",
+    "connecting": "连接中",
+    "connected": "已连接",
+    "closed": "已断开",
+    "failed": "连接失败",
+    "frozen": "已冻结",
+    "newSession": "新建终端",
+    "reconnect": "重新连接",
+    "frozenStopped": "容器已不在运行，终端输入已冻结。",
+    "frozenGone": "容器已不存在（可能已被重建），终端输入已冻结。",
+    "newSessionLine": "— 新的终端会话：刷新页面或断开后不会恢复原来的 Shell —",
+    "closeTitle": "断开容器终端",
+    "closeConfirm": "关闭后将断开 {name} 的容器终端，正在运行的交互程序会结束。",
+    "closeOk": "断开并关闭",
+    "keepOpen": "继续使用",
+    "find": "查找",
+    "findPrev": "上一个",
+    "findNext": "下一个",
+    "findNone": "无结果",
+    "fontSmaller": "减小字号",
+    "fontLarger": "增大字号",
+    "paste": "粘贴",
+    "fullscreen": "全屏",
+    "exitFullscreen": "退出全屏"
+  },
+  "guard": {
+    "discardMessage": "放弃对 {target} 的修改？",
+    "keepEditing": "继续编辑",
+    "discard": "放弃修改",
+    "replaceSample": "当前已有内容，插入示例会替换全部正文，确定替换吗？"
+  },
+  "list": {
+    "noMatch": "没有符合筛选条件的容器",
+    "clearFilters": "清除筛选",
+    "groupRunning": "运行 {running}/{total}",
+    "groupProblems": "异常 {count}",
+    "ungroup": "取消按项目分组",
+    "morePorts": "另 {count} 个"
+  },
+  "engine": {
+    "stale": "下方为 {time} 最后一次成功读取的结果，写操作已暂停",
+    "showDetail": "技术详情",
+    "hideDetail": "收起详情",
+    "copyDetail": "复制详情"
+  },
+  "logs": {
+    "count": "已加载 {total} 行",
+    "countMatched": "匹配 {matched} / 已加载 {total} 行",
+    "context": "查看上下文",
+    "paused": "已暂停跟随 · 查看最新",
+    "empty": "容器暂无输出",
+    "noMatch": "没有匹配「{keyword}」的日志行",
+    "copyResult": "复制结果",
+    "copySelection": "复制所选",
+    "gap": "… 省略 {count} 行 …"
+  },
+  "link": {
+    "gone": "容器已不存在（可能已被重建），请刷新后重试",
+    "viewLogs": "查看日志",
+    "openLogs": "打开该实例的日志"
+  },
+  "issue": {
+    "restarting": "容器正在反复重启",
+    "unhealthy": "健康检查失败",
+    "restarts": "已重启 {count} 次",
+    "exitCode": "上次退出码 {code}",
+    "killed": "上次退出码 137（被强制终止，如 SIGKILL 或内存超限）"
+  },
+  "port": {
+    "copy": "复制映射",
+    "open": "打开",
+    "target": "访问地址",
+    "invalid": "只能打开 http 或 https 地址",
+    "copyOnly": "UDP 或未发布的端口不能用浏览器打开，可复制映射",
+    "fromEngine": "主机来自远程 Docker 引擎：{host}",
+    "fromBinding": "主机来自端口绑定地址：{host}",
+    "fromPage": "主机来自当前管理地址：{host}；经反代或远程引擎访问时请修改",
+    "loopback": "端口只绑定在回环地址上，从其他设备可能无法访问"
+  },
+  "rebuild": {
+    "composeOwned": "该容器属于 Compose 项目 {project}。单独修改后，项目下次部署时可能被项目配置覆盖，建议改项目配置。",
+    "editProject": "编辑项目配置",
+    "noChanges": "未检测到配置变化，仍会按当前配置重建容器。",
+    "hidden": "内容已隐藏",
+    "area": {
+      "image": "镜像",
+      "ports": "端口",
+      "mounts": "挂载",
+      "network": "网络",
+      "permission": "权限",
+      "resources": "资源限制",
+      "env": "环境变量（仅键名）",
+      "command": "命令与入口点",
+      "labels": "标签",
+      "restart": "重启策略",
+      "other": "其他"
+    },
+    "kind": {
+      "added": "新增",
+      "removed": "删除",
+      "changed": "修改"
+    }
+  },
+  "compose": {
+    "modified": "有未保存的修改",
+    "cursor": "第 {line} 行，第 {col} 列",
+    "lintNote": "基础检查，尚未经 docker compose 校验",
+    "atLine": "第 {line} 行：{message}",
+    "lint": {
+      "empty": "配置内容不能为空",
+      "tab": "缩进不能使用 Tab，请改用空格",
+      "noServices": "没有找到顶层的 services 段"
+    },
+    "reapply": "重新应用已保存的版本",
+    "backupNote": "保存时会把原文件留作 .bak 备份；应用失败不会自动恢复文件，也不会回滚容器数据。",
+    "applyFailedAsk": "项目 {project} 的配置已保存，但应用失败：{error}。要重新应用已保存的版本吗？",
+    "phase": {
+      "saved": "已保存",
+      "applying": "已保存，正在应用",
+      "checkFailed": "已保存，但未应用：{error}",
+      "applyFailed": "已保存，但应用失败：{error}",
+      "notSaved": "未保存：{error}",
+      "unknown": "保存结果未知，且无法重新读取核对，请稍后刷新查看",
+      "applyFailedTitle": "应用失败"
+    }
+  },
+  "task": {
+    "entry": "任务",
+    "entryLabel": "后台任务：进行中 {running}，失败 {failed}",
+    "retry": "重试 {count} 项",
+    "stopping": "停止请求已发出",
+    "partial": "部分完成"
+  },
+  "cleanup": {
+    "noRefs": "以下卷当前没有任何容器引用。",
+    "resultDeleted": "已删除 {count} 个，释放约 {size}",
+    "estimated": "（按清理前的大小估算）",
+    "skip": {
+      "inUse": "{name}：确认期间已被容器使用，已跳过",
+      "gone": "{name}：已不存在，已跳过"
+    },
+    "failedItem": "{name}：删除失败（{error}）",
+    "globalImages": "这是引擎级的全局清理：会删除引擎上所有悬空镜像，不限于当前列表与筛选（按当前列表估计 {count} 个，约 {size}）。",
+    "globalNetworks": "这是引擎级的全局清理：会删除所有未被容器使用的自定义网络，内置网络不受影响（按当前列表估计 {count} 个）。",
+    "globalScope": "这是引擎级的全局清理，范围不限于当前页面看到的对象。"
+  }
+}

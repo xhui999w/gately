@@ -34,7 +34,8 @@
       <el-checkbox v-model="site.forwardAdminCookies" data-test="opt-forward-admin">{{ t('web.optForwardAdminCookies') }}</el-checkbox>
       <div v-if="site.forwardAdminCookies" class="form-help opt-help">{{ t('web.optForwardAdminCookiesHelp') }}</div>
     </div>
-    <div v-if="site.type !== 'proxy'" class="form-help">{{ t('web.optUserRoutesOnly') }}</div>
+    <div v-if="site.type === 'static'" class="form-help">{{ t('web.optStaticBackendsOnly') }}</div>
+    <div v-else-if="site.type !== 'proxy'" class="form-help">{{ t('web.optUserRoutesOnly') }}</div>
   </el-form-item>
 </template>
 
@@ -85,23 +86,23 @@ watch(site, () => {
   width: 100%;
 }
 .opt-adv {
-  padding-left: 18px;
+  padding-left: var(--g-space-6);
 }
 /* 选项说明紧跟在对应选项下面，与复选框文字对齐 */
 .opt-help {
-  margin: -4px 0 4px 24px;
+  margin: -4px 0 var(--g-space-1) var(--g-space-8);
   /* 列容器按内容宽度排版（align-items: flex-start），长说明不限宽会超出容器被裁掉右侧 */
   max-width: calc(100% - 24px);
   overflow-wrap: anywhere;
 }
 .opt-label {
-  margin-top: 4px;
-  font-size: 13px;
+  margin-top: var(--g-space-1);
+  font-size: var(--g-fs-md);
   color: var(--el-text-color-regular);
 }
 /* 输入框下方的说明与输入框左对齐，不再缩进到复选框文字位置 */
 .opt-help-flush {
-  margin: 0 0 4px 0;
+  margin: 0 0 var(--g-space-1) 0;
   max-width: 100%;
 }
 .opt-adv .el-input {
@@ -110,20 +111,20 @@ watch(site, () => {
 .opt-adv-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--g-space-1);
   min-height: 28px;
   padding: 0;
   border: 0;
   background: none;
   font: inherit;
-  font-size: 13px;
-  color: var(--el-color-primary);
+  font-size: var(--g-fs-md);
+  color: var(--g-text-primary);
   cursor: pointer;
 }
 .opt-adv-btn:focus-visible {
   outline: 2px solid var(--el-color-primary);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--g-radius-xs);
 }
 .opt-adv-icon {
   transition: transform 0.15s ease;
@@ -137,14 +138,14 @@ watch(site, () => {
 .label-with-help {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--g-space-1);
 }
 /* 窄屏下长选项文字换行，避免“向后端发送 PROXY v2（…）”等被裁掉 */
 @media (max-width: 768px) {
   .el-checkbox {
     height: auto;
     min-height: 32px;
-    padding: 4px 0;
+    padding: var(--g-space-1) 0;
     line-height: 1.4;
     white-space: normal;
   }

@@ -1,0 +1,191 @@
+{
+  "selection": {
+    "clear": "선택 해제",
+    "groupSelected": "{count}개 선택",
+    "cleared": "필터가 바뀌어 선택 {count}개를 해제했습니다",
+    "count": "{count}개 선택",
+    "done": "완료",
+    "batch": "여러 개 선택"
+  },
+  "batch": {
+    "titleSelected": "선택한 컨테이너 업그레이드",
+    "titleAll": "업데이트 가능한 항목 모두 업그레이드",
+    "titleRetry": "실패·건너뛴 항목 재시도",
+    "scopeSelected": "선택한 컨테이너 {count}개를 차례로 업그레이드합니다. 관련 서비스가 잠시 중단되며, 새 컨테이너 시작에 실패하면 이전 컨테이너를 복원합니다.",
+    "scopeAll": "업데이트 가능한 컨테이너 {count}개를 모두 차례로 업그레이드합니다. 관련 서비스가 잠시 중단되며, 새 컨테이너 시작에 실패하면 이전 컨테이너를 복원합니다.",
+    "scopeAllOutside": "업데이트 가능한 컨테이너 {count}개를 모두 차례로 업그레이드합니다(현재 필터 밖 {outside}개 포함). 관련 서비스가 잠시 중단됩니다.",
+    "scopeRetry": "지난번 실패하거나 건너뛴 컨테이너 {count}개를 다시 업그레이드합니다. 원래 ID로 다시 확인했습니다.",
+    "busyNote": "컨테이너 {count}개가 업그레이드 또는 재생성 중이라 서버에서 건너뜁니다",
+    "selfTag": "Gately 자신",
+    "busyTag": "처리 중",
+    "outsideTag": "필터 밖",
+    "lastReason": "지난 사유: {reason}",
+    "rebuiltTitle": "다음 컨테이너는 새 ID로 다시 만들어졌습니다. 업그레이드하려면 다시 선택하세요:",
+    "missing": "컨테이너 {count}개가 더 이상 없어 건너뜁니다",
+    "confirm": "{count}개 업그레이드",
+    "nothing": "업그레이드할 컨테이너가 없습니다",
+    "changed": "확인하는 동안 목록이 바뀌었습니다(사라짐 {missing}, 처리 중 {busy}, 자신 표시 변경 {self}). 최신 상태로 갱신했으니 다시 확인하세요"
+  },
+  "filter": {
+    "moreStates": "기타 상태"
+  },
+  "action": {
+    "exitCode": "종료 코드 {code}",
+    "unhealthyHint": "헬스 체크 실패. 원인은 로그와 개요에서 확인하세요",
+    "hintBusy": "컨테이너를 업그레이드하거나 다시 만드는 중입니다. 잠시 후 다시 시도하세요",
+    "hintOffline": "Docker 엔진을 사용할 수 없습니다. 다시 연결되면 작업할 수 있습니다",
+    "hintPending": "이전 작업을 아직 제출하는 중입니다",
+    "restartTitle": "재시작 확인",
+    "restartConfirm": "컨테이너 {name}을(를) 재시작합니다. 서비스가 잠시 중단됩니다.",
+    "projectRestartConfirm": "Compose 프로젝트 {name}의 컨테이너 {count}개(서비스: {services})를 재시작합니다. 서비스가 잠시 중단됩니다.",
+    "pausedTermHint": "컨테이너가 일시 중지되었습니다. 다시 실행해야 터미널과 모니터를 쓸 수 있습니다"
+  },
+  "term": {
+    "shell": "Shell",
+    "idle": "연결 안 됨",
+    "connecting": "연결 중",
+    "connected": "연결됨",
+    "closed": "연결 끊김",
+    "failed": "연결 실패",
+    "frozen": "고정됨",
+    "newSession": "새 터미널",
+    "reconnect": "다시 연결",
+    "frozenStopped": "컨테이너가 실행 중이 아니어서 터미널 입력을 고정했습니다.",
+    "frozenGone": "컨테이너가 더 이상 없습니다(다시 만들어졌을 수 있음). 터미널 입력을 고정했습니다.",
+    "newSessionLine": "— 새 터미널 세션: 새로고침하거나 연결을 끊으면 이전 Shell은 복구되지 않습니다 —",
+    "closeTitle": "컨테이너 터미널 연결 끊기",
+    "closeConfirm": "닫으면 {name}의 컨테이너 터미널 연결이 끊기고 실행 중인 대화형 프로그램이 종료됩니다.",
+    "closeOk": "끊고 닫기",
+    "keepOpen": "계속 사용",
+    "find": "찾기",
+    "findPrev": "이전",
+    "findNext": "다음",
+    "findNone": "결과 없음",
+    "fontSmaller": "글자 작게",
+    "fontLarger": "글자 크게",
+    "paste": "붙여넣기",
+    "fullscreen": "전체 화면",
+    "exitFullscreen": "전체 화면 종료"
+  },
+  "guard": {
+    "discardMessage": "{target}의 변경 사항을 버릴까요?",
+    "keepEditing": "계속 편집",
+    "discard": "변경 사항 버리기",
+    "replaceSample": "이미 내용이 있습니다. 예시를 넣으면 전체 내용이 바뀝니다. 바꿀까요?"
+  },
+  "list": {
+    "noMatch": "필터에 맞는 컨테이너가 없습니다",
+    "clearFilters": "필터 지우기",
+    "groupRunning": "실행 {running}/{total}",
+    "groupProblems": "이상 {count}",
+    "ungroup": "프로젝트별로 묶지 않기",
+    "morePorts": "외 {count}개"
+  },
+  "engine": {
+    "stale": "{time}에 마지막으로 읽은 결과입니다. 변경 작업은 일시 중지되었습니다",
+    "showDetail": "기술 세부 정보",
+    "hideDetail": "세부 정보 접기",
+    "copyDetail": "세부 정보 복사"
+  },
+  "logs": {
+    "count": "{total}줄 불러옴",
+    "countMatched": "일치 {matched} / 불러온 {total}줄",
+    "context": "앞뒤 줄 보기",
+    "paused": "따라가기 일시 중지 · 최신 보기",
+    "empty": "컨테이너 출력이 아직 없습니다",
+    "noMatch": "“{keyword}”와 일치하는 로그 줄이 없습니다",
+    "copyResult": "결과 복사",
+    "copySelection": "선택 영역 복사",
+    "gap": "… {count}줄 생략 …"
+  },
+  "link": {
+    "gone": "컨테이너가 더 이상 없습니다(다시 만들어졌을 수 있음). 새로고침 후 다시 시도하세요",
+    "viewLogs": "로그 보기",
+    "openLogs": "이 인스턴스의 로그 열기"
+  },
+  "issue": {
+    "restarting": "컨테이너가 계속 재시작하고 있습니다",
+    "unhealthy": "헬스 체크 실패",
+    "restarts": "{count}회 재시작",
+    "exitCode": "마지막 종료 코드 {code}",
+    "killed": "마지막 종료 코드 137(SIGKILL이나 메모리 한도 등으로 강제 종료)"
+  },
+  "port": {
+    "copy": "매핑 복사",
+    "open": "열기",
+    "target": "접속 주소",
+    "invalid": "http 또는 https 주소만 열 수 있습니다",
+    "copyOnly": "UDP나 게시되지 않은 포트는 브라우저로 열 수 없습니다. 매핑을 복사하세요",
+    "fromEngine": "원격 Docker 엔진의 호스트: {host}",
+    "fromBinding": "포트 바인딩 주소의 호스트: {host}",
+    "fromPage": "현재 관리 주소의 호스트: {host}. 리버스 프록시나 원격 엔진을 거칠 때는 바꾸세요",
+    "loopback": "포트가 루프백에만 바인딩되어 다른 기기에서 접속하지 못할 수 있습니다"
+  },
+  "rebuild": {
+    "composeOwned": "이 컨테이너는 Compose 프로젝트 {project}에 속합니다. 여기서 바꿔도 다음 배포 때 프로젝트 설정으로 덮어쓰일 수 있으니 프로젝트 설정을 고치는 것이 좋습니다.",
+    "editProject": "프로젝트 설정 편집",
+    "noChanges": "설정 변경이 없습니다. 현재 설정으로 컨테이너를 다시 만듭니다.",
+    "hidden": "내용 숨김",
+    "area": {
+      "image": "이미지",
+      "ports": "포트",
+      "mounts": "마운트",
+      "network": "네트워크",
+      "permission": "권한",
+      "resources": "리소스 제한",
+      "env": "환경 변수(키만)",
+      "command": "명령과 엔트리포인트",
+      "labels": "라벨",
+      "restart": "재시작 정책",
+      "other": "기타"
+    },
+    "kind": {
+      "added": "추가",
+      "removed": "삭제",
+      "changed": "변경"
+    }
+  },
+  "compose": {
+    "modified": "저장하지 않은 변경 있음",
+    "cursor": "{line}행 {col}열",
+    "lintNote": "기본 검사만 했으며 docker compose 검증은 하지 않았습니다",
+    "atLine": "{line}행: {message}",
+    "lint": {
+      "empty": "설정 내용은 비울 수 없습니다",
+      "tab": "들여쓰기에 Tab을 쓸 수 없습니다. 공백을 쓰세요",
+      "noServices": "최상위 services 섹션이 없습니다"
+    },
+    "reapply": "저장된 버전 다시 적용",
+    "backupNote": "저장할 때 원본 파일을 .bak 백업으로 남깁니다. 적용에 실패해도 파일이 자동 복구되거나 컨테이너 데이터가 롤백되지는 않습니다.",
+    "applyFailedAsk": "프로젝트 {project}의 설정은 저장했지만 적용에 실패했습니다: {error}. 저장된 버전을 다시 적용할까요?",
+    "phase": {
+      "saved": "저장됨",
+      "applying": "저장됨, 적용 중",
+      "checkFailed": "저장됨, 적용 안 됨: {error}",
+      "applyFailed": "저장됨, 적용 실패: {error}",
+      "notSaved": "저장 안 됨: {error}",
+      "unknown": "저장 결과를 알 수 없고 다시 읽어 확인하지 못했습니다. 나중에 새로고침해 확인하세요",
+      "applyFailedTitle": "적용 실패"
+    }
+  },
+  "task": {
+    "entry": "작업",
+    "entryLabel": "백그라운드 작업: 진행 중 {running}, 실패 {failed}",
+    "retry": "{count}개 재시도",
+    "stopping": "중지 요청됨",
+    "partial": "일부 완료"
+  },
+  "cleanup": {
+    "noRefs": "다음 볼륨은 현재 어떤 컨테이너도 참조하지 않습니다.",
+    "resultDeleted": "{count}개 삭제, 약 {size} 확보",
+    "estimated": "(정리 전 크기로 추정)",
+    "skip": {
+      "inUse": "{name}: 확인하는 동안 컨테이너가 사용하기 시작해 건너뜀",
+      "gone": "{name}: 더 이상 없어 건너뜀"
+    },
+    "failedItem": "{name}: 삭제 실패({error})",
+    "globalImages": "엔진 전체 정리입니다. 현재 목록이나 필터와 관계없이 엔진의 모든 dangling 이미지를 삭제합니다(현재 목록 기준 약 {count}개, {size}).",
+    "globalNetworks": "엔진 전체 정리입니다. 컨테이너가 쓰지 않는 사용자 정의 네트워크를 모두 삭제하며 기본 네트워크는 유지됩니다(현재 목록 기준 약 {count}개).",
+    "globalScope": "엔진 전체 정리이며 이 페이지에 보이는 대상에 한정되지 않습니다."
+  }
+}
