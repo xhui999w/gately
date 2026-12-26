@@ -15,6 +15,7 @@ import (
 	"github.com/wangwanjie/gately/internal/httpx"
 	"github.com/wangwanjie/gately/internal/ipsource"
 	"github.com/wangwanjie/gately/internal/module"
+	"github.com/wangwanjie/gately/internal/openports"
 	"github.com/wangwanjie/gately/internal/outbound"
 )
 
@@ -25,7 +26,7 @@ var cgnatPrefix = netip.MustParsePrefix("100.64.0.0/10")
 func (a *App) handleSelfCheck(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
 	defer cancel()
-	httpx.OK(w, map[string]any{"results": a.runSelfCheck(ctx)})
+	httpx.OK(w, map[string]any{"results": a.markIgnored(a.runSelfCheck(ctx))})
 }
 
 func (a *App) runSelfCheck(ctx context.Context) []module.CheckResult {
@@ -178,7 +179,15 @@ func natChecks(publicIPv4, publicIPv6 string) []module.CheckResult {
 	case direct4:
 		out = append(out, module.CheckResult{ID: "net.direct", Status: module.CheckOK, Params: map[string]string{"ip": publicIPv4}})
 	case cgnat != "":
-		out = append(out, module.CheckResult{ID: "net.behindNat", Status: module.CheckInfo}, module.CheckResult{ID: "net.cgnat", Status: module.CheckWarn, Params: map[string]string{"ip": cgnat}})
+		// 持有公网 IPv6 时只说明 IPv4 的情况，理由同下
+		id := "net.behindNat"
+		if direct6 {
+			id = "net.behindNat4"
+		}
+		out = append(out, module.CheckResult{ID: id, Status: module.CheckInfo}, module.CheckResult{ID: "net.cgnat", Status: module.CheckWarn, Params: map[string]string{"ip": cgnat}})
+	case direct6:
+		// 本机持有公网 IPv6，只有 IPv4 位于 NAT 之后，不能说“本机只有内网地址”
+		out = append(out, module.CheckResult{ID: "net.behindNat4", Status: module.CheckInfo, Params: map[string]string{"ip": publicIPv4}})
 	default:
 		out = append(out, module.CheckResult{ID: "net.behindNat", Status: module.CheckInfo, Params: map[string]string{"ip": publicIPv4}})
 	}
@@ -216,7 +225,7 @@ func clockCheck(ctx context.Context) module.CheckResult {
 	return module.CheckResult{ID: "time.clock", Status: module.CheckInfo}
 }
 
-// portCheck 检查本机端口能否监听：空闲、已被占用，或没有权限。
+// portCheck 检查本机端口能否监听：空闲、由 Gately 自己监听、被其他程序占用，或没有权限。
 func portCheck(port int) module.CheckResult {
 	id := "port." + strconv.Itoa(port)
 	ln, err := net.Listen("tcp", ":"+strconv.Itoa(port))
@@ -225,6 +234,9 @@ func portCheck(port int) module.CheckResult {
 		return module.CheckResult{ID: id, Status: module.CheckOK}
 	}
 	switch {
+	case openports.Listening(port):
+		// 端口由 Gately 自己监听（Web 服务、端口转发、管理界面等），属于正常情况
+		return module.CheckResult{ID: "port.gately", Status: module.CheckOK, Params: map[string]string{"port": strconv.Itoa(port)}}
 	case errors.Is(err, syscall.EADDRINUSE):
 		return module.CheckResult{ID: id, Status: module.CheckInfo, Params: map[string]string{"state": "inuse"}}
 	case errors.Is(err, syscall.EACCES):

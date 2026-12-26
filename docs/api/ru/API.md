@@ -549,6 +549,15 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/webservice/panels/icons` | `webservice:read` | Встроенные значки панелей навигации |
 | POST | `/api/webservice/panels/sunpanel` | `webservice:write` | Преобразовать конфигурацию Sun-Panel |
 | POST | `/api/webservice/panels/favicon` | `webservice:write` | Получить значок сайта по адресам ссылки: адреса проверяются по порядку, читаются значки, объявленные на странице и в её Web App Manifest, иначе используется /favicon.ico; возвращается изображение data:image без сохранения. Адреса должны быть http/https без переменных |
+| GET | `/api/webservice/maintenance` | `webservice:read` | Список: Планы обслуживания |
+| POST | `/api/webservice/maintenance` | `webservice:write` | Добавить: Планы обслуживания |
+| POST | `/api/webservice/maintenance/{key}/copy` | `webservice:write` | Дублировать: Планы обслуживания |
+| PUT | `/api/webservice/maintenance/{key}` | `webservice:write` | Изменить: Планы обслуживания |
+| DELETE | `/api/webservice/maintenance/{key}` | `webservice:write` | Удалить: Планы обслуживания |
+| PUT | `/api/webservice/maintenance/{key}/enable` | `webservice:write` | Включить или отключить: Планы обслуживания |
+| PUT | `/api/webservice/maintenance-order` | `webservice:write` | Изменить порядок: Планы обслуживания |
+| PUT | `/api/webservice/maintenance-enable` | `webservice:write` | Пакетно включить или отключить: Планы обслуживания |
+| POST | `/api/webservice/maintenance-delete` | `webservice:write` | Пакетно удалить: Планы обслуживания |
 | GET | `/api/webservice/users` | `webservice:read` | Получить общих пользователей и поставщика удостоверений OIDC |
 | PUT | `/api/webservice/users` | `webservice:write` | Сохранить общих пользователей и поставщика удостоверений OIDC, массово настроить сайты |
 | DELETE | `/api/webservice/users/{id}/passkeys/{cred}` | `webservice:write` | Удаляет Passkey общего пользователя (id — ID общего пользователя, cred — идентификатор Passkey); Passkey регистрирует только сам пользователь, администратор может лишь удалять их, например при потере устройства |
@@ -1274,6 +1283,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/logs/timeline/objects` | `logs:read` | Список объектов, доступных для выбора на временной шкале сбоев |
 | GET | `/api/instances` | `instances:read` | Прочитать избранные экземпляры |
 | PUT | `/api/instances` | `instances:write` | Сохранить избранные экземпляры |
+| GET | `/api/instances/status` | `instances:read` | Сводка состояния привязанных экземпляров |
+| PUT | `/api/instances/{key}/binding` | Только сессия входа | Привязать экземпляр с токеном только для чтения |
+| DELETE | `/api/instances/{key}/binding` | Только сессия входа | Отвязать экземпляр |
 | GET | `/api/system/settings` | Только сессия входа | Чтение глобальных настроек |
 | PUT | `/api/system/settings` | Только сессия входа | Сохранить глобальные настройки |
 | GET | `/api/system/settings/secrets` | Только сессия входа | Показать Client Secret стороннего входа открытым текстом |
@@ -1309,6 +1321,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/system/refs/{kind}/{key}` | Только сессия входа | Просмотр ссылок на объект и влияния изменений |
 | POST | `/api/system/access-path/check` | Только сессия входа | Проверить, затрагивает ли изменение текущий путь доступа |
 | POST | `/api/system/selfcheck` | Только сессия входа | Самопроверка сети и конфигурации |
+| PUT | `/api/system/selfcheck/ignore` | Только сессия входа | Игнорировать или восстановить пункт самопроверки |
 | GET | `/api/system/public-ip` | `status:read` | Просмотр публичных IP-адресов |
 | POST | `/api/system/public-ip` | Только сессия входа | Запрос публичных IP-адресов |
 | GET | `/api/system/onboarding` | Только сессия входа | Состояние знакомства при первом запуске |
@@ -1470,6 +1483,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `group` | string |
 | `http` | `webhook.Config` |
 | `key` | string |
+| `logOutput` | string |
 | `muteFail` | boolean |
 | `name` | string |
 | `remark` | string |
@@ -2048,6 +2062,15 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `size` | integer |
 | `type` | string |
 
+### guard.AllowHostStatus
+
+| Поле | Тип |
+| --- | --- |
+| `addresses` | Массив из string |
+| `error` | string |
+| `host` | string |
+| `updatedAt` | Время (RFC 3339) |
+
 ### guard.BanView
 
 | Поле | Тип |
@@ -2134,6 +2157,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | Поле | Тип |
 | --- | --- |
+| `allowHosts` | Массив из `guard.AllowHostStatus` |
 | `bans` | integer |
 | `firewall` | `guard.FirewallStatus` |
 | `platform` | `guard.Platform` |
@@ -3712,6 +3736,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | Поле | Тип |
 | --- | --- |
+| `deny` | string |
 | `prefix` | string |
 | `requestHeaders` | Массив из string |
 | `stripPrefix` | boolean |
@@ -3754,6 +3779,23 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | --- | --- |
 | `html` | string |
 | `id` | string |
+
+### webservice.Maintenance
+
+| Поле | Тип |
+| --- | --- |
+| `backends` | Массив из string |
+| `days` | Массив из integer |
+| `duration` | integer |
+| `enable` | boolean |
+| `end` | string |
+| `force` | boolean |
+| `key` | string |
+| `kind` | string |
+| `name` | string |
+| `remark` | string |
+| `sites` | Массив из string |
+| `start` | string |
 
 ### webservice.OIDCClient
 

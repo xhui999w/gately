@@ -233,6 +233,9 @@
           "key": {
             "type": "string"
           },
+          "logOutput": {
+            "type": "string"
+          },
           "muteFail": {
             "type": "boolean"
           },
@@ -1613,6 +1616,27 @@
         },
         "type": "object"
       },
+      "guard.AllowHostStatus": {
+        "properties": {
+          "addresses": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "guard.BanView": {
         "properties": {
           "count": {
@@ -1816,6 +1840,12 @@
       },
       "guard.Status": {
         "properties": {
+          "allowHosts": {
+            "items": {
+              "$ref": "#/components/schemas/guard.AllowHostStatus"
+            },
+            "type": "array"
+          },
           "bans": {
             "type": "integer"
           },
@@ -5653,6 +5683,9 @@
       },
       "webservice.Location": {
         "properties": {
+          "deny": {
+            "type": "string"
+          },
           "prefix": {
             "type": "string"
           },
@@ -5752,6 +5785,56 @@
             "type": "string"
           },
           "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "webservice.Maintenance": {
+        "properties": {
+          "backends": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "duration": {
+            "type": "integer"
+          },
+          "enable": {
+            "type": "boolean"
+          },
+          "end": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "sites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "start": {
             "type": "string"
           }
         },
@@ -18975,7 +19058,7 @@
     },
     "/api/docker/containers/check-all": {
       "post": {
-        "description": "所需權限：`docker:write`。",
+        "description": "在背景任務中檢查執行中的容器，傳回任務 ID。只讀取倉庫中的映像檔清單並與本機映像檔比對，不下載也不匯入映像檔。\n\n所需權限：`docker:write`。",
         "responses": {
           "200": {
             "description": "成功"
@@ -19206,7 +19289,7 @@
     },
     "/api/docker/containers/{id}/check": {
       "post": {
-        "description": "所需權限：`docker:write`。",
+        "description": "只讀取倉庫中的映像檔清單並與本機映像檔比對，不下載也不匯入映像檔。\n\n所需權限：`docker:write`。",
         "parameters": [
           {
             "in": "path",
@@ -22401,7 +22484,7 @@
     },
     "/api/docker/settings": {
       "get": {
-        "description": "包含 `host`、`mirrors`、`registries`、`proxy` 與 `autoCheckHours`。`proxy` 為模組層級的網路代理：留空不使用，`direct` 直連，`update` 使用全域更新代理，或 `http://`、`https://`、`socks5://` 位址；設定後拉取、升級與檢查更新由 Gately 經代理下載映像檔再匯入守護行程，僅支援帶標籤的參照。\n\n所需權限：`docker:read`。",
+        "description": "包含 `host`、`mirrors`、`registries`、`proxy` 與 `autoCheckHours`。`proxy` 為模組層級的網路代理：留空不使用，`direct` 直連，`update` 使用全域更新代理，或 `http://`、`https://`、`socks5://` 位址；設定後拉取與升級由 Gately 經代理下載映像檔再匯入守護行程，僅支援帶標籤的參照；檢查更新經代理查詢，不下載映像檔。\n\n所需權限：`docker:read`。",
         "responses": {
           "200": {
             "description": "成功"
@@ -34993,7 +35076,7 @@
     },
     "/api/instances": {
       "get": {
-        "description": "傳回 `{instances: [{key, alias, url, group, note}]}`。執行個體收藏只儲存其他 Gately 執行個體的管理位址與別名，不儲存對方的帳號、密碼或權杖。唯讀帳號與唯讀權杖可以檢視，但 `url` 只含協定與主機連接埠，路徑（可能是對方的安全入口）以遮罩取代。\n\n所需權限：`instances:read`。",
+        "description": "傳回 `{instances: [{key, alias, url, group, note, bound}]}`。`bound` 表示已綁定唯讀權杖，權杖本身不會回傳。唯讀帳號與唯讀權杖可以檢視，但 `url` 只含協定與主機連接埠，路徑（可能是對方的安全入口）以遮罩取代。\n\n所需權限：`instances:read`。",
         "responses": {
           "200": {
             "description": "成功"
@@ -35042,7 +35125,7 @@
         "x-token-allowed": true
       },
       "put": {
-        "description": "請求本文為 `{instances: [...]}`，以整個清單取代（新增、修改、刪除與排序都以此完成），最多 100 個。`url` 必須是 http 或 https 的完整位址，不能包含使用者名稱、密碼或查詢參數；位址不能重複。沒有 `key` 的項目自動配置。\n\n所需權限：`instances:write`。",
+        "description": "請求本文為 `{instances: [...]}`，以整個清單取代（新增、修改、刪除與排序都以此完成），最多 100 個。`url` 必須是 http 或 https 的完整位址，不能包含使用者名稱、密碼或查詢參數；位址不能重複。沒有 `key` 的項目自動配置。`bound` 與 `binding` 會被忽略；`url` 的協定、主機或連接埠變更時自動解除綁定。\n\n所需權限：`instances:write`。",
         "requestBody": {
           "content": {
             "application/json": {
@@ -35098,6 +35181,176 @@
         ],
         "x-required-scope": "instances:write",
         "x-token-allowed": true
+      }
+    },
+    "/api/instances/status": {
+      "get": {
+        "description": "5 秒內重複查詢回傳上次結果。`state` 為 online 或失敗原因代碼（如 unauthorized、forbidden、timeout、tls）；`errorModules` 為有錯誤的模組 ID，`tunnels` 為已啟用的 EasyTier 與 Tailscale 實例及節點數，`tunnelAccess` 為組網模組的讀取結果（ok、forbidden、error）。速率單位為位元組/秒。\n\n所需權限：`instances:read`。",
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "請求參數錯誤"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖無效、已過期或未登入"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖缺少所需權限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "彙總已綁定實例的狀態",
+        "tags": [
+          "系統"
+        ],
+        "x-required-scope": "instances:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/instances/{key}/binding": {
+      "delete": {
+        "description": "僅登入工作階段（管理員）可用。刪除本機儲存的權杖，保留收藏。對方的權杖需要在對方的「API 權杖」頁刪除。\n\n**僅限登入工作階段使用，API 權杖無法存取此介面。**",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "請求參數錯誤"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖無效、已過期或未登入"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖缺少所需權限"
+          }
+        },
+        "summary": "解除實例綁定",
+        "tags": [
+          "系統"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
+      },
+      "put": {
+        "description": "僅登入工作階段（管理員）可用。請求主體：`token` 為在對方建立的唯讀 API 權杖，至少需要 `status:read`；`skipVerify` 略過憑證驗證，僅限內網位址；`allowPublic` 確認經公網位址存取。儲存前連線對方驗證：權杖帶寫入權限時回傳 400，位址為公網且未確認時回傳 409。`scopesVerified` 為 false 表示對方版本較舊，無法核實全部權限。\n\n**僅限登入工作階段使用，API 權杖無法存取此介面。**",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "請求參數錯誤"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖無效、已過期或未登入"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖缺少所需權限"
+          }
+        },
+        "summary": "綁定實例的唯讀權杖",
+        "tags": [
+          "系統"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
       }
     },
     "/api/knock/firewall/rules": {
@@ -60186,7 +60439,7 @@
     },
     "/api/system/access-path": {
       "get": {
-        "description": "僅登入工作階段可用。識別這次請求經過的 Gately 轉發，由外向內列在 `hops` 中：`kind` 為 `client`（訪客，`addr` 為位址）、`local`（本機的瀏覽器或 frp、Cloudflare 隧道等程式）、`gateway`（飛牛統一閘道）、`portforward`、`protoroute`、`webservice`（`rule`/`name` 為規則或監聽，`route` 為協定分流命中的路由，`site`/`siteName` 為 Web 服務站點，`listen` 為這一跳接入的本機位址，`missing` 表示設定中已找不到）與 `admin`（管理介面，`listen` 為監聽位址，`https` 表示經 HTTPS）。連接埠轉發與協定分流只在目標為本機時登記，Web 服務只在帶著後台登入 Cookie 反代到本實例管理介面時附帶簽章的路徑資訊，外部偽造無效。\n\n**僅限登入工作階段使用，API 權杖無法存取此介面。**",
+        "description": "僅登入工作階段可用。識別這次請求經過的 Gately 轉發，由外向內列在 `hops` 中：`kind` 為 `client`（訪客，`addr` 為位址）、`local`（本機的瀏覽器或 frp、Cloudflare 隧道等程式）、`gateway`（飛牛統一閘道）、`portforward`、`protoroute`、`webservice`（`rule`/`name` 為規則或監聽，`route` 為協定分流命中的路由，`site`/`siteName` 為 Web 服務站點，`listen` 為這一跳接入的本機位址，`missing` 表示設定中已找不到，`siteMissing` 表示監聽還在但其中已找不到這個站點）與 `admin`（管理介面，`listen` 為監聽位址，`https` 表示經 HTTPS）。連接埠轉發與協定分流只在目標為本機時登記，Web 服務只在帶著後台登入 Cookie 反代到本實例管理介面時附帶簽章的路徑資訊，外部偽造無效。\n\n**僅限登入工作階段使用，API 權杖無法存取此介面。**",
         "responses": {
           "200": {
             "description": "成功"
@@ -61533,6 +61786,61 @@
         "x-token-allowed": false
       }
     },
+    "/api/system/selfcheck/ignore": {
+      "put": {
+        "description": "僅登入工作階段可用。請求主體 `{\"key\": \"\", \"ignored\": true}`，`key` 取自自檢結果；只有帶 `key` 的結果可以忽略（目前為 DDNS 網域解析與本機位址不一致）。忽略後自檢照常檢查該項，結果帶 `ignored: true`，管理介面不再計入需要關注的問題。\n\n**僅限登入工作階段使用，API 權杖無法存取此介面。**",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "請求參數錯誤"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖無效、已過期或未登入"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖缺少所需權限"
+          }
+        },
+        "summary": "忽略或恢復自檢項",
+        "tags": [
+          "系統"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
+      }
+    },
     "/api/system/server-name": {
       "put": {
         "description": "請求體 `{\"serverName\": \"家裡 NAS\"}`，最多 64 個字元，不含控制字元；留空恢復為系統主機名稱。總覽頁、通知、郵件、Webhook 等需要區分伺服器的地方統一使用該名稱。僅登入工作階段（管理員）可用。\n\n**僅限登入工作階段使用，API 權杖無法存取此介面。**",
@@ -61634,7 +61942,7 @@
         "x-token-allowed": false
       },
       "put": {
-        "description": "`disabledModules` 為關閉的功能模組 ID 清單，被其他模組相依的模組不能關閉，修改後重新啟動生效，自訂建置中沒有編譯進來的模組的開關儲存時原樣保留；`gatewaySSO` 開啟飛牛登入狀態自動登入，僅飛牛安裝套件有效。`denyMode`、`denyStatus`、`denyPage` 見讀取介面說明。\n\n**僅限登入工作階段使用，API 權杖無法存取此介面。**",
+        "description": "`disabledModules` 為關閉的功能模組 ID 清單，被其他模組相依的模組不能關閉，修改後重新啟動生效，自訂建置中沒有編譯進來的模組的開關儲存時原樣保留；`gatewaySSO` 開啟飛牛登入狀態自動登入，僅飛牛安裝套件有效。`totpTrustDays` 為受信任裝置免兩步驟驗證碼的天數（0 到 365，預設 7，0 表示每次登入都要求），省略時不修改。`denyMode`、`denyStatus`、`denyPage` 見讀取介面說明。\n\n**僅限登入工作階段使用，API 權杖無法存取此介面。**",
         "requestBody": {
           "content": {
             "application/json": {
@@ -74010,6 +74318,595 @@
           "Web 服務"
         ],
         "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance": {
+      "get": {
+        "description": "所需權限：`webservice:read`。",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/webservice.Maintenance"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "請求參數錯誤"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖無效、已過期或未登入"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖缺少所需權限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "取得維護計畫清單",
+        "tags": [
+          "Web 服務"
+        ],
+        "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      },
+      "post": {
+        "description": "所需權限：`webservice:write`。",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.Maintenance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.Maintenance"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "請求參數錯誤"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖無效、已過期或未登入"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖缺少所需權限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "新增維護計畫",
+        "tags": [
+          "Web 服務"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance-delete": {
+      "post": {
+        "description": "所需權限：`webservice:write`。",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/crud.batchDeleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "請求參數錯誤"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖無效、已過期或未登入"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖缺少所需權限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "批次刪除維護計畫",
+        "tags": [
+          "Web 服務"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance-enable": {
+      "put": {
+        "description": "所需權限：`webservice:write`。",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/crud.batchEnableRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "請求參數錯誤"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖無效、已過期或未登入"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖缺少所需權限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "批次啟用或停用維護計畫",
+        "tags": [
+          "Web 服務"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance-order": {
+      "put": {
+        "description": "所需權限：`webservice:write`。",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/crud.orderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "請求參數錯誤"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖無效、已過期或未登入"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖缺少所需權限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "調整維護計畫排序",
+        "tags": [
+          "Web 服務"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance/{key}": {
+      "delete": {
+        "description": "所需權限：`webservice:write`。",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "請求參數錯誤"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖無效、已過期或未登入"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖缺少所需權限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "刪除維護計畫",
+        "tags": [
+          "Web 服務"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      },
+      "put": {
+        "description": "所需權限：`webservice:write`。",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.Maintenance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.Maintenance"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "請求參數錯誤"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖無效、已過期或未登入"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖缺少所需權限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "修改維護計畫",
+        "tags": [
+          "Web 服務"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance/{key}/copy": {
+      "post": {
+        "description": "所需權限：`webservice:write`。",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.Maintenance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.Maintenance"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "請求參數錯誤"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖無效、已過期或未登入"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖缺少所需權限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "複製維護計畫",
+        "tags": [
+          "Web 服務"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance/{key}/enable": {
+      "put": {
+        "description": "所需權限：`webservice:write`。",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/crud.enableRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "請求參數錯誤"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖無效、已過期或未登入"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "權杖缺少所需權限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "啟用或停用維護計畫",
+        "tags": [
+          "Web 服務"
+        ],
+        "x-required-scope": "webservice:write",
         "x-token-allowed": true
       }
     },

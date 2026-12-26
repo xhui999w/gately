@@ -233,6 +233,9 @@
           "key": {
             "type": "string"
           },
+          "logOutput": {
+            "type": "string"
+          },
           "muteFail": {
             "type": "boolean"
           },
@@ -1613,6 +1616,27 @@
         },
         "type": "object"
       },
+      "guard.AllowHostStatus": {
+        "properties": {
+          "addresses": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "guard.BanView": {
         "properties": {
           "count": {
@@ -1816,6 +1840,12 @@
       },
       "guard.Status": {
         "properties": {
+          "allowHosts": {
+            "items": {
+              "$ref": "#/components/schemas/guard.AllowHostStatus"
+            },
+            "type": "array"
+          },
           "bans": {
             "type": "integer"
           },
@@ -5653,6 +5683,9 @@
       },
       "webservice.Location": {
         "properties": {
+          "deny": {
+            "type": "string"
+          },
           "prefix": {
             "type": "string"
           },
@@ -5752,6 +5785,56 @@
             "type": "string"
           },
           "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "webservice.Maintenance": {
+        "properties": {
+          "backends": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "duration": {
+            "type": "integer"
+          },
+          "enable": {
+            "type": "boolean"
+          },
+          "end": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "sites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "start": {
             "type": "string"
           }
         },
@@ -18975,7 +19058,7 @@
     },
     "/api/docker/containers/check-all": {
       "post": {
-        "description": "Permiso necesario: `docker:write`.",
+        "description": "Comprueba los contenedores en ejecución en una tarea en segundo plano y devuelve el ID de la tarea. Solo lee el manifiesto de la imagen en el registro y lo compara con la imagen local; no descarga ni importa nada.\n\nPermiso necesario: `docker:write`.",
         "responses": {
           "200": {
             "description": "Correcto"
@@ -19206,7 +19289,7 @@
     },
     "/api/docker/containers/{id}/check": {
       "post": {
-        "description": "Permiso necesario: `docker:write`.",
+        "description": "Solo lee el manifiesto de la imagen en el registro y lo compara con la imagen local; no descarga ni importa nada.\n\nPermiso necesario: `docker:write`.",
         "parameters": [
           {
             "in": "path",
@@ -22401,7 +22484,7 @@
     },
     "/api/docker/settings": {
       "get": {
-        "description": "Incluye `host`, `mirrors`, `registries`, `proxy` y `autoCheckHours`. `proxy` es el proxy de red a nivel de módulo: vacío no usa ninguno, `direct` conecta directamente, `update` usa el proxy de actualización global, o bien una dirección `http://`, `https://` o `socks5://`; una vez configurado, los pulls, las actualizaciones y las comprobaciones de actualización descargan la imagen a través del proxy desde Gately y luego la importan al daemon; solo se admiten referencias con etiqueta.\n\nPermiso necesario: `docker:read`.",
+        "description": "Incluye `host`, `mirrors`, `registries`, `proxy` y `autoCheckHours`. `proxy` es el proxy de red a nivel de módulo: vacío no usa ninguno, `direct` conecta directamente, `update` usa el proxy de actualización global, o bien una dirección `http://`, `https://` o `socks5://`; con él, Gately descarga las imágenes por el proxy al hacer pull y actualizar y las importa en el daemon (solo referencias con etiqueta); la comprobación de actualizaciones consulta por el proxy sin descargar imágenes.\n\nPermiso necesario: `docker:read`.",
         "responses": {
           "200": {
             "description": "Correcto"
@@ -34993,7 +35076,7 @@
     },
     "/api/instances": {
       "get": {
-        "description": "Devuelve `{instances: [{key, alias, url, group, note}]}`. Los favoritos de instancias solo guardan la dirección de administración y el alias de otras instancias de Gately, nunca su cuenta, contraseña ni token. Las cuentas de solo lectura y los tokens de lectura pueden verla, pero `url` solo contiene el esquema y el host; la ruta (posiblemente la entrada segura de la otra instancia) se enmascara.\n\nPermiso necesario: `instances:read`.",
+        "description": "Devuelve `{instances: [{key, alias, url, group, note, bound}]}`. `bound` indica que hay un token de solo lectura vinculado; el token nunca se devuelve. Las cuentas de solo lectura y los tokens de lectura pueden verla, pero `url` solo contiene el esquema y el host; la ruta (posiblemente la entrada segura de la otra instancia) se enmascara.\n\nPermiso necesario: `instances:read`.",
         "responses": {
           "200": {
             "description": "Correcto"
@@ -35042,7 +35125,7 @@
         "x-token-allowed": true
       },
       "put": {
-        "description": "El cuerpo de la solicitud es `{instances: [...]}` y reemplaza la lista completa (añadir, editar, eliminar y reordenar se hacen así), con un máximo de 100 entradas. `url` debe ser una dirección http o https completa, sin usuario, contraseña ni parámetros de consulta; las direcciones no pueden repetirse. A las entradas sin `key` se les asigna una automáticamente.\n\nPermiso necesario: `instances:write`.",
+        "description": "El cuerpo de la solicitud es `{instances: [...]}` y reemplaza la lista completa (añadir, editar, eliminar y reordenar se hacen así), con un máximo de 100 entradas. `url` debe ser una dirección http o https completa, sin usuario, contraseña ni parámetros de consulta; las direcciones no pueden repetirse. A las entradas sin `key` se les asigna una automáticamente. `bound` y `binding` se ignoran; si cambia el esquema, el host o el puerto de `url`, la instancia se desvincula automáticamente.\n\nPermiso necesario: `instances:write`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -35098,6 +35181,176 @@
         ],
         "x-required-scope": "instances:write",
         "x-token-allowed": true
+      }
+    },
+    "/api/instances/status": {
+      "get": {
+        "description": "Las consultas repetidas en menos de 5 segundos devuelven el resultado anterior. `state` es online o un código de fallo (como unauthorized, forbidden, timeout, tls); `errorModules` contiene los ID de los módulos con errores, `tunnels` las instancias activas de EasyTier y Tailscale con su número de nodos y `tunnelAccess` el resultado de lectura de cada módulo de red (ok, forbidden, error). Las velocidades se expresan en bytes por segundo.\n\nPermiso necesario: `instances:read`.",
+        "responses": {
+          "200": {
+            "description": "Correcto"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Parámetros de solicitud incorrectos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token no válido, caducado o sin sesión iniciada"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Al token le falta el permiso necesario"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Resumir el estado de las instancias vinculadas",
+        "tags": [
+          "Sistema"
+        ],
+        "x-required-scope": "instances:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/instances/{key}/binding": {
+      "delete": {
+        "description": "Solo con sesión iniciada (administrador). Elimina el token guardado en este equipo y conserva el favorito. El token de la otra instancia debe eliminarse en su página «Tokens de API».\n\n**Solo disponible para sesiones de inicio de sesión; los tokens de API no pueden acceder a este endpoint.**",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Parámetros de solicitud incorrectos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token no válido, caducado o sin sesión iniciada"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Al token le falta el permiso necesario"
+          }
+        },
+        "summary": "Desvincular una instancia",
+        "tags": [
+          "Sistema"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
+      },
+      "put": {
+        "description": "Solo con sesión iniciada (administrador). Cuerpo: `token` es un token de API de solo lectura creado en la otra instancia y necesita al menos `status:read`; `skipVerify` omite la verificación del certificado, solo para direcciones privadas; `allowPublic` confirma el acceso por una dirección pública. Antes de guardar se conecta con la otra instancia para comprobarlo: un token con permiso de escritura devuelve 400 y una dirección pública sin confirmar devuelve 409. `scopesVerified` en false indica que la otra instancia usa una versión anterior y no se pudieron comprobar todos los permisos.\n\n**Solo disponible para sesiones de inicio de sesión; los tokens de API no pueden acceder a este endpoint.**",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Parámetros de solicitud incorrectos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token no válido, caducado o sin sesión iniciada"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Al token le falta el permiso necesario"
+          }
+        },
+        "summary": "Vincular una instancia con un token de solo lectura",
+        "tags": [
+          "Sistema"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
       }
     },
     "/api/knock/firewall/rules": {
@@ -60186,7 +60439,7 @@
     },
     "/api/system/access-path": {
       "get": {
-        "description": "Solo sesiones iniciadas. Identifica el reenvío de Gately por el que pasó esta petición, de fuera hacia dentro en `hops`: `kind` es `client` (visitante, `addr` es la dirección), `local` (un navegador o un programa como frp o Cloudflare Tunnel en este equipo), `gateway` (pasarela de fnOS), `portforward`, `protoroute`, `webservice` (`rule`/`name` son la regla o el listener, `route` la ruta coincidente del enrutamiento por protocolo, `site`/`siteName` el sitio del servicio web, `listen` la dirección local en la que se aceptó ese salto, `missing` indica que ya no está en la configuración) y `admin` (la interfaz de administración, `listen` es su dirección de escucha, `https` indica HTTPS). El reenvío de puertos y el enrutamiento por protocolo solo registran saltos cuyo destino es este equipo; el servicio web solo añade información firmada del camino cuando hace de proxy hacia la interfaz de esta instancia con la cookie de sesión de administración, y los valores falsificados se rechazan.\n\n**Solo disponible para sesiones de inicio de sesión; los tokens de API no pueden acceder a este endpoint.**",
+        "description": "Solo sesiones iniciadas. Identifica el reenvío de Gately por el que pasó esta petición, de fuera hacia dentro en `hops`: `kind` es `client` (visitante, `addr` es la dirección), `local` (un navegador o un programa como frp o Cloudflare Tunnel en este equipo), `gateway` (pasarela de fnOS), `portforward`, `protoroute`, `webservice` (`rule`/`name` son la regla o el listener, `route` la ruta coincidente del enrutamiento por protocolo, `site`/`siteName` el sitio del servicio web, `listen` la dirección local en la que se aceptó ese salto, `missing` indica que ya no está en la configuración, `siteMissing` que el listener sigue existiendo pero ya no contiene este sitio) y `admin` (la interfaz de administración, `listen` es su dirección de escucha, `https` indica HTTPS). El reenvío de puertos y el enrutamiento por protocolo solo registran saltos cuyo destino es este equipo; el servicio web solo añade información firmada del camino cuando hace de proxy hacia la interfaz de esta instancia con la cookie de sesión de administración, y los valores falsificados se rechazan.\n\n**Solo disponible para sesiones de inicio de sesión; los tokens de API no pueden acceder a este endpoint.**",
         "responses": {
           "200": {
             "description": "Correcto"
@@ -61533,6 +61786,61 @@
         "x-token-allowed": false
       }
     },
+    "/api/system/selfcheck/ignore": {
+      "put": {
+        "description": "Solo con sesión iniciada. Cuerpo `{\"key\": \"\", \"ignored\": true}`; `key` procede de los resultados del autodiagnóstico y solo se pueden ignorar los resultados con `key` (actualmente, dominios DDNS que resuelven a una dirección distinta de la de este equipo). Los elementos ignorados se siguen comprobando y se devuelven con `ignored: true`; la interfaz ya no los cuenta como puntos por revisar.\n\n**Solo disponible para sesiones de inicio de sesión; los tokens de API no pueden acceder a este endpoint.**",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Parámetros de solicitud incorrectos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token no válido, caducado o sin sesión iniciada"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Al token le falta el permiso necesario"
+          }
+        },
+        "summary": "Ignorar o restaurar un elemento del autodiagnóstico",
+        "tags": [
+          "Sistema"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
+      }
+    },
     "/api/system/server-name": {
       "put": {
         "description": "Cuerpo de la petición `{\"serverName\": \"NAS de casa\"}`, máximo 64 caracteres, sin caracteres de control; vacío para usar el nombre de host del sistema. El resumen, las notificaciones, los correos, los Webhooks y demás lugares que necesitan distinguir servidores usan este nombre. Solo sesiones de inicio de sesión (administradores).\n\n**Solo disponible para sesiones de inicio de sesión; los tokens de API no pueden acceder a este endpoint.**",
@@ -61634,7 +61942,7 @@
         "x-token-allowed": false
       },
       "put": {
-        "description": "`disabledModules` es la lista de ID de módulos desactivados; un módulo del que dependen otros no se puede desactivar, y los cambios se aplican tras reiniciar. En una compilación personalizada, los interruptores de los módulos no compilados se conservan tal cual al guardar. `gatewaySSO` activa el inicio de sesión con fnOS y solo funciona en el paquete de fnOS. Para `denyMode`, `denyStatus` y `denyPage`, consulta el endpoint de lectura.\n\n**Solo disponible para sesiones de inicio de sesión; los tokens de API no pueden acceder a este endpoint.**",
+        "description": "`disabledModules` es la lista de ID de módulos desactivados; un módulo del que dependen otros no se puede desactivar, y los cambios se aplican tras reiniciar. En una compilación personalizada, los interruptores de los módulos no compilados se conservan tal cual al guardar. `gatewaySSO` activa el inicio de sesión con fnOS y solo funciona en el paquete de fnOS. `totpTrustDays` es el número de días que un dispositivo de confianza puede omitir el código de dos factores (0 a 365, 7 por defecto, 0 lo pide en cada inicio de sesión); si se omite, no se modifica. Para `denyMode`, `denyStatus` y `denyPage`, consulta el endpoint de lectura.\n\n**Solo disponible para sesiones de inicio de sesión; los tokens de API no pueden acceder a este endpoint.**",
         "requestBody": {
           "content": {
             "application/json": {
@@ -74010,6 +74318,595 @@
           "Servicio web"
         ],
         "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance": {
+      "get": {
+        "description": "Permiso necesario: `webservice:read`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/webservice.Maintenance"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Correcto"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Parámetros de solicitud incorrectos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token no válido, caducado o sin sesión iniciada"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Al token le falta el permiso necesario"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Listar Planes de mantenimiento",
+        "tags": [
+          "Servicio web"
+        ],
+        "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      },
+      "post": {
+        "description": "Permiso necesario: `webservice:write`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.Maintenance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.Maintenance"
+                }
+              }
+            },
+            "description": "Correcto"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Parámetros de solicitud incorrectos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token no válido, caducado o sin sesión iniciada"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Al token le falta el permiso necesario"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Añadir Planes de mantenimiento",
+        "tags": [
+          "Servicio web"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance-delete": {
+      "post": {
+        "description": "Permiso necesario: `webservice:write`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/crud.batchDeleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Parámetros de solicitud incorrectos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token no válido, caducado o sin sesión iniciada"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Al token le falta el permiso necesario"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Eliminar en lote: Planes de mantenimiento",
+        "tags": [
+          "Servicio web"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance-enable": {
+      "put": {
+        "description": "Permiso necesario: `webservice:write`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/crud.batchEnableRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Parámetros de solicitud incorrectos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token no válido, caducado o sin sesión iniciada"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Al token le falta el permiso necesario"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Activar o desactivar en lote: Planes de mantenimiento",
+        "tags": [
+          "Servicio web"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance-order": {
+      "put": {
+        "description": "Permiso necesario: `webservice:write`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/crud.orderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Parámetros de solicitud incorrectos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token no válido, caducado o sin sesión iniciada"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Al token le falta el permiso necesario"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Reordenar Planes de mantenimiento",
+        "tags": [
+          "Servicio web"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance/{key}": {
+      "delete": {
+        "description": "Permiso necesario: `webservice:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Parámetros de solicitud incorrectos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token no válido, caducado o sin sesión iniciada"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Al token le falta el permiso necesario"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Eliminar Planes de mantenimiento",
+        "tags": [
+          "Servicio web"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      },
+      "put": {
+        "description": "Permiso necesario: `webservice:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.Maintenance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.Maintenance"
+                }
+              }
+            },
+            "description": "Correcto"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Parámetros de solicitud incorrectos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token no válido, caducado o sin sesión iniciada"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Al token le falta el permiso necesario"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Modificar Planes de mantenimiento",
+        "tags": [
+          "Servicio web"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance/{key}/copy": {
+      "post": {
+        "description": "Permiso necesario: `webservice:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.Maintenance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.Maintenance"
+                }
+              }
+            },
+            "description": "Correcto"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Parámetros de solicitud incorrectos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token no válido, caducado o sin sesión iniciada"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Al token le falta el permiso necesario"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Duplicar Planes de mantenimiento",
+        "tags": [
+          "Servicio web"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance/{key}/enable": {
+      "put": {
+        "description": "Permiso necesario: `webservice:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/crud.enableRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Parámetros de solicitud incorrectos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token no válido, caducado o sin sesión iniciada"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Al token le falta el permiso necesario"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Activar o desactivar Planes de mantenimiento",
+        "tags": [
+          "Servicio web"
+        ],
+        "x-required-scope": "webservice:write",
         "x-token-allowed": true
       }
     },

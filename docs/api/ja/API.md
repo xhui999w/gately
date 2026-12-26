@@ -549,6 +549,15 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/webservice/panels/icons` | `webservice:read` | ナビゲーションパネルの組み込みアイコン一覧 |
 | POST | `/api/webservice/panels/sunpanel` | `webservice:write` | Sun-Panel 設定の変換 |
 | POST | `/api/webservice/panels/favicon` | `webservice:write` | リンクのアドレスからサイトのアイコンを取得します。各アドレスに順にアクセスし、ページで宣言されたアイコンと Web App Manifest を読み取り、見つからなければ /favicon.ico を使って data:image の画像を返します（保存はしません）。アドレスは変数を含まない http/https である必要があります |
+| GET | `/api/webservice/maintenance` | `webservice:read` | メンテナンス計画 の一覧を取得 |
+| POST | `/api/webservice/maintenance` | `webservice:write` | メンテナンス計画 を追加 |
+| POST | `/api/webservice/maintenance/{key}/copy` | `webservice:write` | メンテナンス計画 を複製 |
+| PUT | `/api/webservice/maintenance/{key}` | `webservice:write` | メンテナンス計画 を更新 |
+| DELETE | `/api/webservice/maintenance/{key}` | `webservice:write` | メンテナンス計画 を削除 |
+| PUT | `/api/webservice/maintenance/{key}/enable` | `webservice:write` | メンテナンス計画 の有効/無効を切り替え |
+| PUT | `/api/webservice/maintenance-order` | `webservice:write` | メンテナンス計画 の並び順を変更 |
+| PUT | `/api/webservice/maintenance-enable` | `webservice:write` | メンテナンス計画 の一括有効化・無効化 |
+| POST | `/api/webservice/maintenance-delete` | `webservice:write` | メンテナンス計画 の一括削除 |
 | GET | `/api/webservice/users` | `webservice:read` | 共有ユーザーと OIDC ID プロバイダーを取得 |
 | PUT | `/api/webservice/users` | `webservice:write` | 共有ユーザーと OIDC ID プロバイダーを保存し、サイトを一括設定 |
 | DELETE | `/api/webservice/users/{id}/passkeys/{cred}` | `webservice:write` | 共有ユーザーの Passkey を削除します（id は共有ユーザーの ID、cred は Passkey の識別子）。Passkey は本人のみが登録でき、管理者は削除のみ可能です（端末の紛失時など） |
@@ -1274,6 +1283,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/logs/timeline/objects` | `logs:read` | 障害タイムラインで選択できるオブジェクトを一覧表示 |
 | GET | `/api/instances` | `instances:read` | インスタンスのお気に入りを取得 |
 | PUT | `/api/instances` | `instances:write` | インスタンスのお気に入りを保存 |
+| GET | `/api/instances/status` | `instances:read` | 連携済みインスタンスのステータスを集約 |
+| PUT | `/api/instances/{key}/binding` | ログインセッションのみ | インスタンスに読み取り専用トークンを連携 |
+| DELETE | `/api/instances/{key}/binding` | ログインセッションのみ | インスタンスの連携を解除 |
 | GET | `/api/system/settings` | ログインセッションのみ | グローバル設定を読み取り |
 | PUT | `/api/system/settings` | ログインセッションのみ | グローバル設定を保存 |
 | GET | `/api/system/settings/secrets` | ログインセッションのみ | サードパーティログインの Client Secret を平文で表示 |
@@ -1309,6 +1321,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/system/refs/{kind}/{key}` | ログインセッションのみ | オブジェクトの参照元と変更の影響を表示 |
 | POST | `/api/system/access-path/check` | ログインセッションのみ | 変更が現在のアクセス経路に影響するか確認 |
 | POST | `/api/system/selfcheck` | ログインセッションのみ | ネットワークと設定のセルフチェック |
+| PUT | `/api/system/selfcheck/ignore` | ログインセッションのみ | 自己診断の項目を無視または再開 |
 | GET | `/api/system/public-ip` | `status:read` | グローバル IP アドレスを表示 |
 | POST | `/api/system/public-ip` | ログインセッションのみ | グローバル IP アドレスを照会 |
 | GET | `/api/system/onboarding` | ログインセッションのみ | 初回起動ガイドの状態 |
@@ -1470,6 +1483,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `group` | string |
 | `http` | `webhook.Config` |
 | `key` | string |
+| `logOutput` | string |
 | `muteFail` | boolean |
 | `name` | string |
 | `remark` | string |
@@ -2048,6 +2062,15 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `size` | integer |
 | `type` | string |
 
+### guard.AllowHostStatus
+
+| フィールド | 型 |
+| --- | --- |
+| `addresses` | 配列 of string |
+| `error` | string |
+| `host` | string |
+| `updatedAt` | 時刻 (RFC 3339) |
+
 ### guard.BanView
 
 | フィールド | 型 |
@@ -2134,6 +2157,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | フィールド | 型 |
 | --- | --- |
+| `allowHosts` | 配列 of `guard.AllowHostStatus` |
 | `bans` | integer |
 | `firewall` | `guard.FirewallStatus` |
 | `platform` | `guard.Platform` |
@@ -3712,6 +3736,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | フィールド | 型 |
 | --- | --- |
+| `deny` | string |
 | `prefix` | string |
 | `requestHeaders` | 配列 of string |
 | `stripPrefix` | boolean |
@@ -3754,6 +3779,23 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | --- | --- |
 | `html` | string |
 | `id` | string |
+
+### webservice.Maintenance
+
+| フィールド | 型 |
+| --- | --- |
+| `backends` | 配列 of string |
+| `days` | 配列 of integer |
+| `duration` | integer |
+| `enable` | boolean |
+| `end` | string |
+| `force` | boolean |
+| `key` | string |
+| `kind` | string |
+| `name` | string |
+| `remark` | string |
+| `sites` | 配列 of string |
+| `start` | string |
 
 ### webservice.OIDCClient
 

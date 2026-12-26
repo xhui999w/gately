@@ -549,6 +549,15 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | GET | `/api/webservice/panels/icons` | `webservice:read` | Eingebaute Symbole für Navigationspanels |
 | POST | `/api/webservice/panels/sunpanel` | `webservice:write` | Sun-Panel-Konfiguration umwandeln |
 | POST | `/api/webservice/panels/favicon` | `webservice:write` | Ruft ein Website-Symbol über die Link-Adressen ab: probiert die Adressen der Reihe nach, liest die in der Seite und ihrem Web App Manifest angegebenen Symbole, greift sonst auf /favicon.ico zurück und gibt ein data:image-Bild zurück, ohne zu speichern. Adressen müssen http/https sein und dürfen keine Variablen enthalten |
+| GET | `/api/webservice/maintenance` | `webservice:read` | Wartungspläne auflisten |
+| POST | `/api/webservice/maintenance` | `webservice:write` | Wartungspläne hinzufügen |
+| POST | `/api/webservice/maintenance/{key}/copy` | `webservice:write` | Wartungspläne duplizieren |
+| PUT | `/api/webservice/maintenance/{key}` | `webservice:write` | Wartungspläne ändern |
+| DELETE | `/api/webservice/maintenance/{key}` | `webservice:write` | Wartungspläne löschen |
+| PUT | `/api/webservice/maintenance/{key}/enable` | `webservice:write` | Wartungspläne aktivieren oder deaktivieren |
+| PUT | `/api/webservice/maintenance-order` | `webservice:write` | Wartungspläne neu anordnen |
+| PUT | `/api/webservice/maintenance-enable` | `webservice:write` | Im Stapel aktivieren oder deaktivieren: Wartungspläne |
+| POST | `/api/webservice/maintenance-delete` | `webservice:write` | Im Stapel löschen: Wartungspläne |
 | GET | `/api/webservice/users` | `webservice:read` | Gemeinsame Benutzer und OIDC-Identitätsanbieter lesen |
 | PUT | `/api/webservice/users` | `webservice:write` | Gemeinsame Benutzer und OIDC-Identitätsanbieter speichern, Sites gesammelt einstellen |
 | DELETE | `/api/webservice/users/{id}/passkeys/{cred}` | `webservice:write` | Löscht einen Passkey eines gemeinsamen Benutzers (id ist die ID des Benutzers, cred die Passkey-ID); Passkeys können nur vom Benutzer selbst registriert werden, Administratoren können sie nur löschen, z. B. bei Geräteverlust |
@@ -1274,6 +1283,9 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | GET | `/api/logs/timeline/objects` | `logs:read` | Für die Störungszeitleiste wählbare Objekte auflisten |
 | GET | `/api/instances` | `instances:read` | Instanz-Favoriten lesen |
 | PUT | `/api/instances` | `instances:write` | Instanz-Favoriten speichern |
+| GET | `/api/instances/status` | `instances:read` | Status der verknüpften Instanzen zusammenfassen |
+| PUT | `/api/instances/{key}/binding` | Nur Anmeldesitzung | Instanz mit einem schreibgeschützten Token verknüpfen |
+| DELETE | `/api/instances/{key}/binding` | Nur Anmeldesitzung | Verknüpfung einer Instanz aufheben |
 | GET | `/api/system/settings` | Nur Anmeldesitzung | Globale Einstellungen lesen |
 | PUT | `/api/system/settings` | Nur Anmeldesitzung | Globale Einstellungen speichern |
 | GET | `/api/system/settings/secrets` | Nur Anmeldesitzung | Client Secrets der Drittanbieter-Anmeldung im Klartext anzeigen |
@@ -1309,6 +1321,7 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | GET | `/api/system/refs/{kind}/{key}` | Nur Anmeldesitzung | Verweise und Änderungsauswirkungen eines Objekts anzeigen |
 | POST | `/api/system/access-path/check` | Nur Anmeldesitzung | Prüfen, ob eine Änderung den aktuellen Zugriffsweg betrifft |
 | POST | `/api/system/selfcheck` | Nur Anmeldesitzung | Selbsttest von Netzwerk und Konfiguration |
+| PUT | `/api/system/selfcheck/ignore` | Nur Anmeldesitzung | Punkt des Selbsttests ignorieren oder wieder melden |
 | GET | `/api/system/public-ip` | `status:read` | Öffentliche IP-Adressen anzeigen |
 | POST | `/api/system/public-ip` | Nur Anmeldesitzung | Öffentliche IP-Adressen abfragen |
 | GET | `/api/system/onboarding` | Nur Anmeldesitzung | Status der Einführung beim ersten Start |
@@ -1470,6 +1483,7 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | `group` | string |
 | `http` | `webhook.Config` |
 | `key` | string |
+| `logOutput` | string |
 | `muteFail` | boolean |
 | `name` | string |
 | `remark` | string |
@@ -2048,6 +2062,15 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | `size` | integer |
 | `type` | string |
 
+### guard.AllowHostStatus
+
+| Feld | Typ |
+| --- | --- |
+| `addresses` | Array von string |
+| `error` | string |
+| `host` | string |
+| `updatedAt` | Zeit (RFC 3339) |
+
 ### guard.BanView
 
 | Feld | Typ |
@@ -2134,6 +2157,7 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 
 | Feld | Typ |
 | --- | --- |
+| `allowHosts` | Array von `guard.AllowHostStatus` |
 | `bans` | integer |
 | `firewall` | `guard.FirewallStatus` |
 | `platform` | `guard.Platform` |
@@ -3712,6 +3736,7 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 
 | Feld | Typ |
 | --- | --- |
+| `deny` | string |
 | `prefix` | string |
 | `requestHeaders` | Array von string |
 | `stripPrefix` | boolean |
@@ -3754,6 +3779,23 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | --- | --- |
 | `html` | string |
 | `id` | string |
+
+### webservice.Maintenance
+
+| Feld | Typ |
+| --- | --- |
+| `backends` | Array von string |
+| `days` | Array von integer |
+| `duration` | integer |
+| `enable` | boolean |
+| `end` | string |
+| `force` | boolean |
+| `key` | string |
+| `kind` | string |
+| `name` | string |
+| `remark` | string |
+| `sites` | Array von string |
+| `start` | string |
 
 ### webservice.OIDCClient
 

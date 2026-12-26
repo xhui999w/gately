@@ -233,6 +233,9 @@
           "key": {
             "type": "string"
           },
+          "logOutput": {
+            "type": "string"
+          },
           "muteFail": {
             "type": "boolean"
           },
@@ -1613,6 +1616,27 @@
         },
         "type": "object"
       },
+      "guard.AllowHostStatus": {
+        "properties": {
+          "addresses": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "guard.BanView": {
         "properties": {
           "count": {
@@ -1816,6 +1840,12 @@
       },
       "guard.Status": {
         "properties": {
+          "allowHosts": {
+            "items": {
+              "$ref": "#/components/schemas/guard.AllowHostStatus"
+            },
+            "type": "array"
+          },
           "bans": {
             "type": "integer"
           },
@@ -5653,6 +5683,9 @@
       },
       "webservice.Location": {
         "properties": {
+          "deny": {
+            "type": "string"
+          },
           "prefix": {
             "type": "string"
           },
@@ -5752,6 +5785,56 @@
             "type": "string"
           },
           "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "webservice.Maintenance": {
+        "properties": {
+          "backends": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "duration": {
+            "type": "integer"
+          },
+          "enable": {
+            "type": "boolean"
+          },
+          "end": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "sites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "start": {
             "type": "string"
           }
         },
@@ -18975,7 +19058,7 @@
     },
     "/api/docker/containers/check-all": {
       "post": {
-        "description": "Required permission: `docker:write`.",
+        "description": "Checks running containers in a background task and returns the task ID. Only reads the image manifest from the registry and compares it with the local image; nothing is downloaded or imported.\n\nRequired permission: `docker:write`.",
         "responses": {
           "200": {
             "description": "Success"
@@ -19206,7 +19289,7 @@
     },
     "/api/docker/containers/{id}/check": {
       "post": {
-        "description": "Required permission: `docker:write`.",
+        "description": "Only reads the image manifest from the registry and compares it with the local image; nothing is downloaded or imported.\n\nRequired permission: `docker:write`.",
         "parameters": [
           {
             "in": "path",
@@ -22401,7 +22484,7 @@
     },
     "/api/docker/settings": {
       "get": {
-        "description": "Contains `host`, `mirrors`, `registries`, `proxy` and `autoCheckHours`. `proxy` is the module-level network proxy: empty means none, `direct` connects directly, `update` uses the global update proxy, or give an `http://`, `https://` or `socks5://` address; when set, pulls, upgrades and update checks download the image through the proxy from Gately and then import it into the daemon; only tagged references are supported.\n\nRequired permission: `docker:read`.",
+        "description": "Contains `host`, `mirrors`, `registries`, `proxy` and `autoCheckHours`. `proxy` is the module-level network proxy: empty means none, `direct` connects directly, `update` uses the global update proxy, or give an `http://`, `https://` or `socks5://` address; with it set, Gately downloads images through the proxy for pulls and upgrades and imports them into the daemon (tagged references only); update checks query through the proxy without downloading images.\n\nRequired permission: `docker:read`.",
         "responses": {
           "200": {
             "description": "Success"
@@ -34993,7 +35076,7 @@
     },
     "/api/instances": {
       "get": {
-        "description": "Returns `{instances: [{key, alias, url, group, note}]}`. Instance bookmarks store only the management address and alias of other Gately instances, never their account, password or token. Read-only accounts and read tokens can view it, but `url` holds only the scheme and host; the path (possibly the other instance's secure entrance) is masked.\n\nRequired permission: `instances:read`.",
+        "description": "Returns `{instances: [{key, alias, url, group, note, bound}]}`. `bound` means a read-only token is linked; the token itself is never returned. Read-only accounts and read tokens can view it, but `url` holds only the scheme and host; the path (possibly the other instance's secure entrance) is masked.\n\nRequired permission: `instances:read`.",
         "responses": {
           "200": {
             "description": "Success"
@@ -35042,7 +35125,7 @@
         "x-token-allowed": true
       },
       "put": {
-        "description": "The request body is `{instances: [...]}` and replaces the whole list (adding, editing, deleting and reordering are all done this way), with at most 100 entries. `url` must be a full http or https address without a username, password or query parameters; addresses cannot repeat. Entries without a `key` are assigned one automatically.\n\nRequired permission: `instances:write`.",
+        "description": "The request body is `{instances: [...]}` and replaces the whole list (adding, editing, deleting and reordering are all done this way), with at most 100 entries. `url` must be a full http or https address without a username, password or query parameters; addresses cannot repeat. Entries without a `key` are assigned one automatically. `bound` and `binding` are ignored; changing the scheme, host or port of `url` unlinks the instance automatically.\n\nRequired permission: `instances:write`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -35098,6 +35181,176 @@
         ],
         "x-required-scope": "instances:write",
         "x-token-allowed": true
+      }
+    },
+    "/api/instances/status": {
+      "get": {
+        "description": "Repeated queries within 5 seconds return the previous result. `state` is online or a failure code (such as unauthorized, forbidden, timeout, tls); `errorModules` lists the IDs of modules with errors, `tunnels` the enabled EasyTier and Tailscale instances with their peer counts, and `tunnelAccess` the read result per mesh module (ok, forbidden, error). Rates are in bytes per second.\n\nRequired permission: `instances:read`.",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request parameters"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token is invalid, expired or not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token lacks the required permission"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Summarize the status of linked instances",
+        "tags": [
+          "System"
+        ],
+        "x-required-scope": "instances:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/instances/{key}/binding": {
+      "delete": {
+        "description": "Login session (administrator) only. Deletes the token stored on this machine and keeps the bookmark. The token on the other instance has to be deleted on its \"API Tokens\" page.\n\n**Available only to login sessions; API tokens cannot access this endpoint.**",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request parameters"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token is invalid, expired or not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token lacks the required permission"
+          }
+        },
+        "summary": "Unlink an instance",
+        "tags": [
+          "System"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
+      },
+      "put": {
+        "description": "Login session (administrator) only. Request body: `token` is a read-only API token created on the other instance and needs at least `status:read`; `skipVerify` skips certificate verification, for private addresses only; `allowPublic` confirms access over a public address. The other instance is contacted for verification before saving: a token with write permission returns 400, and an unconfirmed public address returns 409. `scopesVerified` false means the other instance runs an older version and not all permissions could be verified.\n\n**Available only to login sessions; API tokens cannot access this endpoint.**",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request parameters"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token is invalid, expired or not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token lacks the required permission"
+          }
+        },
+        "summary": "Link an instance with a read-only token",
+        "tags": [
+          "System"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
       }
     },
     "/api/knock/firewall/rules": {
@@ -60186,7 +60439,7 @@
     },
     "/api/system/access-path": {
       "get": {
-        "description": "Login sessions only. Identifies the Gately forwarding this request went through, listed from outside in under `hops`: `kind` is `client` (visitor, `addr` is the address), `local` (a browser or a program such as frp or Cloudflare Tunnel on this machine), `gateway` (fnOS gateway), `portforward`, `protoroute`, `webservice` (`rule`/`name` are the rule or listener, `route` is the matched protocol routing route, `site`/`siteName` the web service site, `listen` the local address the hop accepted on, `missing` means it can no longer be found in the config) and `admin` (the admin UI, `listen` is its listen address, `https` means over HTTPS). Port forwarding and protocol routing only record hops whose target is this machine; the web service only adds signed path information when it proxies to this instance's admin UI with the admin login cookie, and forged values are rejected.\n\n**Available only to login sessions; API tokens cannot access this endpoint.**",
+        "description": "Login sessions only. Identifies the Gately forwarding this request went through, listed from outside in under `hops`: `kind` is `client` (visitor, `addr` is the address), `local` (a browser or a program such as frp or Cloudflare Tunnel on this machine), `gateway` (fnOS gateway), `portforward`, `protoroute`, `webservice` (`rule`/`name` are the rule or listener, `route` is the matched protocol routing route, `site`/`siteName` the web service site, `listen` the local address the hop accepted on, `missing` means it can no longer be found in the config, `siteMissing` means the listener still exists but no longer contains this site) and `admin` (the admin UI, `listen` is its listen address, `https` means over HTTPS). Port forwarding and protocol routing only record hops whose target is this machine; the web service only adds signed path information when it proxies to this instance's admin UI with the admin login cookie, and forged values are rejected.\n\n**Available only to login sessions; API tokens cannot access this endpoint.**",
         "responses": {
           "200": {
             "description": "Success"
@@ -61533,6 +61786,61 @@
         "x-token-allowed": false
       }
     },
+    "/api/system/selfcheck/ignore": {
+      "put": {
+        "description": "Login session only. Body `{\"key\": \"\", \"ignored\": true}`; `key` comes from the self-check results, and only results with a `key` can be ignored (currently DDNS domains that resolve to a different address than this machine). Ignored items are still checked and returned with `ignored: true`; the admin UI no longer counts them as needing attention.\n\n**Available only to login sessions; API tokens cannot access this endpoint.**",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request parameters"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token is invalid, expired or not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token lacks the required permission"
+          }
+        },
+        "summary": "Ignore or restore a self-check item",
+        "tags": [
+          "System"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
+      }
+    },
     "/api/system/server-name": {
       "put": {
         "description": "Request body `{\"serverName\": \"Home NAS\"}`, at most 64 characters, no control characters; leave empty to use the system hostname. The overview, notifications, emails, Webhooks and other places that need to tell servers apart all use this name. Login sessions (administrators) only.\n\n**Available only to login sessions; API tokens cannot access this endpoint.**",
@@ -61634,7 +61942,7 @@
         "x-token-allowed": false
       },
       "put": {
-        "description": "`disabledModules` lists the IDs of modules to turn off; a module that others depend on cannot be turned off, and changes take effect after a restart. In a custom build, the switches of modules that were not compiled in are kept as they are on save. `gatewaySSO` turns on Sign in with fnOS and only works in the fnOS package. For `denyMode`, `denyStatus` and `denyPage`, see the read endpoint.\n\n**Available only to login sessions; API tokens cannot access this endpoint.**",
+        "description": "`disabledModules` lists the IDs of modules to turn off; a module that others depend on cannot be turned off, and changes take effect after a restart. In a custom build, the switches of modules that were not compiled in are kept as they are on save. `gatewaySSO` turns on Sign in with fnOS and only works in the fnOS package. `totpTrustDays` is the number of days a trusted device can skip the two-factor code (0 to 365, default 7, 0 asks at every sign-in); omit it to leave it unchanged. For `denyMode`, `denyStatus` and `denyPage`, see the read endpoint.\n\n**Available only to login sessions; API tokens cannot access this endpoint.**",
         "requestBody": {
           "content": {
             "application/json": {
@@ -74010,6 +74318,595 @@
           "Web service"
         ],
         "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance": {
+      "get": {
+        "description": "Required permission: `webservice:read`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/webservice.Maintenance"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request parameters"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token is invalid, expired or not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token lacks the required permission"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List Maintenance plans",
+        "tags": [
+          "Web service"
+        ],
+        "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      },
+      "post": {
+        "description": "Required permission: `webservice:write`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.Maintenance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.Maintenance"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request parameters"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token is invalid, expired or not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token lacks the required permission"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create Maintenance plans",
+        "tags": [
+          "Web service"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance-delete": {
+      "post": {
+        "description": "Required permission: `webservice:write`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/crud.batchDeleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request parameters"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token is invalid, expired or not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token lacks the required permission"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete in bulk: Maintenance plans",
+        "tags": [
+          "Web service"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance-enable": {
+      "put": {
+        "description": "Required permission: `webservice:write`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/crud.batchEnableRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request parameters"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token is invalid, expired or not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token lacks the required permission"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Enable or disable in bulk: Maintenance plans",
+        "tags": [
+          "Web service"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance-order": {
+      "put": {
+        "description": "Required permission: `webservice:write`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/crud.orderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request parameters"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token is invalid, expired or not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token lacks the required permission"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Reorder Maintenance plans",
+        "tags": [
+          "Web service"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance/{key}": {
+      "delete": {
+        "description": "Required permission: `webservice:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request parameters"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token is invalid, expired or not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token lacks the required permission"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete Maintenance plans",
+        "tags": [
+          "Web service"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      },
+      "put": {
+        "description": "Required permission: `webservice:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.Maintenance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.Maintenance"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request parameters"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token is invalid, expired or not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token lacks the required permission"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Update Maintenance plans",
+        "tags": [
+          "Web service"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance/{key}/copy": {
+      "post": {
+        "description": "Required permission: `webservice:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.Maintenance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.Maintenance"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request parameters"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token is invalid, expired or not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token lacks the required permission"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Duplicate Maintenance plans",
+        "tags": [
+          "Web service"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance/{key}/enable": {
+      "put": {
+        "description": "Required permission: `webservice:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/crud.enableRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request parameters"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token is invalid, expired or not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token lacks the required permission"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Enable or disable Maintenance plans",
+        "tags": [
+          "Web service"
+        ],
+        "x-required-scope": "webservice:write",
         "x-token-allowed": true
       }
     },

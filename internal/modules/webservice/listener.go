@@ -15,6 +15,7 @@ import (
 	"time"
 
 	proxyproto "github.com/pires/go-proxyproto"
+	"github.com/quic-go/quic-go"
 	"github.com/quic-go/quic-go/http3"
 
 	"github.com/wangwanjie/gately/internal/acmehttp"
@@ -799,10 +800,19 @@ func (l *listenerRunner) startHTTP3(addr string) error {
 		return err
 	}
 	l.h3pc = pc
+	key, srv := l.key, l.srv
 	l.h3 = &http3.Server{
 		Handler:     l,
 		TLSConfig:   http3.ConfigureTLSConfig(l.srv.TLSConfig),
 		IdleTimeout: 120 * time.Second,
+		// 请求上下文派生自 QUIC 连接，不经过 srv 的 BaseContext 与 ConnContext，监听 key 在这里另外记下；
+		// QUIC 连接不是 net.Conn，没有 ctxKeyConn，两端地址由 http3 记在上下文中（见 markAdminHop）
+		ConnContext: func(ctx context.Context, _ *quic.Conn) context.Context {
+			// 反向代理（httputil.ReverseProxy）只在上下文中有 http.ServerContextKey 时，才会在后端响应中途断开时中止请求，
+			// 否则按测试环境处理：正常结束响应，访客会把截断的内容当作完整响应
+			ctx = context.WithValue(ctx, http.ServerContextKey, srv)
+			return context.WithValue(ctx, ctxKeyListenerKey{}, key)
+		},
 	}
 	l.altSvc = fmt.Sprintf(`h3=":%d"; ma=86400`, l.cfg.Port)
 	go func() {
@@ -819,14 +829,29 @@ func (l *listenerRunner) stop() {
 		return
 	}
 	defer l.releaseHolds()
-	if l.h3 != nil {
-		_ = l.h3.Close()
-		_ = l.h3pc.Close()
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	// h3.Close 立即断开全部 QUIC 连接（请求上下文随之取消），然后一直等到处理函数都返回。停止监听时持有模块锁，
+	// 而处理函数可能正等着这把锁（访客自助改密、登记 Passkey 时保存配置），所以放到后台执行，等待时间与 TCP 一样有上限
+	h3done := make(chan struct{})
+	if l.h3 != nil {
+		h3 := l.h3
+		go func() {
+			defer close(h3done)
+			_ = h3.Close()
+		}()
+	} else {
+		close(h3done)
+	}
 	if err := l.srv.Shutdown(ctx); err != nil {
 		_ = l.srv.Close()
+	}
+	select {
+	case <-h3done:
+	case <-ctx.Done():
+	}
+	if l.h3pc != nil {
+		_ = l.h3pc.Close()
 	}
 	// Serve 在后台 goroutine 中启动：刚启动就停止时它可能还没登记监听，Shutdown 关不到，
 	// 监听要等那个 goroutine 退出时才关闭，紧接着在同一端口重新监听会报端口已被占用。这里同步关闭

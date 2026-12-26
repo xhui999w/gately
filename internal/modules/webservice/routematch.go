@@ -20,6 +20,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -499,11 +500,38 @@ func explainSite(out *RouteMatchListener, h *siteHandler, r *http.Request, clien
 		add(RouteMatchStep{Code: "rewrite", Params: map[string]string{"pattern": rw.re.String(), "from": p, "to": np}})
 		p = np
 	}
+	// 一律显示维护页的计划在拒绝规则之后、其余处理之前生效
+	if h.auth != nil && h.auth.maint != nil {
+		l := matchLocation(h.locations, p)
+		if l == nil || l.deny == "" {
+			if h.auth.maint.match(h.site.scope, "", "", true) != nil {
+				out.Status = http.StatusServiceUnavailable
+				add(RouteMatchStep{Code: "maintenance"})
+				return
+			}
+			// 只有部分后端在计划中时，取决于请求实际选中的后端
+			for _, pl := range h.pools() {
+				if slices.ContainsFunc(pl.ups, func(u *upstream) bool { return pl.forced(u) != nil }) {
+					add(RouteMatchStep{Code: "maintenance", Runtime: true})
+					break
+				}
+			}
+		}
+	}
 	switch h.site.Type {
 	case TypeProxy, TypeStatic:
 		// 静态文件站点的分路径后端同样先于文件匹配（#216）
 		if l := matchLocation(h.locations, p); l != nil {
 			out.Location = l.prefix
+			if l.deny != "" {
+				out.Status = denyStatus(l.deny)
+				code := "locationDeny"
+				if l.deny == locationDenyClose {
+					code = "locationClose"
+				}
+				add(RouteMatchStep{Code: code, Params: map[string]string{"prefix": l.prefix, "status": strconv.Itoa(out.Status)}})
+				return
+			}
 			targets := h.site.Targets
 			for _, loc := range h.site.Locations {
 				if loc.Prefix == l.prefix && len(loc.Targets) > 0 {

@@ -101,14 +101,15 @@
   "home": {
     "pill": "Gratis y de código abierto · Apache-2.0",
     "announce": {
-      "text": "v0.8.0 publicado: registros de ejecución renovados, Docker y terminal web rediseñados, interfaz pulida →",
-      "link": "/es/news/v0.8.0"
+      "text": "v0.8.1 publicado: filtro de países en el listener, backends por ruta en sitios estáticos, credenciales DNS reutilizables →",
+      "link": "/es/news/v0.8.1"
     },
     "titleLine1": "Una sola puerta de entrada para tus servicios autoalojados",
     "titleLine2": "Proxy inverso, HTTPS, DDNS, traversal de NAT, WAF y bloqueos en un solo binario",
     "lead": "Gately se coloca en la entrada de tu red doméstica o de un servidor y se encarga del camino desde internet hasta tus servicios: mantiene tu dominio apuntando a una IP que cambia, obtiene y renueva certificados, enruta todos los servicios por un único puerto 443, pone inicio de sesión y un WAF delante de ellos y bloquea las direcciones que hacen sondeos. Instálalo en un NAS, un router o un servidor en la nube y configúralo todo desde el navegador.",
     "ctaStart": "Inicio rápido",
     "ctaDownload": "Descargar",
+    "ctaDemo": "Demo en vivo",
     "product": {
       "overview": "Resumen",
       "tour": "Ver el recorrido de 2 minutos",

@@ -39,12 +39,14 @@ const (
 	KindWeCom    = "wecom"
 	KindDingTalk = "dingtalk"
 	KindFeishu   = "feishu"
-	KindSMTP     = "smtp"
-	KindNtfy     = "ntfy"
-	KindGotify   = "gotify"
-	KindPushover = "pushover"
-	KindDiscord  = "discord"
-	KindSlack    = "slack"
+	// KindFeishuApp 为飞书企业自建应用机器人，经开放平台接口发送，见 feishuapp.go
+	KindFeishuApp = "feishuapp"
+	KindSMTP      = "smtp"
+	KindNtfy      = "ntfy"
+	KindGotify    = "gotify"
+	KindPushover  = "pushover"
+	KindDiscord   = "discord"
+	KindSlack     = "slack"
 	// KindServerChan 为 Server酱（Turbo 版）
 	KindServerChan = "serverchan"
 	KindPushPlus   = "pushplus"
@@ -60,7 +62,20 @@ type Message struct {
 	Text  string
 	// Server 为发出通知的服务器名称，为空时不显示
 	Server string
+	// Receivers 非空时只发给其中的接收者：渠道有多个接收者、部分已送达时，重试与补推只发给失败的接收者
+	Receivers []string
 }
+
+// receiverError 表示渠道的部分或全部接收者发送失败。
+type receiverError struct {
+	// failed 为失败的接收者，重试时只发给它们
+	failed []string
+	// rejected 为 true 表示失败都是平台对接收者的明确答复（如机器人对该用户不可用），渠道本身可用
+	rejected bool
+	text     string
+}
+
+func (e *receiverError) Error() string { return e.text }
 
 var levelLabel = map[string]string{
 	events.LevelInfo:  "信息",
@@ -166,6 +181,8 @@ func send(ctx context.Context, ch Channel, msg Message) error {
 		return sendDingTalk(ctx, ch, msg)
 	case KindFeishu:
 		return sendFeishu(ctx, ch, msg)
+	case KindFeishuApp:
+		return sendFeishuApp(ctx, ch, msg)
 	case KindSMTP:
 		return sendSMTP(ctx, ch, msg)
 	case KindNtfy:

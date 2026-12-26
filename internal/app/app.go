@@ -106,6 +106,8 @@ type App struct {
 	store      *config.Store
 	settingsMu sync.RWMutex
 	settings   Settings
+	// selfCheckMu 保护自检忽略列表（selfcheck.json）的读改写
+	selfCheckMu sync.Mutex
 	// onboardMu 保护首次启动引导进度（onboarding.json）的读改写
 	onboardMu sync.Mutex
 	// uiThemeMu 保护管理界面主题偏好（uitheme.json）的写入
@@ -154,6 +156,8 @@ type App struct {
 	startTime time.Time
 	// hostStats 采集概览页展示的主机信息，保存上一次采样用于计算使用率与速率
 	hostStats *sysstat.Collector
+	// instances 拉取并缓存已绑定实例的状态
+	instances *instancePuller
 	// netTraffic 按小时记录网卡收发流量，概览的“流量统计”据此查询
 	netTraffic *nettraffic.Recorder
 	logger     *log.Logger
@@ -238,6 +242,7 @@ func New(opts Options) (_ *App, err error) {
 		sysLogs:    logbuf.New(defaultLogLines, nil),
 		startTime:  time.Now(),
 		hostStats:  sysstat.New(opts.ConfigDir),
+		instances:  newInstancePuller(),
 		logger:     logger,
 		echo:       echo,
 		restartCh:  make(chan struct{}, 1),
@@ -330,6 +335,8 @@ func New(opts Options) (_ *App, err error) {
 	// 站点反代到其他后端时只剥离本实例签发的后台 Cookie，后端是另一台 Gately 时它自己的会话、安全入口标记与
 	// 第三方登录随机数照常转发（见 webservice/admincookie.go）
 	httpx.SetOwnAdminCookieCheck(a.ownAdminCookie)
+	// 经站点后端（如 fnOS 管理端口）回到本实例后台登录时，签发的 Cookie 只还给这个后端（见 webservice/admincookieret.go）
+	httpx.SetAdminReturnSigner(a.signAdminReturn)
 	// 后台登录桥接：只有管理员会话（不含只读账号）才能签发，凭据绑定签发它的会话，登出或改密码后随之失效
 	httpx.SetAdminBridge(func(r *http.Request) (string, time.Time) {
 		c, err := r.Cookie(auth.CookieName)
@@ -469,6 +476,9 @@ func (a *App) Handler() http.Handler {
 	rec.add("GET /api/logs/timeline/objects", a.handleTimelineObjects, "")
 	rec.add("GET /api/instances", a.handleInstancesGet, "")
 	rec.add("PUT /api/instances", a.handleInstancesPut, "")
+	rec.add("GET /api/instances/status", a.handleInstancesStatus, "")
+	rec.add("PUT /api/instances/{key}/binding", a.handleInstanceBind, "")
+	rec.add("DELETE /api/instances/{key}/binding", a.handleInstanceUnbind, "")
 	rec.add("POST /api/import/lucky", a.handleLuckyImport, "")
 	rec.add("GET /api/system/settings", a.handleGetSettings, "")
 	rec.add("PUT /api/system/settings", a.handlePutSettings, "")
@@ -507,6 +517,7 @@ func (a *App) Handler() http.Handler {
 	rec.add("GET /api/system/refs/{kind}/{key}", a.handleRefs, "")
 	rec.add("POST /api/system/access-path/check", a.handleAccessCheck, "")
 	rec.add("POST /api/system/selfcheck", a.handleSelfCheck, "")
+	rec.add("PUT /api/system/selfcheck/ignore", a.handleSelfCheckIgnore, "")
 	rec.add("GET /api/system/public-ip", a.handlePublicIP, "")
 	rec.add("POST /api/system/public-ip", a.handlePublicIPRefresh, "")
 	rec.add("GET /api/system/onboarding", a.handleOnboarding, "")
@@ -740,6 +751,8 @@ type loginRequest struct {
 	Password string `json:"password"`
 	// Code 为两步验证码，未启用时忽略
 	Code string `json:"code"`
+	// TrustDevice 为真时，验证码通过后在有效期内不再要求此浏览器输入验证码
+	TrustDevice bool `json:"trustDevice"`
 }
 
 // maxActorRunes 是审计记录中未认证请求带来的用户名的最大长度。
@@ -766,10 +779,14 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	ip := httpx.ClientIP(r)
 	src, ipTrusted := a.loginSource(r, ip)
-	token, exp, err := a.auth.Login(src, req.Username, req.Password, req.Code)
+	opts := auth.LoginOptions{Code: req.Code, TrustDevice: req.TrustDevice}
+	if c, err := r.Cookie(auth.TOTPTrustCookie); err == nil {
+		opts.Trust = c.Value
+	}
+	res, err := a.auth.LoginWith(src, req.Username, req.Password, opts)
 	if errors.Is(err, auth.ErrTOTPRequired) {
-		// 密码正确但缺少验证码，提示前端显示验证码输入框
-		httpx.WriteJSON(w, http.StatusUnauthorized, map[string]any{"error": err.Error(), "totpRequired": true})
+		// 密码正确但缺少验证码，提示前端显示验证码输入框；totpTrustDays 大于 0 时可选择信任此设备
+		httpx.WriteJSON(w, http.StatusUnauthorized, map[string]any{"error": err.Error(), "totpRequired": true, "totpTrustDays": a.auth.TOTPTrustDays()})
 		return
 	}
 	if err != nil {
@@ -789,7 +806,14 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 		a.rememberUILanguage(r)
 	}
 	a.sysLogs.Add(logbuf.LevelInfo, "auth", fmt.Sprintf("%s 从 %s 登录", req.Username, ip))
-	a.audit.Record(audit.Entry{Actor: req.Username, IP: ip, Via: audit.Via(r), Category: audit.CategoryLogin, Method: "POST", Path: "/api/login", Status: http.StatusOK, Detail: "密码登录"})
+	// 审计中区分是否输入了验证码、是否新信任了设备
+	detail := "密码登录"
+	if res.ByTrust {
+		detail = "密码登录（受信任设备，未要求验证码）"
+	} else if res.Trust != "" {
+		detail = "密码登录，并信任此设备"
+	}
+	a.audit.Record(audit.Entry{Actor: req.Username, IP: ip, Via: audit.Via(r), Category: audit.CategoryLogin, Method: "POST", Path: "/api/login", Status: http.StatusOK, Detail: detail})
 	events.Publish(events.Event{Type: events.LoginSuccessful, Source: "管理后台", Level: events.LevelInfo,
 		Title: "管理后台登录成功", Message: fmt.Sprintf("%s 从 %s 登录", req.Username, ip), Fields: map[string]string{"ip": ip, "user": req.Username}})
 	a.noteLoginIP(ip, req.Username, "密码")
@@ -798,14 +822,25 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name:     auth.CookieName,
-		Value:    token,
+		Value:    res.Token,
 		Path:     "/",
-		Expires:  exp,
+		Expires:  res.Exp,
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
 		Secure:   cookieSecure(r),
 	})
-	httpx.OK(w, map[string]any{"username": req.Username, "expires": exp})
+	if res.Trust != "" {
+		http.SetCookie(w, &http.Cookie{
+			Name:     auth.TOTPTrustCookie,
+			Value:    res.Trust,
+			Path:     "/",
+			Expires:  res.TrustExp,
+			HttpOnly: true,
+			SameSite: http.SameSiteStrictMode,
+			Secure:   cookieSecure(r),
+		})
+	}
+	httpx.OK(w, map[string]any{"username": req.Username, "expires": res.Exp})
 }
 
 func (a *App) handleLogout(w http.ResponseWriter, r *http.Request) {
@@ -846,8 +881,13 @@ func (a *App) handleSession(w http.ResponseWriter, r *http.Request) {
 		issue = a.auth.PasswordIssue()
 	}
 	// serverName 为生效的服务器名称（自定义名称优先，否则为主机名），前端放进浏览器标签标题区分同时打开的多台实例
-	httpx.OK(w, map[string]any{"username": auth.UserFromContext(r.Context()), "role": role, "disabledModules": a.disabledModuleIDs(),
-		"absentModules": a.absentModuleIDs(), "defaultPassword": issue == "default", "passwordIssue": issue, "serverName": servername.Get()})
+	resp := map[string]any{"username": auth.UserFromContext(r.Context()), "role": role, "disabledModules": a.disabledModuleIDs(),
+		"absentModules": a.absentModuleIDs(), "defaultPassword": issue == "default", "passwordIssue": issue, "serverName": servername.Get()}
+	// 以 API 令牌访问时返回令牌自身的权限，另一台 Gately 绑定本实例时据此拒绝带写权限的令牌
+	if scopes, ok := r.Context().Value(tokenScopesKey{}).([]string); ok {
+		resp["scopes"] = scopes
+	}
+	httpx.OK(w, resp)
 }
 
 type moduleInfo struct {
@@ -1435,7 +1475,7 @@ func (p prefixRouter) Doc(pattern string, d module.Doc) {
 }
 
 // adminPortsOwner 为管理界面端口在 openports 中的登记名
-const adminPortsOwner = "admin"
+const adminPortsOwner = openports.AdminOwner
 
 // adminPorts 返回管理界面（HTTP 与 HTTPS）监听的端口。只监听回环地址时同样返回：
 // 用户态诱饵监听全部地址，与回环地址上的同一端口同样冲突。

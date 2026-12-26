@@ -549,6 +549,15 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/webservice/panels/icons` | `webservice:read` | 導覽面板的內建圖示清單 |
 | POST | `/api/webservice/panels/sunpanel` | `webservice:write` | 轉換 Sun-Panel 設定 |
 | POST | `/api/webservice/panels/favicon` | `webservice:write` | 從連結位址取得網站圖示：依序存取各位址，解析網頁中的圖示宣告與 Web App Manifest，找不到時用 /favicon.ico，傳回 data:image 圖片，不儲存。位址需為不含變數的 http/https 位址 |
+| GET | `/api/webservice/maintenance` | `webservice:read` | 取得維護計畫清單 |
+| POST | `/api/webservice/maintenance` | `webservice:write` | 新增維護計畫 |
+| POST | `/api/webservice/maintenance/{key}/copy` | `webservice:write` | 複製維護計畫 |
+| PUT | `/api/webservice/maintenance/{key}` | `webservice:write` | 修改維護計畫 |
+| DELETE | `/api/webservice/maintenance/{key}` | `webservice:write` | 刪除維護計畫 |
+| PUT | `/api/webservice/maintenance/{key}/enable` | `webservice:write` | 啟用或停用維護計畫 |
+| PUT | `/api/webservice/maintenance-order` | `webservice:write` | 調整維護計畫排序 |
+| PUT | `/api/webservice/maintenance-enable` | `webservice:write` | 批次啟用或停用維護計畫 |
+| POST | `/api/webservice/maintenance-delete` | `webservice:write` | 批次刪除維護計畫 |
 | GET | `/api/webservice/users` | `webservice:read` | 讀取共用使用者與 OIDC 身分提供者 |
 | PUT | `/api/webservice/users` | `webservice:write` | 儲存共用使用者與 OIDC 身分提供者，批次設定站點 |
 | DELETE | `/api/webservice/users/{id}/passkeys/{cred}` | `webservice:write` | 刪除共用使用者的一個 Passkey（id 為共用使用者的 ID，cred 為 Passkey 標識）；使用者的 Passkey 只能由使用者自助註冊，管理員只能刪除，例如裝置遺失時 |
@@ -1274,6 +1283,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/logs/timeline/objects` | `logs:read` | 列出故障時間軸可選的物件 |
 | GET | `/api/instances` | `instances:read` | 讀取執行個體收藏 |
 | PUT | `/api/instances` | `instances:write` | 儲存執行個體收藏 |
+| GET | `/api/instances/status` | `instances:read` | 彙總已綁定實例的狀態 |
+| PUT | `/api/instances/{key}/binding` | 僅登入工作階段 | 綁定實例的唯讀權杖 |
+| DELETE | `/api/instances/{key}/binding` | 僅登入工作階段 | 解除實例綁定 |
 | GET | `/api/system/settings` | 僅登入工作階段 | 讀取全域設定 |
 | PUT | `/api/system/settings` | 僅登入工作階段 | 儲存全域設定 |
 | GET | `/api/system/settings/secrets` | 僅登入工作階段 | 查看第三方登入 Client Secret 明文 |
@@ -1309,6 +1321,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/system/refs/{kind}/{key}` | 僅登入工作階段 | 檢視物件的引用與變更影響 |
 | POST | `/api/system/access-path/check` | 僅登入工作階段 | 檢查修改是否影響目前存取路徑 |
 | POST | `/api/system/selfcheck` | 僅登入工作階段 | 網路與設定自我檢查 |
+| PUT | `/api/system/selfcheck/ignore` | 僅登入工作階段 | 忽略或恢復自檢項 |
 | GET | `/api/system/public-ip` | `status:read` | 查看本機公網位址 |
 | POST | `/api/system/public-ip` | 僅登入工作階段 | 查詢本機公網位址 |
 | GET | `/api/system/onboarding` | 僅登入工作階段 | 首次啟動引導狀態 |
@@ -1470,6 +1483,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `group` | string |
 | `http` | `webhook.Config` |
 | `key` | string |
+| `logOutput` | string |
 | `muteFail` | boolean |
 | `name` | string |
 | `remark` | string |
@@ -2048,6 +2062,15 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `size` | integer |
 | `type` | string |
 
+### guard.AllowHostStatus
+
+| 欄位 | 類型 |
+| --- | --- |
+| `addresses` | 陣列 of string |
+| `error` | string |
+| `host` | string |
+| `updatedAt` | 時間 (RFC 3339) |
+
 ### guard.BanView
 
 | 欄位 | 類型 |
@@ -2134,6 +2157,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 欄位 | 類型 |
 | --- | --- |
+| `allowHosts` | 陣列 of `guard.AllowHostStatus` |
 | `bans` | integer |
 | `firewall` | `guard.FirewallStatus` |
 | `platform` | `guard.Platform` |
@@ -3712,6 +3736,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 欄位 | 類型 |
 | --- | --- |
+| `deny` | string |
 | `prefix` | string |
 | `requestHeaders` | 陣列 of string |
 | `stripPrefix` | boolean |
@@ -3754,6 +3779,23 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | --- | --- |
 | `html` | string |
 | `id` | string |
+
+### webservice.Maintenance
+
+| 欄位 | 類型 |
+| --- | --- |
+| `backends` | 陣列 of string |
+| `days` | 陣列 of integer |
+| `duration` | integer |
+| `enable` | boolean |
+| `end` | string |
+| `force` | boolean |
+| `key` | string |
+| `kind` | string |
+| `name` | string |
+| `remark` | string |
+| `sites` | 陣列 of string |
+| `start` | string |
 
 ### webservice.OIDCClient
 

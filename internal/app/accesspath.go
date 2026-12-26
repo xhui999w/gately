@@ -48,8 +48,10 @@ type pathHop struct {
 	Addr string `json:"addr,omitempty"`
 	// HTTPS 表示管理界面这一跳经 HTTPS 监听
 	HTTPS bool `json:"https,omitempty"`
-	// Missing 表示配置中已找不到这条规则（刚被删除或改了 key）
+	// Missing 表示配置中已找不到这条规则（刚被删除或改了 key）；Rule 为空时是没能识别出规则，不算已删除
 	Missing bool `json:"missing,omitempty"`
+	// SiteMissing 表示监听还在，但其中已找不到这个站点
+	SiteMissing bool `json:"siteMissing,omitempty"`
 }
 
 type accessPath struct {
@@ -127,6 +129,10 @@ func (a *App) fillNames(p *accessPath) {
 		default:
 			continue
 		}
+		if h.Rule == "" {
+			// 信息缺失，没有依据说它已删除，界面显示为未识别
+			continue
+		}
 		if cache[h.Kind] == nil {
 			cache[h.Kind] = a.loadPathConfig(h.Kind)
 		}
@@ -141,18 +147,29 @@ func (a *App) fillNames(p *accessPath) {
 		if h.Kind != "webservice" {
 			continue
 		}
-		site := l.Default
-		for _, s := range l.Sites {
-			if s.Key == h.Site {
-				site = s
-				break
-			}
+		site, ok := l.site(h.Site)
+		if !ok {
+			h.SiteMissing = true
+			continue
 		}
 		h.SiteName = site.Name
 		if h.SiteName == "" && len(site.Domains) > 0 {
 			h.SiteName = site.Domains[0]
 		}
 	}
+}
+
+// site 按 key 查找站点，key 为空时为默认站点（与 findSite 的规则相同）；已不在监听中时返回 false。
+func (l namedListener) site(key string) (namedItem, bool) {
+	for _, s := range l.Sites {
+		if s.Key == key && key != "" {
+			return s, true
+		}
+	}
+	if key == "" || key == l.Default.Key {
+		return l.Default, true
+	}
+	return namedItem{}, false
 }
 
 // isLocalHost 判断地址是否为本机（回环地址或本机网卡地址）。
@@ -190,6 +207,14 @@ func (a *App) traceAccessPath(r *http.Request) accessPath {
 		return reversePath(inner)
 	}
 	peer := hops.Normalize(r.RemoteAddr)
+	// lookup 在 TCP 或 UDP（HTTP/3）的登记中查找把连接转发过来的上一跳，取决于 peer 是哪种对端
+	lookup := hops.Lookup
+	follow := func(h hops.Hop) {
+		peer, lookup = h.Peer, hops.Lookup
+		if h.UDP {
+			lookup = hops.LookupUDP
+		}
+	}
 	client := ""
 	if hh, ok := hops.Decode(r.Header.Get(hops.Header)); ok && hh.Module == "webservice" {
 		// 经本实例多层站点（443 站点 → 本机 444 监听器 → 管理界面）时由内向外逐层加入，从最外一层的对端继续追溯
@@ -197,7 +222,7 @@ func (a *App) traceAccessPath(r *http.Request) accessPath {
 		for _, h = range hh.Chain() {
 			inner = append(inner, pathHop{Kind: "webservice", Rule: h.Rule, Site: h.Site, Listen: h.Listen})
 		}
-		peer = h.Peer
+		follow(h)
 		// Web 服务识别的访客地址只在它不同于 TCP 对端时才有额外信息（取自可信代理的请求头或 PROXY 协议），
 		// 否则就是前一跳转发拨出的地址
 		if h.Client != "" && hops.Normalize(h.Client) != h.Peer {
@@ -207,12 +232,12 @@ func (a *App) traceAccessPath(r *http.Request) accessPath {
 		}
 	}
 	for i := 0; i < maxPathHops && peer != ""; i++ {
-		h, ok := hops.Lookup(peer)
+		h, ok := lookup(peer)
 		if !ok {
 			break
 		}
 		inner = append(inner, pathHop{Kind: h.Module, Rule: h.Rule, Route: h.Route, Listen: h.Listen})
-		peer = h.Peer
+		follow(h)
 	}
 	if ap, err := netip.ParseAddrPort(peer); err == nil && isLocalHost(ap.Addr()) {
 		inner = append(inner, pathHop{Kind: hopLocal, Addr: peer})

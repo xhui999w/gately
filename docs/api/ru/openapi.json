@@ -233,6 +233,9 @@
           "key": {
             "type": "string"
           },
+          "logOutput": {
+            "type": "string"
+          },
           "muteFail": {
             "type": "boolean"
           },
@@ -1613,6 +1616,27 @@
         },
         "type": "object"
       },
+      "guard.AllowHostStatus": {
+        "properties": {
+          "addresses": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "guard.BanView": {
         "properties": {
           "count": {
@@ -1816,6 +1840,12 @@
       },
       "guard.Status": {
         "properties": {
+          "allowHosts": {
+            "items": {
+              "$ref": "#/components/schemas/guard.AllowHostStatus"
+            },
+            "type": "array"
+          },
           "bans": {
             "type": "integer"
           },
@@ -5653,6 +5683,9 @@
       },
       "webservice.Location": {
         "properties": {
+          "deny": {
+            "type": "string"
+          },
           "prefix": {
             "type": "string"
           },
@@ -5752,6 +5785,56 @@
             "type": "string"
           },
           "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "webservice.Maintenance": {
+        "properties": {
+          "backends": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "duration": {
+            "type": "integer"
+          },
+          "enable": {
+            "type": "boolean"
+          },
+          "end": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "sites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "start": {
             "type": "string"
           }
         },
@@ -18975,7 +19058,7 @@
     },
     "/api/docker/containers/check-all": {
       "post": {
-        "description": "Требуемое разрешение: `docker:write`.",
+        "description": "Проверяет запущенные контейнеры в фоновой задаче и возвращает её ID. Только читает манифест образа в реестре и сравнивает его с локальным образом; ничего не скачивается и не импортируется.\n\nТребуемое разрешение: `docker:write`.",
         "responses": {
           "200": {
             "description": "Успешно"
@@ -19206,7 +19289,7 @@
     },
     "/api/docker/containers/{id}/check": {
       "post": {
-        "description": "Требуемое разрешение: `docker:write`.",
+        "description": "Только читает манифест образа в реестре и сравнивает его с локальным образом; ничего не скачивается и не импортируется.\n\nТребуемое разрешение: `docker:write`.",
         "parameters": [
           {
             "in": "path",
@@ -22401,7 +22484,7 @@
     },
     "/api/docker/settings": {
       "get": {
-        "description": "Содержит `host`, `mirrors`, `registries`, `proxy` и `autoCheckHours`. `proxy` — сетевой прокси уровня модуля: пусто — не использовать, `direct` — прямое подключение, `update` — глобальный прокси обновлений, либо адрес `http://`, `https://` или `socks5://`; если он задан, при загрузке, обновлении и проверке обновлений Gately скачивает образ через прокси, а затем импортирует его в демон; поддерживаются только ссылки с тегом.\n\nТребуемое разрешение: `docker:read`.",
+        "description": "Содержит `host`, `mirrors`, `registries`, `proxy` и `autoCheckHours`. `proxy` — сетевой прокси уровня модуля: пусто — не использовать, `direct` — прямое подключение, `update` — глобальный прокси обновлений, либо адрес `http://`, `https://` или `socks5://`; если задан, при загрузке и обновлении Gately скачивает образы через прокси и импортирует их в демон (только ссылки с тегом); проверка обновлений выполняет запросы через прокси, не скачивая образы.\n\nТребуемое разрешение: `docker:read`.",
         "responses": {
           "200": {
             "description": "Успешно"
@@ -34993,7 +35076,7 @@
     },
     "/api/instances": {
       "get": {
-        "description": "Возвращает `{instances: [{key, alias, url, group, note}]}`. Избранные экземпляры хранят только адрес управления и псевдоним других экземпляров Gately, но не их учётную запись, пароль или токен. Учётные записи и токены только для чтения могут её просматривать, но `url` содержит лишь схему и хост; путь (возможно, защищённый вход другого экземпляра) маскируется.\n\nТребуемое разрешение: `instances:read`.",
+        "description": "Возвращает `{instances: [{key, alias, url, group, note, bound}]}`. `bound` означает, что привязан токен только для чтения; сам токен не возвращается. Учётные записи и токены только для чтения могут её просматривать, но `url` содержит лишь схему и хост; путь (возможно, защищённый вход другого экземпляра) маскируется.\n\nТребуемое разрешение: `instances:read`.",
         "responses": {
           "200": {
             "description": "Успешно"
@@ -35042,7 +35125,7 @@
         "x-token-allowed": true
       },
       "put": {
-        "description": "Тело запроса: `{instances: [...]}`; заменяет весь список целиком (добавление, изменение, удаление и сортировка выполняются так), не более 100 элементов. `url` должен быть полным адресом http или https без имени пользователя, пароля и параметров запроса; адреса не должны повторяться. Элементам без `key` ключ назначается автоматически.\n\nТребуемое разрешение: `instances:write`.",
+        "description": "Тело запроса: `{instances: [...]}`; заменяет весь список целиком (добавление, изменение, удаление и сортировка выполняются так), не более 100 элементов. `url` должен быть полным адресом http или https без имени пользователя, пароля и параметров запроса; адреса не должны повторяться. Элементам без `key` ключ назначается автоматически. `bound` и `binding` игнорируются; при изменении схемы, хоста или порта в `url` экземпляр отвязывается автоматически.\n\nТребуемое разрешение: `instances:write`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -35098,6 +35181,176 @@
         ],
         "x-required-scope": "instances:write",
         "x-token-allowed": true
+      }
+    },
+    "/api/instances/status": {
+      "get": {
+        "description": "Повторные запросы в течение 5 секунд возвращают прежний результат. `state` — online или код ошибки (например, unauthorized, forbidden, timeout, tls); `errorModules` — ID модулей с ошибками, `tunnels` — включённые экземпляры EasyTier и Tailscale с числом узлов, `tunnelAccess` — результат чтения каждого модуля mesh-сети (ok, forbidden, error). Скорость указана в байтах в секунду.\n\nТребуемое разрешение: `instances:read`.",
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Сводка состояния привязанных экземпляров",
+        "tags": [
+          "Система"
+        ],
+        "x-required-scope": "instances:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/instances/{key}/binding": {
+      "delete": {
+        "description": "Только для сеанса входа (администратор). Удаляет токен, сохранённый на этом устройстве, и оставляет закладку. Токен другого экземпляра нужно удалить на его странице «API-токены».\n\n**Доступно только для сессий входа; API-токены не имеют доступа к этому эндпоинту.**",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "summary": "Отвязать экземпляр",
+        "tags": [
+          "Система"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
+      },
+      "put": {
+        "description": "Только для сеанса входа (администратор). Тело запроса: `token` — API-токен только для чтения, созданный на другом экземпляре, требуется как минимум `status:read`; `skipVerify` пропускает проверку сертификата, только для частных адресов; `allowPublic` подтверждает доступ через публичный адрес. Перед сохранением выполняется проверка с подключением к другому экземпляру: токен с правом записи возвращает 400, неподтверждённый публичный адрес — 409. `scopesVerified` со значением false означает, что другой экземпляр старой версии и проверить все права не удалось.\n\n**Доступно только для сессий входа; API-токены не имеют доступа к этому эндпоинту.**",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "summary": "Привязать экземпляр с токеном только для чтения",
+        "tags": [
+          "Система"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
       }
     },
     "/api/knock/firewall/rules": {
@@ -60186,7 +60439,7 @@
     },
     "/api/system/access-path": {
       "get": {
-        "description": "Только для сеансов входа. Определяет пересылки Gately, через которые прошёл этот запрос, снаружи внутрь в `hops`: `kind` — `client` (посетитель, `addr` — адрес), `local` (браузер или программа вроде frp или Cloudflare Tunnel на этом компьютере), `gateway` (шлюз fnOS), `portforward`, `protoroute`, `webservice` (`rule`/`name` — правило или слушатель, `route` — совпавший маршрут маршрутизации по протоколу, `site`/`siteName` — сайт веб-сервиса, `listen` — локальный адрес, на котором этот шаг принял соединение, `missing` — его больше нет в конфигурации) и `admin` (панель управления, `listen` — адрес прослушивания, `https` — через HTTPS). Проброс портов и маршрутизация по протоколу записывают только шаги, цель которых — этот компьютер; веб-сервис добавляет подписанные сведения о пути только при проксировании в панель управления этого экземпляра с cookie входа администратора, поддельные значения отклоняются.\n\n**Доступно только для сессий входа; API-токены не имеют доступа к этому эндпоинту.**",
+        "description": "Только для сеансов входа. Определяет пересылки Gately, через которые прошёл этот запрос, снаружи внутрь в `hops`: `kind` — `client` (посетитель, `addr` — адрес), `local` (браузер или программа вроде frp или Cloudflare Tunnel на этом компьютере), `gateway` (шлюз fnOS), `portforward`, `protoroute`, `webservice` (`rule`/`name` — правило или слушатель, `route` — совпавший маршрут маршрутизации по протоколу, `site`/`siteName` — сайт веб-сервиса, `listen` — локальный адрес, на котором этот шаг принял соединение, `missing` — его больше нет в конфигурации, `siteMissing` — прослушиватель есть, но этого сайта в нём больше нет) и `admin` (панель управления, `listen` — адрес прослушивания, `https` — через HTTPS). Проброс портов и маршрутизация по протоколу записывают только шаги, цель которых — этот компьютер; веб-сервис добавляет подписанные сведения о пути только при проксировании в панель управления этого экземпляра с cookie входа администратора, поддельные значения отклоняются.\n\n**Доступно только для сессий входа; API-токены не имеют доступа к этому эндпоинту.**",
         "responses": {
           "200": {
             "description": "Успешно"
@@ -61533,6 +61786,61 @@
         "x-token-allowed": false
       }
     },
+    "/api/system/selfcheck/ignore": {
+      "put": {
+        "description": "Только для сеанса входа. Тело запроса `{\"key\": \"\", \"ignored\": true}`; `key` берётся из результатов самопроверки, игнорировать можно только результаты с `key` (сейчас это домены DDNS, которые разрешаются не в адрес этого компьютера). Такие пункты по-прежнему проверяются и возвращаются с `ignored: true`; интерфейс больше не считает их проблемами.\n\n**Доступно только для сессий входа; API-токены не имеют доступа к этому эндпоинту.**",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "summary": "Игнорировать или восстановить пункт самопроверки",
+        "tags": [
+          "Система"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
+      }
+    },
     "/api/system/server-name": {
       "put": {
         "description": "Тело запроса `{\"serverName\": \"Домашний NAS\"}`, не более 64 символов, без управляющих символов; пусто — использовать имя хоста системы. Это имя используется в обзоре, уведомлениях, письмах, Webhook и везде, где нужно различать серверы. Только для сеансов входа (администраторы).\n\n**Доступно только для сессий входа; API-токены не имеют доступа к этому эндпоинту.**",
@@ -61634,7 +61942,7 @@
         "x-token-allowed": false
       },
       "put": {
-        "description": "`disabledModules` — список ID отключённых модулей; модуль, от которого зависят другие, отключить нельзя, изменения вступают в силу после перезапуска. В пользовательской сборке переключатели модулей, не включённых в сборку, при сохранении остаются без изменений. `gatewaySSO` включает вход через fnOS и работает только в пакете для fnOS. Про `denyMode`, `denyStatus` и `denyPage` см. описание эндпоинта чтения.\n\n**Доступно только для сессий входа; API-токены не имеют доступа к этому эндпоинту.**",
+        "description": "`disabledModules` — список ID отключённых модулей; модуль, от которого зависят другие, отключить нельзя, изменения вступают в силу после перезапуска. В пользовательской сборке переключатели модулей, не включённых в сборку, при сохранении остаются без изменений. `gatewaySSO` включает вход через fnOS и работает только в пакете для fnOS. `totpTrustDays` — число дней, в течение которых доверенное устройство не запрашивает код двухфакторной аутентификации (от 0 до 365, по умолчанию 7, 0 — запрашивать при каждом входе); если не указано, значение не меняется. Про `denyMode`, `denyStatus` и `denyPage` см. описание эндпоинта чтения.\n\n**Доступно только для сессий входа; API-токены не имеют доступа к этому эндпоинту.**",
         "requestBody": {
           "content": {
             "application/json": {
@@ -74010,6 +74318,595 @@
           "Веб-служба"
         ],
         "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance": {
+      "get": {
+        "description": "Требуемое разрешение: `webservice:read`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/webservice.Maintenance"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Список: Планы обслуживания",
+        "tags": [
+          "Веб-служба"
+        ],
+        "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      },
+      "post": {
+        "description": "Требуемое разрешение: `webservice:write`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.Maintenance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.Maintenance"
+                }
+              }
+            },
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Добавить: Планы обслуживания",
+        "tags": [
+          "Веб-служба"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance-delete": {
+      "post": {
+        "description": "Требуемое разрешение: `webservice:write`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/crud.batchDeleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Пакетно удалить: Планы обслуживания",
+        "tags": [
+          "Веб-служба"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance-enable": {
+      "put": {
+        "description": "Требуемое разрешение: `webservice:write`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/crud.batchEnableRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Пакетно включить или отключить: Планы обслуживания",
+        "tags": [
+          "Веб-служба"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance-order": {
+      "put": {
+        "description": "Требуемое разрешение: `webservice:write`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/crud.orderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Изменить порядок: Планы обслуживания",
+        "tags": [
+          "Веб-служба"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance/{key}": {
+      "delete": {
+        "description": "Требуемое разрешение: `webservice:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Удалить: Планы обслуживания",
+        "tags": [
+          "Веб-служба"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      },
+      "put": {
+        "description": "Требуемое разрешение: `webservice:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.Maintenance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.Maintenance"
+                }
+              }
+            },
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Изменить: Планы обслуживания",
+        "tags": [
+          "Веб-служба"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance/{key}/copy": {
+      "post": {
+        "description": "Требуемое разрешение: `webservice:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.Maintenance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.Maintenance"
+                }
+              }
+            },
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Дублировать: Планы обслуживания",
+        "tags": [
+          "Веб-служба"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/maintenance/{key}/enable": {
+      "put": {
+        "description": "Требуемое разрешение: `webservice:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/crud.enableRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Включить или отключить: Планы обслуживания",
+        "tags": [
+          "Веб-служба"
+        ],
+        "x-required-scope": "webservice:write",
         "x-token-allowed": true
       }
     },

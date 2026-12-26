@@ -63,6 +63,18 @@
           <p class="sub">{{ t('login.subtitle') }}</p>
         </header>
 
+        <!-- 登录接口成功但会话没有生效（反向代理剥掉 Cookie、浏览器拒绝保存等） -->
+        <div v-if="sessionLost" ref="lostBox" class="session-lost" role="alert" data-test="session-lost">
+          <TriangleAlert :size="18" class="sl-icon" />
+          <div>
+            <b>{{ t('login.sessionLostTitle') }}</b>
+            <p>{{ t('login.sessionLostDesc') }}</p>
+            <ul>
+              <li v-for="h in lostHints" :key="h">{{ t(`login.${h}`, { option: t('web.optForwardAdminCookies') }) }}</li>
+            </ul>
+          </div>
+        </div>
+
         <!-- 演示实例：一键以只读演示账号进入，无需密码 -->
         <div v-if="demoEnabled" class="demo-card">
           <el-button type="primary" size="large" class="demo-btn" :loading="demoBusy" @click="enterDemo">
@@ -154,6 +166,10 @@
         <i18n-t keypath="login.totpPrompt" tag="p" class="totp-sub">
           <template #user><b>{{ form.username }}</b></template>
         </i18n-t>
+        <!-- 放在验证码上方：输满 6 位会自动提交，需要在输入前选择 -->
+        <el-checkbox v-if="trustDays > 0" v-model="form.trustDevice" class="totp-trust" :disabled="loading" @change="focusCode">
+          {{ t('login.trustDevice', { days: trustDays }) }}
+        </el-checkbox>
         <OtpInput ref="codeInput" v-model="form.code" :disabled="loading" :aria-label="t('login.code')" @complete="submit" />
         <div class="totp-status">
           <template v-if="loading"><LoaderCircle :size="14" class="spin" />{{ t('login.verifying') }}</template>
@@ -172,18 +188,21 @@ import { nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { LoaderCircle, ArrowLeft, Eye, Fingerprint, ArrowLeftRight, ArrowRight, KeyRound, LockKeyhole, Server, ShieldCheck, UserRound } from 'lucide-vue-next'
+import { LoaderCircle, ArrowLeft, Eye, Fingerprint, ArrowLeftRight, ArrowRight, KeyRound, LockKeyhole, Server, ShieldCheck, TriangleAlert, UserRound } from 'lucide-vue-next'
 import { api, ApiError } from '../api'
 import AppLogo from '../components/AppLogo.vue'
 import ThemePicker from '../components/ThemePicker.vue'
 import LocaleSwitcher from '../components/LocaleSwitcher.vue'
 import OtpInput from '../components/OtpInput.vue'
+import { sessionActive, sessionHints } from '../loginCheck'
 import { getPasskey, passkeySupported, type GetOptions } from '../composables/passkey'
 
 const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
-const form = reactive({ username: '', password: '', code: '' })
+const form = reactive({ username: '', password: '', code: '', trustDevice: false })
+// 信任此设备后免验证码的天数，由后端在要求验证码时返回；0 表示管理员关闭了该功能
+const trustDays = ref(0)
 const loading = ref(false)
 const needCode = ref(false)
 const codeInput = ref<InstanceType<typeof OtpInput>>()
@@ -200,15 +219,34 @@ const fnosBusy = ref(false)
 const demoEnabled = ref(false)
 const demoBusy = ref(false)
 
+// 登录接口成功但会话没有生效时显示说明，再次尝试登录时收起
+const sessionLost = ref(false)
+const lostHints = sessionHints(window.location.protocol)
+const lostBox = ref<HTMLElement>()
+
+// 登录接口成功后调用：确认会话已生效再进入管理界面，否则留在登录页说明原因与处理办法
+async function enterApp() {
+  if (await sessionActive()) {
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/overview'
+    router.replace(redirect)
+    return
+  }
+  // 说明显示在登录页上，先关掉盖在上面的两步验证弹窗
+  needCode.value = false
+  sessionLost.value = true
+  await nextTick()
+  lostBox.value?.scrollIntoView({ block: 'nearest' })
+}
+
 async function enterDemo() {
   if (demoBusy.value) {
     return
   }
+  sessionLost.value = false
   demoBusy.value = true
   try {
     await api.post('/api/login/demo', {})
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/overview'
-    router.replace(redirect)
+    await enterApp()
   } catch (e) {
     ElMessage.error((e as Error).message)
   } finally {
@@ -270,14 +308,15 @@ async function submit() {
     ElMessage.warning(t('login.passwordRequired'))
     return
   }
+  sessionLost.value = false
   loading.value = true
   try {
     await api.post('/api/login', form)
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/overview'
-    router.replace(redirect)
+    await enterApp()
   } catch (e) {
     // 密码正确但需要两步验证码时弹出验证码输入框
     if (e instanceof ApiError && e.data?.totpRequired) {
+      trustDays.value = Number(e.data.totpTrustDays) || 0
       if (!needCode.value) {
         needCode.value = true
         return
@@ -301,13 +340,13 @@ async function loginWithPasskey() {
   if (loading.value || passkeyBusy.value) {
     return
   }
+  sessionLost.value = false
   passkeyBusy.value = true
   try {
     const opts = await api.post<GetOptions>('/api/login/passkey/begin', {})
     const credential = await getPasskey(opts)
     await api.post('/api/login/passkey/finish', { challenge: opts.challenge, credential })
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/overview'
-    router.replace(redirect)
+    await enterApp()
   } catch (e) {
     // 用户在系统弹窗中取消时不提示
     if ((e as Error).name !== 'NotAllowedError') {
@@ -323,11 +362,11 @@ async function loginWithFnos() {
   if (loading.value || fnosBusy.value) {
     return
   }
+  sessionLost.value = false
   fnosBusy.value = true
   try {
     await api.post('/api/login/fnos', {})
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/overview'
-    router.replace(redirect)
+    await enterApp()
   } catch (e) {
     ElMessage.error((e as Error).message)
   } finally {
@@ -343,6 +382,7 @@ function focusCode() {
 function back() {
   needCode.value = false
   form.code = ''
+  form.trustDevice = false
 }
 </script>
 
@@ -703,6 +743,36 @@ h2 {
   flex-shrink: 0;
   margin-top: var(--g-space-0);
 }
+.session-lost {
+  display: flex;
+  gap: var(--g-space-4);
+  margin: 0 0 var(--g-space-7);
+  padding: var(--g-space-5) var(--g-space-6);
+  border-radius: var(--g-radius-sm);
+  font-size: var(--g-fs-md);
+  line-height: var(--g-lh-base);
+  overflow-wrap: anywhere;
+  color: var(--el-text-color-regular);
+  background: var(--el-color-warning-light-9);
+}
+.sl-icon {
+  flex-shrink: 0;
+  margin-top: var(--g-space-0);
+  color: var(--g-text-warning);
+}
+.session-lost b {
+  color: var(--el-text-color-primary);
+}
+.session-lost p {
+  margin: var(--g-space-1) 0 var(--g-space-2);
+}
+.session-lost ul {
+  margin: 0;
+  padding-left: var(--g-space-7);
+}
+.session-lost li + li {
+  margin-top: var(--g-space-1);
+}
 .passkey-btn {
   width: 100%;
   cursor: pointer;
@@ -761,6 +831,16 @@ h2 {
 }
 .totp :deep(.otp) {
   width: 100%;
+}
+/* 部分语言的文案较长，允许换行 */
+.totp-trust {
+  height: auto;
+  margin: 0 0 var(--g-space-5);
+  white-space: normal;
+}
+.totp-trust :deep(.el-checkbox__label) {
+  line-height: 1.5;
+  text-align: left;
 }
 .totp-status {
   display: flex;

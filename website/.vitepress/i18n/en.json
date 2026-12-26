@@ -101,14 +101,15 @@
   "home": {
     "pill": "Free and open source · Apache-2.0",
     "announce": {
-      "text": "v0.8.0 released: runtime logs overhauled, Docker and Web terminal reworked, interface refined →",
-      "link": "/en/news/v0.8.0"
+      "text": "v0.8.1 released: listener country filter, path backends for static sites, reusable DNS credentials →",
+      "link": "/en/news/v0.8.1"
     },
     "titleLine1": "One gateway for your self-hosted services",
     "titleLine2": "Reverse proxy, HTTPS, DDNS, NAT traversal, WAF and bans, in one binary",
     "lead": "Gately sits at the edge of a home network or a server and handles the path from the internet to your services: it keeps your domain pointed at a changing IP, gets and renews certificates, routes every service through one port 443, puts sign-in and a WAF in front of them, and bans addresses that probe. Run it on a NAS, a router or a cloud server and configure everything in the browser.",
     "ctaStart": "Quick Start",
     "ctaDownload": "Download",
+    "ctaDemo": "Live demo",
     "product": {
       "overview": "Overview",
       "tour": "Watch the 2-minute tour",

@@ -549,6 +549,15 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | GET | `/api/webservice/panels/icons` | `webservice:read` | Iconos integrados de los paneles de navegación |
 | POST | `/api/webservice/panels/sunpanel` | `webservice:write` | Convertir configuración de Sun-Panel |
 | POST | `/api/webservice/panels/favicon` | `webservice:write` | Obtiene el icono de un sitio a partir de las direcciones del enlace: prueba cada dirección en orden, lee los iconos declarados en la página y en su Web App Manifest, recurre a /favicon.ico y devuelve una imagen data:image sin guardarla. Las direcciones deben ser http/https y sin variables |
+| GET | `/api/webservice/maintenance` | `webservice:read` | Listar Planes de mantenimiento |
+| POST | `/api/webservice/maintenance` | `webservice:write` | Añadir Planes de mantenimiento |
+| POST | `/api/webservice/maintenance/{key}/copy` | `webservice:write` | Duplicar Planes de mantenimiento |
+| PUT | `/api/webservice/maintenance/{key}` | `webservice:write` | Modificar Planes de mantenimiento |
+| DELETE | `/api/webservice/maintenance/{key}` | `webservice:write` | Eliminar Planes de mantenimiento |
+| PUT | `/api/webservice/maintenance/{key}/enable` | `webservice:write` | Activar o desactivar Planes de mantenimiento |
+| PUT | `/api/webservice/maintenance-order` | `webservice:write` | Reordenar Planes de mantenimiento |
+| PUT | `/api/webservice/maintenance-enable` | `webservice:write` | Activar o desactivar en lote: Planes de mantenimiento |
+| POST | `/api/webservice/maintenance-delete` | `webservice:write` | Eliminar en lote: Planes de mantenimiento |
 | GET | `/api/webservice/users` | `webservice:read` | Leer usuarios compartidos y proveedor de identidad OIDC |
 | PUT | `/api/webservice/users` | `webservice:write` | Guardar usuarios compartidos y proveedor de identidad OIDC, configurar sitios en bloque |
 | DELETE | `/api/webservice/users/{id}/passkeys/{cred}` | `webservice:write` | Elimina una Passkey de un usuario compartido (id es el ID del usuario compartido, cred es el ID de la Passkey); las Passkeys solo las registran los propios usuarios y los administradores solo pueden eliminarlas, por ejemplo si se pierde un dispositivo |
@@ -1274,6 +1283,9 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | GET | `/api/logs/timeline/objects` | `logs:read` | Listar los objetos que se pueden elegir en la línea de tiempo de incidencias |
 | GET | `/api/instances` | `instances:read` | Leer los favoritos de instancias |
 | PUT | `/api/instances` | `instances:write` | Guardar los favoritos de instancias |
+| GET | `/api/instances/status` | `instances:read` | Resumir el estado de las instancias vinculadas |
+| PUT | `/api/instances/{key}/binding` | Solo sesión iniciada | Vincular una instancia con un token de solo lectura |
+| DELETE | `/api/instances/{key}/binding` | Solo sesión iniciada | Desvincular una instancia |
 | GET | `/api/system/settings` | Solo sesión iniciada | Leer los ajustes globales |
 | PUT | `/api/system/settings` | Solo sesión iniciada | Guardar los ajustes globales |
 | GET | `/api/system/settings/secrets` | Solo sesión iniciada | Ver en texto plano los Client Secret del inicio de sesión de terceros |
@@ -1309,6 +1321,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | GET | `/api/system/refs/{kind}/{key}` | Solo sesión iniciada | Ver las referencias y el impacto de cambio de un objeto |
 | POST | `/api/system/access-path/check` | Solo sesión iniciada | Comprobar si un cambio afecta al camino de acceso actual |
 | POST | `/api/system/selfcheck` | Solo sesión iniciada | Autodiagnóstico de red y configuración |
+| PUT | `/api/system/selfcheck/ignore` | Solo sesión iniciada | Ignorar o restaurar un elemento del autodiagnóstico |
 | GET | `/api/system/public-ip` | `status:read` | Ver direcciones IP públicas |
 | POST | `/api/system/public-ip` | Solo sesión iniciada | Consultar direcciones IP públicas |
 | GET | `/api/system/onboarding` | Solo sesión iniciada | Estado de la guía del primer inicio |
@@ -1470,6 +1483,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `group` | string |
 | `http` | `webhook.Config` |
 | `key` | string |
+| `logOutput` | string |
 | `muteFail` | boolean |
 | `name` | string |
 | `remark` | string |
@@ -2048,6 +2062,15 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `size` | integer |
 | `type` | string |
 
+### guard.AllowHostStatus
+
+| Campo | Tipo |
+| --- | --- |
+| `addresses` | Lista de string |
+| `error` | string |
+| `host` | string |
+| `updatedAt` | Hora (RFC 3339) |
+
 ### guard.BanView
 
 | Campo | Tipo |
@@ -2134,6 +2157,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 
 | Campo | Tipo |
 | --- | --- |
+| `allowHosts` | Lista de `guard.AllowHostStatus` |
 | `bans` | integer |
 | `firewall` | `guard.FirewallStatus` |
 | `platform` | `guard.Platform` |
@@ -3712,6 +3736,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 
 | Campo | Tipo |
 | --- | --- |
+| `deny` | string |
 | `prefix` | string |
 | `requestHeaders` | Lista de string |
 | `stripPrefix` | boolean |
@@ -3754,6 +3779,23 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | --- | --- |
 | `html` | string |
 | `id` | string |
+
+### webservice.Maintenance
+
+| Campo | Tipo |
+| --- | --- |
+| `backends` | Lista de string |
+| `days` | Lista de integer |
+| `duration` | integer |
+| `enable` | boolean |
+| `end` | string |
+| `force` | boolean |
+| `key` | string |
+| `kind` | string |
+| `name` | string |
+| `remark` | string |
+| `sites` | Lista de string |
+| `start` | string |
 
 ### webservice.OIDCClient
 

@@ -549,6 +549,15 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/webservice/panels/icons` | `webservice:read` | 导航面板的内置图标列表 |
 | POST | `/api/webservice/panels/sunpanel` | `webservice:write` | 转换 Sun-Panel 配置 |
 | POST | `/api/webservice/panels/favicon` | `webservice:write` | 从链接地址获取网站图标：按顺序访问各地址，解析网页中的图标声明与 Web App Manifest，找不到时用 /favicon.ico，返回 data:image 图片，不保存。地址需为不含变量的 http/https 地址 |
+| GET | `/api/webservice/maintenance` | `webservice:read` | 获取维护计划列表 |
+| POST | `/api/webservice/maintenance` | `webservice:write` | 新增维护计划 |
+| POST | `/api/webservice/maintenance/{key}/copy` | `webservice:write` | 复制维护计划 |
+| PUT | `/api/webservice/maintenance/{key}` | `webservice:write` | 修改维护计划 |
+| DELETE | `/api/webservice/maintenance/{key}` | `webservice:write` | 删除维护计划 |
+| PUT | `/api/webservice/maintenance/{key}/enable` | `webservice:write` | 启用或停用维护计划 |
+| PUT | `/api/webservice/maintenance-order` | `webservice:write` | 调整维护计划排序 |
+| PUT | `/api/webservice/maintenance-enable` | `webservice:write` | 批量启用或停用维护计划 |
+| POST | `/api/webservice/maintenance-delete` | `webservice:write` | 批量删除维护计划 |
 | GET | `/api/webservice/users` | `webservice:read` | 读取共享用户与 OIDC 身份提供方 |
 | PUT | `/api/webservice/users` | `webservice:write` | 保存共享用户与 OIDC 身份提供方，批量设置站点 |
 | DELETE | `/api/webservice/users/{id}/passkeys/{cred}` | `webservice:write` | 删除共享用户的一个 Passkey（id 为共享用户的 ID，cred 为 Passkey 标识）；用户的 Passkey 只能由用户自助注册，管理员只能删除，例如设备丢失时 |
@@ -1274,6 +1283,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/logs/timeline/objects` | `logs:read` | 列出故障时间线可选的对象 |
 | GET | `/api/instances` | `instances:read` | 读取实例收藏 |
 | PUT | `/api/instances` | `instances:write` | 保存实例收藏 |
+| GET | `/api/instances/status` | `instances:read` | 汇总已绑定实例的状态 |
+| PUT | `/api/instances/{key}/binding` | 仅登录会话 | 绑定实例的只读令牌 |
+| DELETE | `/api/instances/{key}/binding` | 仅登录会话 | 解除实例绑定 |
 | GET | `/api/system/settings` | 仅登录会话 | 读取全局设置 |
 | PUT | `/api/system/settings` | 仅登录会话 | 保存全局设置 |
 | GET | `/api/system/settings/secrets` | 仅登录会话 | 查看第三方登录 Client Secret 明文 |
@@ -1309,6 +1321,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/system/refs/{kind}/{key}` | 仅登录会话 | 查看对象的引用与变更影响 |
 | POST | `/api/system/access-path/check` | 仅登录会话 | 检查修改是否影响当前访问路径 |
 | POST | `/api/system/selfcheck` | 仅登录会话 | 网络与配置自检 |
+| PUT | `/api/system/selfcheck/ignore` | 仅登录会话 | 忽略或恢复自检项 |
 | GET | `/api/system/public-ip` | `status:read` | 查看本机公网地址 |
 | POST | `/api/system/public-ip` | 仅登录会话 | 查询本机公网地址 |
 | GET | `/api/system/onboarding` | 仅登录会话 | 首次启动引导状态 |
@@ -1470,6 +1483,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `group` | string |
 | `http` | `webhook.Config` |
 | `key` | string |
+| `logOutput` | string |
 | `muteFail` | boolean |
 | `name` | string |
 | `remark` | string |
@@ -2048,6 +2062,15 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `size` | integer |
 | `type` | string |
 
+### guard.AllowHostStatus
+
+| 字段 | 类型 |
+| --- | --- |
+| `addresses` | 数组 of string |
+| `error` | string |
+| `host` | string |
+| `updatedAt` | 时间 (RFC 3339) |
+
 ### guard.BanView
 
 | 字段 | 类型 |
@@ -2134,6 +2157,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 字段 | 类型 |
 | --- | --- |
+| `allowHosts` | 数组 of `guard.AllowHostStatus` |
 | `bans` | integer |
 | `firewall` | `guard.FirewallStatus` |
 | `platform` | `guard.Platform` |
@@ -3712,6 +3736,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 字段 | 类型 |
 | --- | --- |
+| `deny` | string |
 | `prefix` | string |
 | `requestHeaders` | 数组 of string |
 | `stripPrefix` | boolean |
@@ -3754,6 +3779,23 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | --- | --- |
 | `html` | string |
 | `id` | string |
+
+### webservice.Maintenance
+
+| 字段 | 类型 |
+| --- | --- |
+| `backends` | 数组 of string |
+| `days` | 数组 of integer |
+| `duration` | integer |
+| `enable` | boolean |
+| `end` | string |
+| `force` | boolean |
+| `key` | string |
+| `kind` | string |
+| `name` | string |
+| `remark` | string |
+| `sites` | 数组 of string |
+| `start` | string |
 
 ### webservice.OIDCClient
 

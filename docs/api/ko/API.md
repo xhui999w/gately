@@ -549,6 +549,15 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/webservice/panels/icons` | `webservice:read` | 내비게이션 패널 내장 아이콘 목록 |
 | POST | `/api/webservice/panels/sunpanel` | `webservice:write` | Sun-Panel 설정 변환 |
 | POST | `/api/webservice/panels/favicon` | `webservice:write` | 링크 주소에서 사이트 아이콘을 가져옵니다. 각 주소에 차례로 접속해 페이지에 선언된 아이콘과 Web App Manifest를 읽고, 없으면 /favicon.ico를 사용해 data:image 이미지를 반환합니다(저장하지 않음). 주소는 변수가 없는 http/https여야 합니다 |
+| GET | `/api/webservice/maintenance` | `webservice:read` | 유지 보수 계획 목록 조회 |
+| POST | `/api/webservice/maintenance` | `webservice:write` | 유지 보수 계획 추가 |
+| POST | `/api/webservice/maintenance/{key}/copy` | `webservice:write` | 유지 보수 계획 복제 |
+| PUT | `/api/webservice/maintenance/{key}` | `webservice:write` | 유지 보수 계획 수정 |
+| DELETE | `/api/webservice/maintenance/{key}` | `webservice:write` | 유지 보수 계획 삭제 |
+| PUT | `/api/webservice/maintenance/{key}/enable` | `webservice:write` | 유지 보수 계획 사용 설정/해제 |
+| PUT | `/api/webservice/maintenance-order` | `webservice:write` | 유지 보수 계획 순서 변경 |
+| PUT | `/api/webservice/maintenance-enable` | `webservice:write` | 유지 보수 계획 일괄 사용/사용 안 함 |
+| POST | `/api/webservice/maintenance-delete` | `webservice:write` | 유지 보수 계획 일괄 삭제 |
 | GET | `/api/webservice/users` | `webservice:read` | 공유 사용자와 OIDC ID 공급자 조회 |
 | PUT | `/api/webservice/users` | `webservice:write` | 공유 사용자와 OIDC ID 공급자 저장, 사이트 일괄 설정 |
 | DELETE | `/api/webservice/users/{id}/passkeys/{cred}` | `webservice:write` | 공유 사용자의 Passkey를 삭제합니다(id는 공유 사용자 ID, cred는 Passkey 식별자). Passkey는 사용자 본인만 등록할 수 있고 관리자는 삭제만 가능합니다(예: 기기 분실 시) |
@@ -1274,6 +1283,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/logs/timeline/objects` | `logs:read` | 장애 타임라인에서 선택할 수 있는 객체 나열 |
 | GET | `/api/instances` | `instances:read` | 인스턴스 즐겨찾기 읽기 |
 | PUT | `/api/instances` | `instances:write` | 인스턴스 즐겨찾기 저장 |
+| GET | `/api/instances/status` | `instances:read` | 연결된 인스턴스의 상태 요약 |
+| PUT | `/api/instances/{key}/binding` | 로그인 세션 전용 | 인스턴스에 읽기 전용 토큰 연결 |
+| DELETE | `/api/instances/{key}/binding` | 로그인 세션 전용 | 인스턴스 연결 해제 |
 | GET | `/api/system/settings` | 로그인 세션 전용 | 전역 설정 읽기 |
 | PUT | `/api/system/settings` | 로그인 세션 전용 | 전역 설정 저장 |
 | GET | `/api/system/settings/secrets` | 로그인 세션 전용 | 서드파티 로그인 Client Secret 평문 보기 |
@@ -1309,6 +1321,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/system/refs/{kind}/{key}` | 로그인 세션 전용 | 개체의 참조 및 변경 영향 보기 |
 | POST | `/api/system/access-path/check` | 로그인 세션 전용 | 변경이 현재 접속 경로에 영향을 주는지 확인 |
 | POST | `/api/system/selfcheck` | 로그인 세션 전용 | 네트워크 및 설정 자가 점검 |
+| PUT | `/api/system/selfcheck/ignore` | 로그인 세션 전용 | 자가 점검 항목 무시 또는 복원 |
 | GET | `/api/system/public-ip` | `status:read` | 공인 IP 주소 보기 |
 | POST | `/api/system/public-ip` | 로그인 세션 전용 | 공인 IP 주소 조회 |
 | GET | `/api/system/onboarding` | 로그인 세션 전용 | 첫 실행 안내 상태 |
@@ -1470,6 +1483,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `group` | string |
 | `http` | `webhook.Config` |
 | `key` | string |
+| `logOutput` | string |
 | `muteFail` | boolean |
 | `name` | string |
 | `remark` | string |
@@ -2048,6 +2062,15 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `size` | integer |
 | `type` | string |
 
+### guard.AllowHostStatus
+
+| 필드 | 타입 |
+| --- | --- |
+| `addresses` | Array of string |
+| `error` | string |
+| `host` | string |
+| `updatedAt` | 시간 (RFC 3339) |
+
 ### guard.BanView
 
 | 필드 | 타입 |
@@ -2134,6 +2157,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 필드 | 타입 |
 | --- | --- |
+| `allowHosts` | Array of `guard.AllowHostStatus` |
 | `bans` | integer |
 | `firewall` | `guard.FirewallStatus` |
 | `platform` | `guard.Platform` |
@@ -3712,6 +3736,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 필드 | 타입 |
 | --- | --- |
+| `deny` | string |
 | `prefix` | string |
 | `requestHeaders` | Array of string |
 | `stripPrefix` | boolean |
@@ -3754,6 +3779,23 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | --- | --- |
 | `html` | string |
 | `id` | string |
+
+### webservice.Maintenance
+
+| 필드 | 타입 |
+| --- | --- |
+| `backends` | Array of string |
+| `days` | Array of integer |
+| `duration` | integer |
+| `enable` | boolean |
+| `end` | string |
+| `force` | boolean |
+| `key` | string |
+| `kind` | string |
+| `name` | string |
+| `remark` | string |
+| `sites` | Array of string |
+| `start` | string |
 
 ### webservice.OIDCClient
 

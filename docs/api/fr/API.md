@@ -549,6 +549,15 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | GET | `/api/webservice/panels/icons` | `webservice:read` | Icônes intégrées des panneaux de navigation |
 | POST | `/api/webservice/panels/sunpanel` | `webservice:write` | Convertir la configuration Sun-Panel |
 | POST | `/api/webservice/panels/favicon` | `webservice:write` | Récupère l'icône d'un site à partir des adresses du lien : essaie chaque adresse dans l'ordre, lit les icônes déclarées dans la page et son Web App Manifest, se rabat sur /favicon.ico et renvoie une image data:image sans l'enregistrer. Les adresses doivent être en http/https et sans variables |
+| GET | `/api/webservice/maintenance` | `webservice:read` | Lister Plans de maintenance |
+| POST | `/api/webservice/maintenance` | `webservice:write` | Ajouter Plans de maintenance |
+| POST | `/api/webservice/maintenance/{key}/copy` | `webservice:write` | Dupliquer Plans de maintenance |
+| PUT | `/api/webservice/maintenance/{key}` | `webservice:write` | Modifier Plans de maintenance |
+| DELETE | `/api/webservice/maintenance/{key}` | `webservice:write` | Supprimer Plans de maintenance |
+| PUT | `/api/webservice/maintenance/{key}/enable` | `webservice:write` | Activer ou désactiver Plans de maintenance |
+| PUT | `/api/webservice/maintenance-order` | `webservice:write` | Réordonner Plans de maintenance |
+| PUT | `/api/webservice/maintenance-enable` | `webservice:write` | Activer ou désactiver en lot : Plans de maintenance |
+| POST | `/api/webservice/maintenance-delete` | `webservice:write` | Supprimer en lot : Plans de maintenance |
 | GET | `/api/webservice/users` | `webservice:read` | Lire les utilisateurs partagés et le fournisseur d'identité OIDC |
 | PUT | `/api/webservice/users` | `webservice:write` | Enregistrer utilisateurs partagés et fournisseur d'identité OIDC, configurer les sites en masse |
 | DELETE | `/api/webservice/users/{id}/passkeys/{cred}` | `webservice:write` | Supprime une Passkey d'un utilisateur partagé (id est l'ID de l'utilisateur partagé, cred l'identifiant de la Passkey) ; les Passkeys ne peuvent être enregistrées que par les utilisateurs eux-mêmes, les administrateurs peuvent seulement les supprimer, par exemple en cas de perte d'un appareil |
@@ -1274,6 +1283,9 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | GET | `/api/logs/timeline/objects` | `logs:read` | Lister les objets sélectionnables pour la chronologie des incidents |
 | GET | `/api/instances` | `instances:read` | Lire les favoris d'instances |
 | PUT | `/api/instances` | `instances:write` | Enregistrer les favoris d'instances |
+| GET | `/api/instances/status` | `instances:read` | Résumer l'état des instances associées |
+| PUT | `/api/instances/{key}/binding` | Session connectée uniquement | Associer une instance avec un jeton en lecture seule |
+| DELETE | `/api/instances/{key}/binding` | Session connectée uniquement | Dissocier une instance |
 | GET | `/api/system/settings` | Session connectée uniquement | Lire les paramètres globaux |
 | PUT | `/api/system/settings` | Session connectée uniquement | Enregistrer les paramètres globaux |
 | GET | `/api/system/settings/secrets` | Session connectée uniquement | Afficher en clair les Client Secret de la connexion tierce |
@@ -1309,6 +1321,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | GET | `/api/system/refs/{kind}/{key}` | Session connectée uniquement | Voir les références et l'impact des modifications d'un objet |
 | POST | `/api/system/access-path/check` | Session connectée uniquement | Vérifier si une modification touche le chemin d’accès actuel |
 | POST | `/api/system/selfcheck` | Session connectée uniquement | Autodiagnostic du réseau et de la configuration |
+| PUT | `/api/system/selfcheck/ignore` | Session connectée uniquement | Ignorer ou rétablir un élément de l’auto-diagnostic |
 | GET | `/api/system/public-ip` | `status:read` | Voir les adresses IP publiques |
 | POST | `/api/system/public-ip` | Session connectée uniquement | Interroger les adresses IP publiques |
 | GET | `/api/system/onboarding` | Session connectée uniquement | État de la prise en main du premier démarrage |
@@ -1470,6 +1483,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `group` | string |
 | `http` | `webhook.Config` |
 | `key` | string |
+| `logOutput` | string |
 | `muteFail` | boolean |
 | `name` | string |
 | `remark` | string |
@@ -2048,6 +2062,15 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | `size` | integer |
 | `type` | string |
 
+### guard.AllowHostStatus
+
+| Champ | Type |
+| --- | --- |
+| `addresses` | Tableau de string |
+| `error` | string |
+| `host` | string |
+| `updatedAt` | Heure (RFC 3339) |
+
 ### guard.BanView
 
 | Champ | Type |
@@ -2134,6 +2157,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 
 | Champ | Type |
 | --- | --- |
+| `allowHosts` | Tableau de `guard.AllowHostStatus` |
 | `bans` | integer |
 | `firewall` | `guard.FirewallStatus` |
 | `platform` | `guard.Platform` |
@@ -3712,6 +3736,7 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 
 | Champ | Type |
 | --- | --- |
+| `deny` | string |
 | `prefix` | string |
 | `requestHeaders` | Tableau de string |
 | `stripPrefix` | boolean |
@@ -3754,6 +3779,23 @@ Syntaxe générique : `*:read` désigne la lecture seule sur tous les modules, `
 | --- | --- |
 | `html` | string |
 | `id` | string |
+
+### webservice.Maintenance
+
+| Champ | Type |
+| --- | --- |
+| `backends` | Tableau de string |
+| `days` | Tableau de integer |
+| `duration` | integer |
+| `enable` | boolean |
+| `end` | string |
+| `force` | boolean |
+| `key` | string |
+| `kind` | string |
+| `name` | string |
+| `remark` | string |
+| `sites` | Tableau de string |
+| `start` | string |
 
 ### webservice.OIDCClient
 

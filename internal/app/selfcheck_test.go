@@ -13,6 +13,7 @@ import (
 
 	"github.com/wangwanjie/gately/internal/ipsource"
 	"github.com/wangwanjie/gately/internal/module"
+	"github.com/wangwanjie/gately/internal/openports"
 )
 
 func TestPortCheck(t *testing.T) {
@@ -36,6 +37,25 @@ func TestPortCheck(t *testing.T) {
 		t.Logf("端口 %d 关闭后仍被占用（可能被其他进程抢占），重试: %+v", port, r)
 	}
 	t.Fatal("空闲端口应为 ok：连续 5 次关闭后仍显示占用")
+}
+
+// issue 226：443 由 Gately 自己监听时，自检不应报告“已被占用”。
+func TestPortCheckOwnListener(t *testing.T) {
+	ln, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	port := ln.Addr().(*net.TCPAddr).Port
+	release := openports.Hold(ln.Addr())
+	r := portCheck(port)
+	if r.ID != "port.gately" || r.Status != module.CheckOK || r.Params["port"] != strconv.Itoa(port) {
+		t.Fatalf("Gately 自己监听的端口应为正常: %+v", r)
+	}
+	release()
+	if r = portCheck(port); r.Status != module.CheckInfo || r.Params["state"] != "inuse" {
+		t.Fatalf("撤销登记后应视为其他程序占用: %+v", r)
+	}
 }
 
 func TestNatChecks(t *testing.T) {
@@ -63,13 +83,23 @@ func TestNatChecks(t *testing.T) {
 			mk("veth-odd", "100.64.0.9", "fd7a:115c:a1e0::9"),
 		}
 	}
-	if got := ids(natChecks("198.51.100.3", "2001:db8:ac7:1::f93")); got != "net.direct6,net.behindNat" {
+	if got := ids(natChecks("198.51.100.3", "2001:db8:ac7:1::f93")); got != "net.direct6,net.behindNat4" {
 		t.Fatalf("Tailscale 网卡不应触发 CGNAT，且应识别直连 IPv6: %s", got)
 	}
 	// 真正的运营商 NAT：普通网卡拿到 100.64.x
 	listIfaceAddrs = func() []ifaceAddr { return []ifaceAddr{mk("eth0", "100.72.1.2")} }
 	if got := ids(natChecks("203.0.113.7", "")); got != "net.behindNat,net.cgnat" {
 		t.Fatalf("应判为运营商 NAT: %s", got)
+	}
+	// 运营商 NAT 同时有公网 IPv6：只说明 IPv4 位于 NAT 之后
+	listIfaceAddrs = func() []ifaceAddr { return []ifaceAddr{mk("eth0", "100.72.1.2", "2001:db8::8")} }
+	if got := ids(natChecks("203.0.113.7", "2001:db8::8")); got != "net.direct6,net.behindNat4,net.cgnat" {
+		t.Fatalf("应只说明 IPv4 位于 NAT 之后: %s", got)
+	}
+	// 没有直接持有公网 IPv6（如容器 bridge 网络）时保持原提示
+	listIfaceAddrs = func() []ifaceAddr { return []ifaceAddr{mk("eth0", "172.17.0.2")} }
+	if got := ids(natChecks("203.0.113.7", "2001:db8::8")); got != "net.behindNat" {
+		t.Fatalf("本机没有公网地址时应提示位于 NAT 之后: %s", got)
 	}
 	// 直接持有公网 IPv4
 	listIfaceAddrs = func() []ifaceAddr { return []ifaceAddr{mk("ppp0", "203.0.113.7")} }

@@ -101,14 +101,15 @@
   "home": {
     "pill": "Gratuito e de código aberto · Apache-2.0",
     "announce": {
-      "text": "v0.8.0 lançado: logs de execução renovados, Docker e terminal Web redesenhados, interface refinada →",
-      "link": "/pt-BR/news/v0.8.0"
+      "text": "v0.8.1 lançado: filtro de países no listener, backends por caminho em sites estáticos, credenciais DNS reutilizáveis →",
+      "link": "/pt-BR/news/v0.8.1"
     },
     "titleLine1": "Uma única entrada para os seus serviços auto-hospedados",
     "titleLine2": "Proxy reverso, HTTPS, DDNS, travessia de NAT, WAF e bloqueios em um único binário",
     "lead": "O Gately fica na entrada da sua rede doméstica ou de um servidor e cuida do caminho da internet até os seus serviços: mantém o seu domínio apontado para um IP que muda, obtém e renova certificados, passa todos os serviços por uma única porta 443, coloca login e um WAF na frente deles e bloqueia endereços que fazem varreduras. Instale em um NAS, um roteador ou um servidor na nuvem e configure tudo pelo navegador.",
     "ctaStart": "Início rápido",
     "ctaDownload": "Download",
+    "ctaDemo": "Demo ao vivo",
     "product": {
       "overview": "Visão geral",
       "tour": "Ver o tour de 2 minutos",

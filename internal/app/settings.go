@@ -3,6 +3,7 @@ package app
 import (
 	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -394,6 +395,8 @@ type settingsView struct {
 	Settings
 	// SessionHours 为登录会话有效期，保存在账号中
 	SessionHours int `json:"sessionHours"`
+	// TOTPTrustDays 为受信任设备免两步验证码的天数，0 表示每次都要求；保存在账号中，提交时省略表示不修改
+	TOTPTrustDays *int `json:"totpTrustDays"`
 	// RestartRequired 表示有修改需要重启后生效
 	RestartRequired bool `json:"restartRequired"`
 	// GatewayAvailable 表示以统一网关方式运行（飞牛 fpk 包），界面据此显示飞牛登录态自动登录开关；只读
@@ -406,7 +409,8 @@ func (a *App) viewSettings() settingsView {
 	s := a.settingsSnapshot()
 	s.LegacyAPIToken = ""
 	s.ThirdLogin = s.ThirdLogin.Masked()
-	return settingsView{Settings: s, SessionHours: a.auth.TokenTTLHours(), RestartRequired: a.restartPending.Load(), GatewayAvailable: a.opts.GatewaySocket != "", Modules: a.moduleOptions()}
+	trustDays := a.auth.TOTPTrustDays()
+	return settingsView{Settings: s, SessionHours: a.auth.TokenTTLHours(), TOTPTrustDays: &trustDays, RestartRequired: a.restartPending.Load(), GatewayAvailable: a.opts.GatewaySocket != "", Modules: a.moduleOptions()}
 }
 
 func (a *App) handleGetSettings(w http.ResponseWriter, r *http.Request) {
@@ -440,8 +444,21 @@ func (a *App) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// 先检查天数再保存会话有效期，避免天数不合法时只保存了一半
+	if req.TOTPTrustDays != nil {
+		if err := auth.CheckTOTPTrustDays(*req.TOTPTrustDays); err != nil {
+			httpx.Error(w, http.StatusBadRequest, "%v", err)
+			return
+		}
+	}
 	if req.SessionHours != 0 {
 		if err := a.auth.SetTokenTTL(req.SessionHours); err != nil {
+			httpx.Error(w, http.StatusBadRequest, "%v", err)
+			return
+		}
+	}
+	if req.TOTPTrustDays != nil {
+		if err := a.auth.SetTOTPTrustDays(*req.TOTPTrustDays); err != nil {
 			httpx.Error(w, http.StatusBadRequest, "%v", err)
 			return
 		}
@@ -519,6 +536,9 @@ func (a *App) ownAdminCookie(name, value string) bool {
 		// 会话：本实例签发的有效会话（含只读账号）
 		_, ok := a.auth.Identify(value)
 		return ok
+	case auth.TOTPTrustCookie:
+		// 受信任设备凭据：本实例签发且仍有效
+		return a.auth.VerifyTOTPTrust(value)
 	case entryCookie:
 		// 安全入口标记：与本实例当前入口路径的标记相同；未设置入口时本实例不认任何入口标记
 		safePath := a.settingsSnapshot().SafePath
@@ -528,6 +548,14 @@ func (a *App) ownAdminCookie(name, value string) bool {
 		return a.ownLoginNonce(value)
 	}
 	return true
+}
+
+// signAdminReturn 签名后台 Cookie 的归还凭证（见 httpx.SetAdminReturnSigner）。密钥随配置保存，重启后凭证仍然有效；
+// 修改密码会更换密钥，此时会话本身也已失效。
+func (a *App) signAdminReturn(payload string) string {
+	m := hmac.New(sha256.New, []byte(a.auth.EntrySecret()))
+	m.Write([]byte("admin-return|" + payload))
+	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 
 // isPrivate 判断地址是否属于内网（含回环、链路本地、CGNAT 与 IPv6 ULA）。

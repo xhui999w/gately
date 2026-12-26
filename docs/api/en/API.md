@@ -549,6 +549,15 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | GET | `/api/webservice/panels/icons` | `webservice:read` | Built-in icons for navigation panels |
 | POST | `/api/webservice/panels/sunpanel` | `webservice:write` | Convert Sun-Panel config |
 | POST | `/api/webservice/panels/favicon` | `webservice:write` | Fetch a site icon from link addresses: tries each address in order, reads the icons declared in the page and its Web App Manifest, falls back to /favicon.ico, and returns a data:image picture without saving. Addresses must be http/https and contain no variables |
+| GET | `/api/webservice/maintenance` | `webservice:read` | List Maintenance plans |
+| POST | `/api/webservice/maintenance` | `webservice:write` | Create Maintenance plans |
+| POST | `/api/webservice/maintenance/{key}/copy` | `webservice:write` | Duplicate Maintenance plans |
+| PUT | `/api/webservice/maintenance/{key}` | `webservice:write` | Update Maintenance plans |
+| DELETE | `/api/webservice/maintenance/{key}` | `webservice:write` | Delete Maintenance plans |
+| PUT | `/api/webservice/maintenance/{key}/enable` | `webservice:write` | Enable or disable Maintenance plans |
+| PUT | `/api/webservice/maintenance-order` | `webservice:write` | Reorder Maintenance plans |
+| PUT | `/api/webservice/maintenance-enable` | `webservice:write` | Enable or disable in bulk: Maintenance plans |
+| POST | `/api/webservice/maintenance-delete` | `webservice:write` | Delete in bulk: Maintenance plans |
 | GET | `/api/webservice/users` | `webservice:read` | Read shared users and the OIDC identity provider |
 | PUT | `/api/webservice/users` | `webservice:write` | Save shared users and the OIDC identity provider, set sites in bulk |
 | DELETE | `/api/webservice/users/{id}/passkeys/{cred}` | `webservice:write` | Delete a Passkey of a shared user (id is the shared user ID, cred is the Passkey ID); Passkeys can only be registered by the users themselves, administrators can only delete them, for example when a device is lost |
@@ -1274,6 +1283,9 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | GET | `/api/logs/timeline/objects` | `logs:read` | List the objects selectable for the incident timeline |
 | GET | `/api/instances` | `instances:read` | Read instance bookmarks |
 | PUT | `/api/instances` | `instances:write` | Save instance bookmarks |
+| GET | `/api/instances/status` | `instances:read` | Summarize the status of linked instances |
+| PUT | `/api/instances/{key}/binding` | Login sessions only | Link an instance with a read-only token |
+| DELETE | `/api/instances/{key}/binding` | Login sessions only | Unlink an instance |
 | GET | `/api/system/settings` | Login sessions only | Read global settings |
 | PUT | `/api/system/settings` | Login sessions only | Save global settings |
 | GET | `/api/system/settings/secrets` | Login sessions only | View third-party login Client Secrets in plain text |
@@ -1309,6 +1321,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | GET | `/api/system/refs/{kind}/{key}` | Login sessions only | View the references and change impact of an object |
 | POST | `/api/system/access-path/check` | Login sessions only | Check whether a change affects the current access path |
 | POST | `/api/system/selfcheck` | Login sessions only | Network and configuration self-check |
+| PUT | `/api/system/selfcheck/ignore` | Login sessions only | Ignore or restore a self-check item |
 | GET | `/api/system/public-ip` | `status:read` | View public IP addresses |
 | POST | `/api/system/public-ip` | Login sessions only | Look up public IP addresses |
 | GET | `/api/system/onboarding` | Login sessions only | First-run onboarding status |
@@ -1470,6 +1483,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `group` | string |
 | `http` | `webhook.Config` |
 | `key` | string |
+| `logOutput` | string |
 | `muteFail` | boolean |
 | `name` | string |
 | `remark` | string |
@@ -2048,6 +2062,15 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `size` | integer |
 | `type` | string |
 
+### guard.AllowHostStatus
+
+| Field | Type |
+| --- | --- |
+| `addresses` | Array of string |
+| `error` | string |
+| `host` | string |
+| `updatedAt` | Time (RFC 3339) |
+
 ### guard.BanView
 
 | Field | Type |
@@ -2134,6 +2157,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 
 | Field | Type |
 | --- | --- |
+| `allowHosts` | Array of `guard.AllowHostStatus` |
 | `bans` | integer |
 | `firewall` | `guard.FirewallStatus` |
 | `platform` | `guard.Platform` |
@@ -3712,6 +3736,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 
 | Field | Type |
 | --- | --- |
+| `deny` | string |
 | `prefix` | string |
 | `requestHeaders` | Array of string |
 | `stripPrefix` | boolean |
@@ -3754,6 +3779,23 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | --- | --- |
 | `html` | string |
 | `id` | string |
+
+### webservice.Maintenance
+
+| Field | Type |
+| --- | --- |
+| `backends` | Array of string |
+| `days` | Array of integer |
+| `duration` | integer |
+| `enable` | boolean |
+| `end` | string |
+| `force` | boolean |
+| `key` | string |
+| `kind` | string |
+| `name` | string |
+| `remark` | string |
+| `sites` | Array of string |
+| `start` | string |
 
 ### webservice.OIDCClient
 
