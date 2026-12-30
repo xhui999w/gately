@@ -20,7 +20,7 @@ The last step shows the clickable address and what to do when the domain does no
 
 - The listener is found by the port in the URL (main port or extra HTTP port). If nothing on this machine listens on that port, a hint is shown; for requests arriving through port forwarding, protocol routing or frp, use "Listener" to evaluate against a specific listener directly. A disabled listener or one that failed to start is shown with the reason.
 - The steps are explained in order: the certificate chosen for the HTTPS handshake (the handshake fails when no certificate covers the domain), whether a plain request redirects to HTTPS, the matched site and domain rule (exact, wildcard or handed to the default site), disconnect, access control, WAF, authentication, redirect-type rewrites, path rules, per-user routing, path rewrites, per-path backends and the final backend, redirect target or fixed-text status code. The redirect target is produced by the same function used at runtime.
-- Bans, IP lists, knock admission, country filter, rate limiting, WAF, authentication and per-user routing depend on the visitor address, login state and live counters, and are marked "Decided at runtime". When "Visitor IP" is filled in, bans, IP lists, knock admission and the country filter give allow or deny for that address and the current state, while rate limiting, WAF and authentication remain decided at runtime.
+- Bans, IP lists, knock admission, country filter, ASN filter, request pre-filter, rate limiting, WAF, authentication and per-user routing depend on the visitor address, login state and live counters, and are marked "Decided at runtime". When "Visitor IP" is filled in, bans, IP lists, knock admission, the country filter and the ASN filter give allow or deny for that address and the current state, while rate limiting, WAF and authentication remain decided at runtime.
 - While the dialog is open it re-checks periodically, and the result updates with a notice when the web service configuration changes.
 
 The test only reads runtime state: it writes no configuration, counts nothing in statistics and sends no request to the backend, and read-only accounts can use it too. The endpoint is `GET /api/webservice/route-match?url=&method=&listener=&ip=`.
@@ -461,7 +461,7 @@ The ban list is shared with [Intrusion Prevention](/en/docs/modules/guard): when
 
 ### GeoIP country filter
 
-A site's "Country filter" has three modes: off, allow only, and deny. Enter two-letter ISO country codes separated by commas, such as `CN, HK, US`. At least one country is required when enabled.
+A site's "Country filter" has three modes: off, allow only, and deny. You can search and select multiple entries by two-letter ISO country code or country name, or use quick region groups (Mainland China, Greater China, Southeast Asia). At least one country is required when enabled.
 
 - Filtering depends on a GeoIP database, which you must first import under "Global settings → GeoIP database": upload a `.mmdb` file (a `.mmdb.gz` or the `.tar.gz` archive MaxMind provides also works), or enter a download URL ("Download proxy" defaults to the global update proxy, and connects directly when no update proxy is set). MaxMind GeoLite2, DB-IP and other country or city databases are supported; the upload limit is 257 MB, and the database may be up to 256 MB once decompressed;
 - When no database is loaded, filtering has no effect (all visitors pass) and the UI shows a notice;
@@ -477,28 +477,55 @@ The listener's Advanced settings also have a Country filter. It applies to every
 - Entry points that may receive plain HTTP (HTTP listeners, the extra HTTP port, plain HTTP on the same port) answer ACME HTTP-01 challenges first while one is in progress, then apply the filter;
 - Blocked connections are logged only at debug level and counted in `gately_listener_requests_total{action="country_blocked"}`; Route test lists this step. Banned addresses dropped by the system firewall and the kernel scan detection still act earlier.
 
+#### ASN filter (Autonomous System / cloud & carrier networks)
+
+A site's "ASN filter" also offers three modes — off, allow only, and deny — to block or allow traffic by Autonomous System Number (cloud providers, hosting data centers, or ISPs):
+
+- Filtering uses a separate ASN database imported under "Global settings → ASN database" (compatible with MaxMind `GeoLite2-ASN.mmdb` and `DB-IP ASN Lite`; accepts `.mmdb`, `.mmdb.gz`, `.tar.gz` uploads or a download URL with the same size limits as the country database);
+- Once imported, the selector lets you search all entries in the database by AS number (such as `15169` or `AS15169`) or organization name, enter numbers manually, or pick from common cloud/carrier presets; at least one ASN is required when enabled;
+- When no ASN database is loaded, filtering has no effect (all visitors pass) and the UI shows a notice; private network and `100.64.0.0/10` addresses are always allowed; in "Deny" mode, addresses missing from the database are allowed.
+
 ### IP location {#ip-geo}
 
 With a GeoIP database imported, the admin UI shows where an IP address is located wherever it lists addresses: visitor audit, top source IPs in site statistics, live connections, ban lists (including intrusion protection), module logs, active IPs in the network topology (hidden while masking is on), the operation audit, and addresses allowed by port knocking.
 
 - A country database shows the country only; a city database (such as DB-IP City Lite or MaxMind GeoLite2-City) also shows the region and city. Names follow the UI language and fall back to English when the database has no name in that language. The DB-IP city database has English names only; in the Chinese UI, provinces and cities (and common districts and streets) in mainland China, Hong Kong, Macao and Taiwan are shown in Chinese from a built-in table, and names not in the table stay in English;
+- With an ASN database imported, IP location labels also show the AS number and organization name, and can display ASN attribution even without a country or city database. Site access logs record compact `country` and `asn` structured fields (omitted for LAN or unlisted addresses) which can be filtered from the log details;
 - Private and local addresses are marked "LAN" without a database; logs leave them unmarked;
 - Lookups use the database on this machine only, so visitor addresses are never sent to a third party;
 - Turn it off under "Global settings → Show IP location"; the setting applies to the current browser only;
 - Regions and cities come from public address databases. IPv6 and mobile network addresses are often placed where the carrier registered them, so treat them as a hint.
 
+### Request pre-filter {#pre-filter}
+
+Enable **Request pre-filter** (`preFilter`) on the site editor's **Security** tab to drop scanner probes and requests missing required headers by literal patterns **after country filtering and before rate limiting and the WAF**, with zero regex engine overhead (it also works when Gately is built with `-tags no_waf`). Turning the toggle off keeps your draft rules.
+
+| Field | Description |
+| --- | --- |
+| `denyPaths` | Case-insensitive blocked path prefixes (root `/` is disallowed), such as `/.env`, `/.git/`, `/wp-login.php` |
+| `denySubstrings` | Case-insensitive literal substrings blocked in the raw request URI and query string, such as `..;`, `%2eenv`, `169.254.169.254` |
+| `denyUserAgents` | Case-insensitive keywords blocked in `User-Agent`, such as `sqlmap`, `nikto`, `nuclei` |
+| `headerRules` | Required-header rules matched on path segment boundaries and HTTP methods (`path`, `requiredHeaders`, optional `methods`, `exemptPaths`, `exemptMethods`) |
+| `action` | Response on match: empty follows the site's deny action, or choose `403`, `404`, or `close` (drop connection, logged as 444) |
+
+- **Traversal-safe normalization ("permissive on block, strict on exempt")**: paths are normalized with both standard path cleaning (resolving `.`, `..`, and duplicate `/`) and loose Tomcat/Windows cleaning (turning `\` into `/` and stripping `;` matrix parameters). `denyPaths` and `headerRules.path` trigger if any of the raw path, standard cleaned path, loose cleaned path, or lowercase variants matches—blocking `/public/../.env`, `/.env;jsessionid=1`, `/api;v=1/ping`, and `/API/ping`. By contrast, `exemptPaths` applies only when both normalized paths fall inside the exempt prefix and the path contains neither `;` nor `\`, preventing traversal bypasses like `/api/public/..;/secret`.
+- **Metrics and integration**: blocks have their own reason, `preFilter`, in site statistics, the topology, access logs and Prometheus metrics. A match on a blocked path, URI token or User-Agent publishes a `waf.blocked` event with `ip`, `host`, `path` and `reason` fields (such as `path:/.env`, `uri:..;`, `ua:sqlmap`), so the "WAF block" preset of [Intrusion Prevention](/en/docs/modules/guard) and notification rules work directly, and `reason=ua:sqlmap` narrows them down. A missing required header usually means a client is not set up yet: it is denied and counted, no event is published, and the visitor is never banned for it.
+- **Requests exempt from required headers**: browser CORS preflights (`OPTIONS` with `Origin` and `Access-Control-Request-Method`) and, when the site uses the feature, the Gately sign-in page, OIDC protocol endpoints and the knock access page. Blocked paths, URI tokens and User-Agents still apply to them.
+- Request headers can be forged by custom scripts; required-header rules are meant to stop blind scanners, not to replace authentication.
+
 ## Path backends
 
-For a reverse proxy site or a static file site, send requests under a path prefix to other backends, like nginx `location /api/ { proxy_pass ...; }`. Add them under "Path backends" on the "Basic" page of the site editor.
+Send a site's requests under a path prefix to other backends, like nginx `location /api/ { proxy_pass ...; }`. Add them under "Path backends" on the "Basic" page of the site editor. Every site type except Close connection supports them.
 
 | Field | Description |
 | --- | --- |
 | `prefix` | A path prefix such as `/api/`. Matching follows path segment boundaries: `/api` and `/api/` both match `/api` and `/api/x`, but not `/apix` |
-| `targets` | The backends for this path, written like the site's backends. On a reverse proxy site, when empty, the site's backends are used and only the headers below are added; on a static file site it is required |
+| `targets` | The backends for this path, written like the site's backends. On a reverse proxy site, when empty, the site's backends are used and only the headers below are added; on other site types it is required |
 | `requestHeaders` | Request headers added for this path, one `Key: Value` per line. They are applied after the site's headers, and a header with the same name overrides the site's |
 | `stripPrefix` | When on, the path prefix is removed before forwarding: `/api/zyqd/abc` reaches the backend as `/abc`, the same as nginx `proxy_pass http://backend/;`. A path in the backend address is placed in front of the remaining path; the query string is kept. Off by default |
 | `upstreamH2c` | Whether this path connects to http:// backends over HTTP/2 cleartext (h2c): unset follows the site setting, `true` turns it on, `false` turns it off. When one domain serves both web pages and gRPC (such as NetBird), keep the site setting off and set `true` only on the gRPC paths. A path that follows the site backend and only changes h2c gets its own connections to that same backend |
 | `deny` | Reject this path: `404` and `403` return the matching error page, `close` drops the connection without a response; unset forwards to the backend. When set, the backends, request headers and other fields of this path have no effect and are cleared on save |
+| `action` | Let Gately handle this path itself without contacting a backend: `panel` shows a navigation panel, `redirect` redirects, `static` serves files, `text` returns fixed text. Forwards to a backend when omitted. The settings of each action (`panel`, `redirectTo`, `redirectCode`, `keepPath`, `root`, `text` and so on) are the same as for the site type of that name; the backends, headers and similar fields have no effect |
 
 - The longest prefix wins. The path is forwarded unchanged by default; with `stripPrefix` on, the prefix is removed first (the path is normalized for `//`, `.` and `..` before the prefix is removed, so dot segments cannot escape the prefix);
 - When importing nginx, a `proxy_pass` with a URI such as `location /api/ { proxy_pass http://backend/; }` becomes a rule with `stripPrefix` on; the path is forwarded unchanged when the URI equals the prefix or there is no URI;
@@ -508,6 +535,15 @@ For a reverse proxy site or a static file site, send requests under a path prefi
 **Block a path.** To keep a path such as `/login` private, add a path rule with the prefix `/login` and set Action to Return a 404 error page, Return a 403 error page or Close the connection. Matching requests never contact a backend, do not affect backend health, and are not counted as 404 scanning by intrusion protection (they are reported as 403; bait path rules that ignore the status code still count them). 404 follows the site's [error page settings](#error-pages). The rule applies to every visitor and the longest prefix wins, so you can block `/admin` and still give `/admin/public` its own backend. On sites with authentication, visitors who are not signed in see the login page first. Prefixes are case-sensitive. When a single-page app switches to `/login` inside the browser, no request reaches the server, so block the login API it calls as well.
 
 **Path backends on a static file site.** A common way to deploy a Vue or React frontend with nginx is `location / { root ...; try_files $uri $uri/ /index.html; }` for the build directory plus a few `location /prod-api/ { proxy_pass ...; }` blocks for the APIs. In Gately, create a static file site with the build output (such as `dist`) as its directory, turn on "Single-page app fallback", and add a backend for each API prefix under "Path backends": requests under a prefix go to its backend and every other path serves the static files. The backend options on the "Basic" page and the load balancing, backend timeouts and health checks on the "Proxy & performance" page then apply to these path backends; SSE (`text/event-stream`) responses are forwarded event by event, so nothing like `proxy_buffering off` is needed. Route test, the network topology and the site check list these backends too. Importing an nginx configuration with this layout produces a static file site with path backends, and the server-level `proxy_connect_timeout` and `proxy_read_timeout` are imported as well.
+
+**A navigation panel and several apps on one domain.** With Tailscale Funnel, for example, only one hostname is available. Create a site of the Navigation panel type: the root shows the panel. Then add one rule per app under "Path backends", such as `/calibre` with its backend. The site's authentication, access control and WAF cover the panel and every path. The app itself has to support running under a subpath; otherwise addresses in its pages that start with `/` end up on the panel site.
+
+**Paths Gately handles itself.** Action also offers Navigation panel, Redirect, Static files and Fixed text. For example, a reverse proxy site can show a panel at `/nav` and serve a directory at `/files`:
+
+- Static files: the path prefix maps to the directory, so with the prefix `/files`, `/files/a.txt` reads `a.txt` in it; `/files` redirects to `/files/`;
+- Redirect: goes to the address as entered. "Keep path and query" appends the requested path, and with "Strip path prefix first" as well, `/blog/post` goes to `https://blog.example.com/post`;
+- Navigation panel: its background image, home screen icons and the address visitors return to after signing in are all under that path;
+- These paths go through the site's authentication and access rules first, users routed to their own backend see the same content, and the content never enters the response cache.
 
 ## Route by user {#user-routes}
 
@@ -637,7 +673,22 @@ Token-bucket rate limiting per client IP. Fields:
 | `burst` | Burst capacity. When `rate` is set and `burst` is 0, it defaults to `rate` rounded down plus 1 |
 | `maxConns` | Maximum concurrent requests per IP; 0 means unlimited |
 
-When rate limiting is enabled, at least one of `rate` and `maxConns` must be set.
+When rate limiting is enabled, at least one of the site-wide default (with `rate` or `maxConns` set) and the per-path rules below must be on.
+
+### Per-path rate limiting
+
+Tick **Per-path rules** under **Rate limit** on the **Auth & security** tab of the site editor to give endpoints such as sign-in or captcha their own limits (`rules`, up to 200). It is switched separately from **Site-wide default**: with only **Per-path rules** ticked, other paths are not limited. The part that is off keeps its settings but has no effect (`siteOff`, `rulesOff`).
+
+| Field | Description |
+| --- | --- |
+| `path` | Without `*`, matches by path segment prefix (`/api` matches `/api/x` but not `/apix`); with `*`, matches the whole path and `*` can span `/`. Case-insensitive; variants with `;parameters` or backslashes match as well |
+| `methods` | HTTP methods to limit; empty means all methods |
+| `keyBy` | What to count by: `ip` (default, /64 for IPv6), `subnet` (IPv4 /24, IPv6 /48), `global` (all visitors share one allowance), `header:name`, `cookie:name` |
+| `rate`, `burst`, `maxConns` | As above, counted separately for each key; at least one of `rate` and `maxConns` must be set |
+
+- Every matching rule is checked and exceeding any of them returns 429. The order in which rules are written does not matter: per-visitor allowances are checked first, then subnet and global ones, so a single source that is over its own limit does not use up the allowance shared with others.
+- Against scanners that keep changing IPs, set both an `ip` and a `global` rule for the same path; the **Login protection** preset does this. Once the global allowance is used up, regular visitors get 429 too, so leave some headroom.
+- Header and cookie values are chosen by the visitor and every new value gets a new allowance, so combine them with an `ip` or `global` rule. When the value is missing or longer than 128 bytes, the client IP is used.
 
 ### In-memory response cache
 
@@ -766,7 +817,7 @@ For a running listener, click "Stats" on a site row to open the statistics windo
 - Status code distribution (2xx / 3xx / 4xx / 5xx) and cumulative response traffic;
 - Top 10 source IPs and top 10 countries (country statistics need an imported GeoIP database);
 - Reverse proxy sites show the health status, weight, backup flag, current connection count and forwarded request count of each backend, including path-based and per-user backends (marked with their path or users);
-- When requests were blocked, the totals by reason: banned, IP list, country filter, rate limit and WAF (failed sign-ins are not counted).
+- When requests were blocked, the totals by reason: banned, IP list, country filter, ASN filter, request pre-filter, rate limit and WAF (failed sign-ins are not counted).
 
 Statistics are kept in memory and start counting again after a restart or after the listener's own settings change. Editing a site keeps its counters. The rankings track at most 5000 distinct sources.
 
@@ -808,7 +859,7 @@ Read-only accounts and read-only tokens can view the list; closing and banning n
 
 The **Topology** tab at the top of the sidebar page **Web → Web Services** (`#/web/topology`) shows the topology; the **Topology** button in the Web Services page header opens it too. It lays out Internet → Gately → listeners → sites / listener actions → backends / outcomes, refreshes every 2 seconds, pauses while the page is in the background, and the canvas follows the light or dark mode of the current skin:
 
-- **Nodes**: listeners show their address and running state, in red when they failed to start; sites show how they match (exact, wildcard, any domain, default site), QPS and requests in progress; reverse proxy sites expand into all their backends, including path-based and per-user backends (marked with their path or users), with unavailable backends in red; redirect, static file, fixed text and close-connection sites each lead to one outcome node. A default site that closes connections, plain HTTP requests redirected on an HTTPS port (301 / 308) and the 404 returned when no site matches and no default site is enabled are expected behavior and shown in gray. Disabled listeners and sites are listed too, shown as not running.
+- **Nodes**: listeners show their address and running state, in red when they failed to start; sites show how they match (exact, wildcard, any domain, default site), QPS and requests in progress; reverse proxy sites expand into all their backends, including path-based and per-user backends (marked with their path or users), with unavailable backends in red; redirect, static file, fixed text and close-connection sites each lead to one outcome node. A default site that closes connections, plain HTTP requests redirected on an HTTPS port (301 / 308) and the 404 returned when no site matches and no default site is enabled are expected behavior and shown in gray. Disabled listeners and sites are listed too, shown as not running. Each path Gately handles itself (navigation panel, redirect, static files, fixed text or a rejected path) has its own node, marked with the path and its outcome.
 - **Links**: width grows with QPS, and links carrying traffic show a flowing animation. With more than 120 links only the highlighted path is animated, and nothing is animated when the system asks for reduced motion.
 - **Highlighting**: hovering or clicking a node highlights its whole path, up to the Internet and down to the backends, labels the links on it with QPS and traffic and dims everything else; click an empty spot to reset.
 - **Details panel**: for the selected node, QPS and upload and download traffic (averaged over the last 10 seconds by default; **Averaging period** at the top of the panel switches to the last 1, 5, 10, 30 or 60 seconds and is remembered per device, while replay always uses 10 seconds), requests in progress, total requests, backend errors, blocked requests by reason, the status code distribution, per-second request and upload/download traffic curves for the last 60 seconds, and the active IPs that passed through it. The ⓘ next to each metric explains how it is measured. For a site the panel also opens its statistics, connections, access log and edit windows, a backend opens the access log and edit windows of its site, and a listener can be edited directly. Up and Down are counted from Gately's own side: Up is data Gately sends (responses to visitors), Down is data Gately receives (request bodies and what visitors send after a WebSocket or other upgrade); for a backend node, Up and Down are the request bodies sent to the backend and the response bodies it returns.
@@ -858,7 +909,7 @@ curl -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/webservice/m
 | `gately_site_active_requests` | gauge | Requests in progress |
 | `gately_site_response_bytes_total` | counter | Cumulative response bytes |
 | `gately_site_responses_total` | counter | Responses counted by status class (label `class`: `2xx` to `5xx`) |
-| `gately_site_blocked_total` | counter | Blocked requests by reason (label `reason`: `ban` banned, `ip` IP list, `country` country filter, `rateLimit` rate limit, `waf`) |
+| `gately_site_blocked_total` | counter | Blocked requests by reason (label `reason`: `ban` banned, `ip` IP list, `country` country filter, `asn` ASN filter, `preFilter` request pre-filter, `rateLimit` rate limit, `waf`) |
 | `gately_upstream_up` | gauge | Whether a backend is healthy: 1 healthy, 0 unavailable (with label `upstream`) |
 | `gately_upstream_requests_total` | counter | Requests forwarded to a backend (with label `upstream`) |
 | `gately_upstream_response_bytes_total` | counter | Response body bytes returned by a backend, excluding data after a WebSocket upgrade (with label `upstream`) |

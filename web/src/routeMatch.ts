@@ -145,6 +145,11 @@ function siteConclusion(c: RouteCandidate, t: Translate): string {
       parts.push(t('explain.route.concl.upstream', { targets: loc.params.targets }))
     }
   } else {
+    // 由 Gately 直接处理的分路径：先说明命中的路径，再说明去向
+    const content = c.steps.find((s) => s.code === 'locationContent')
+    if (content) {
+      parts.push(t('explain.route.concl.location', { prefix: content.params?.prefix ?? c.location ?? '' }))
+    }
     const end = [...c.steps].reverse().find((s) => TERMINALS.has(s.code))
     if (end) {
       parts.push(terminalText(end, c, t))
@@ -199,6 +204,9 @@ export function stepText(s: RouteStep, t: Translate): string {
     case 'country':
     case 'listenerCountry':
       p.modeText = t(`explain.route.countryMode.${p.mode === 'deny' ? 'deny' : 'allow'}`)
+      break
+    case 'asn':
+      p.modeText = t(`explain.route.asnMode.${p.mode === 'deny' ? 'deny' : 'allow'}`)
       break
     case 'auth':
       p.modeText = t(`explain.route.authMode.${['basic', 'web', 'forward'].includes(String(p.mode)) ? p.mode : 'basic'}`)

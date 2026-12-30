@@ -1595,6 +1595,17 @@
         },
         "type": "object"
       },
+      "geoip.ASNResult": {
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "org": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "geoip.Info": {
         "properties": {
           "buildTime": {
@@ -1750,6 +1761,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "observe": {
+            "type": "boolean"
           },
           "preset": {
             "type": "string"
@@ -1924,6 +1938,9 @@
             "type": "string"
           },
           "source": {
+            "type": "string"
+          },
+          "target": {
             "type": "string"
           }
         },
@@ -4126,6 +4143,12 @@
             },
             "type": "array"
           },
+          "advertiseTags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "authKey": {
             "type": "string"
           },
@@ -4171,9 +4194,21 @@
           "remark": {
             "type": "string"
           },
+          "retiredServices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "serves": {
             "items": {
               "$ref": "#/components/schemas/tailscale.ServeRule"
+            },
+            "type": "array"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.Service"
             },
             "type": "array"
           },
@@ -4239,6 +4274,12 @@
           },
           "rxBytes": {
             "type": "integer"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "txBytes": {
             "type": "integer"
@@ -4360,6 +4401,136 @@
             "type": "array"
           },
           "running": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.Service": {
+        "properties": {
+          "enable": {
+            "type": "boolean"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.ServiceEndpoint"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServiceEndpoint": {
+        "properties": {
+          "port": {
+            "type": "integer"
+          },
+          "proto": {
+            "type": "string"
+          },
+          "proxyProtocol": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServiceEndpointView": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "port": {
+            "type": "integer"
+          },
+          "proto": {
+            "type": "string"
+          },
+          "proxyProtocol": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServiceView": {
+        "properties": {
+          "enable": {
+            "type": "boolean"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.ServiceEndpointView"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ips": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServicesView": {
+        "properties": {
+          "busy": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          },
+          "foreign": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "httpsReady": {
+            "type": "boolean"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.ServiceView"
+            },
+            "type": "array"
+          },
+          "tagged": {
             "type": "boolean"
           }
         },
@@ -5398,6 +5569,38 @@
         },
         "type": "object"
       },
+      "webservice.HeaderCheckRule": {
+        "properties": {
+          "exemptMethods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "exemptPaths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "methods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
+          },
+          "requiredHeaders": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "webservice.HealthCheck": {
         "properties": {
           "enable": {
@@ -5683,10 +5886,37 @@
       },
       "webservice.Location": {
         "properties": {
+          "action": {
+            "type": "string"
+          },
+          "cleanUrls": {
+            "type": "boolean"
+          },
+          "contentType": {
+            "type": "string"
+          },
           "deny": {
             "type": "string"
           },
+          "keepPath": {
+            "type": "boolean"
+          },
+          "listDir": {
+            "type": "boolean"
+          },
+          "notFoundPage": {
+            "type": "string"
+          },
+          "panel": {
+            "type": "string"
+          },
           "prefix": {
+            "type": "string"
+          },
+          "redirectCode": {
+            "type": "integer"
+          },
+          "redirectTo": {
             "type": "string"
           },
           "requestHeaders": {
@@ -5694,6 +5924,15 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "root": {
+            "type": "string"
+          },
+          "spaFallback": {
+            "type": "boolean"
+          },
+          "statusCode": {
+            "type": "integer"
           },
           "stripPrefix": {
             "type": "boolean"
@@ -5703,6 +5942,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "text": {
+            "type": "string"
           },
           "upstreamH2c": {
             "type": "boolean"
@@ -6229,6 +6471,41 @@
         },
         "type": "object"
       },
+      "webservice.PreFilter": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "denyPaths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "denySubstrings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "denyUserAgents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "enable": {
+            "type": "boolean"
+          },
+          "headerRules": {
+            "items": {
+              "$ref": "#/components/schemas/webservice.HeaderCheckRule"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "webservice.Rate": {
         "properties": {
           "bps": {
@@ -6256,6 +6533,44 @@
           },
           "maxConns": {
             "type": "integer"
+          },
+          "rate": {
+            "type": "number"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/webservice.RateLimitRule"
+            },
+            "type": "array"
+          },
+          "rulesOff": {
+            "type": "boolean"
+          },
+          "siteOff": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "webservice.RateLimitRule": {
+        "properties": {
+          "burst": {
+            "type": "integer"
+          },
+          "keyBy": {
+            "type": "string"
+          },
+          "maxConns": {
+            "type": "integer"
+          },
+          "methods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
           },
           "rate": {
             "type": "number"
@@ -6638,6 +6953,15 @@
           "adminPass": {
             "type": "boolean"
           },
+          "asnMode": {
+            "type": "string"
+          },
+          "asns": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
           "authOptional": {
             "type": "boolean"
           },
@@ -6796,6 +7120,9 @@
           },
           "passAuthCookies": {
             "type": "boolean"
+          },
+          "preFilter": {
+            "$ref": "#/components/schemas/webservice.PreFilter"
           },
           "rateLimit": {
             "$ref": "#/components/schemas/webservice.RateLimit"
@@ -7348,6 +7675,35 @@
         },
         "type": "object"
       },
+      "webservice.TopoPath": {
+        "properties": {
+          "active": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "rate": {
+            "$ref": "#/components/schemas/webservice.Rate"
+          },
+          "requests": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "webservice.TopoSite": {
         "properties": {
           "accessLog": {
@@ -7397,6 +7753,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/webservice.TopoPath"
+            },
+            "type": "array"
           },
           "rate": {
             "$ref": "#/components/schemas/webservice.Rate"
@@ -7693,6 +8055,23 @@
               "type": "string"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "webservice.asnSearchResult": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/geoip.ASNResult"
+            },
+            "type": "array"
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer"
           }
         },
         "type": "object"
@@ -19109,7 +19488,7 @@
     },
     "/api/docker/containers/upgrade-batch": {
       "post": {
-        "description": "所需权限：`docker:write`。",
+        "description": "镜像并行拉取（数量由模块设置 `pullConcurrency` 决定，默认 3），停止旧容器、重建与启动按提交顺序逐个进行，Gately 自身所在的容器排在最后。返回任务 ID，进度见 `GET /api/docker/tasks/{id}` 的 `items`。\n\n所需权限：`docker:write`。",
         "requestBody": {
           "content": {
             "application/json": {
@@ -22484,7 +22863,7 @@
     },
     "/api/docker/settings": {
       "get": {
-        "description": "包含 `host`、`mirrors`、`registries`、`proxy` 与 `autoCheckHours`。`proxy` 为模块级网络代理：留空不使用，`direct` 直连，`update` 使用全局更新代理，或 `http://`、`https://`、`socks5://` 地址；设置后拉取与升级由 Gately 经代理下载镜像再导入守护进程，仅支持带标签的引用；检查更新经代理查询，不下载镜像。\n\n所需权限：`docker:read`。",
+        "description": "包含 `host`、`mirrors`、`registries`、`proxy` 与 `autoCheckHours`。`proxy` 为模块级网络代理：留空不使用，`direct` 直连，`update` 使用全局更新代理，或 `http://`、`https://`、`socks5://` 地址；设置后拉取与升级由 Gately 经代理下载镜像再导入守护进程，仅支持带标签的引用；检查更新经代理查询，不下载镜像。`pullConcurrency` 为批量升级时同时拉取的镜像数，1 到 10，默认 3。\n\n所需权限：`docker:read`。",
         "responses": {
           "200": {
             "description": "成功"
@@ -22754,7 +23133,7 @@
     },
     "/api/docker/tasks/{id}": {
       "get": {
-        "description": "所需权限：`docker:read`。",
+        "description": "批量升级任务带有 `items`，每项对应一个容器：`state` 为 pending、running、done、failed、skipped；running 时 `phase` 为 pulling（拉取镜像）、pulled（等待切换）或 switching（重建切换），`downloaded` 与 `total` 为已下载与已知的总字节数；`newId` 为重建后的容器 ID，`details` 为该容器的过程记录。\n\n所需权限：`docker:read`。",
         "parameters": [
           {
             "in": "path",
@@ -32658,7 +33037,7 @@
     },
     "/api/geoip/lookup": {
       "get": {
-        "description": "按 Web 服务中导入的 GeoIP 数据库查询。参数 `ip` 为地址（可重复，也可用逗号分隔，一次最多 200 个；可带端口或前缀长度，按其中的地址查询），`lang` 为界面语言（如 `zh-CN`、`en`），决定省市名称的语言，库中没有该语言时用英文。返回 `loaded`（是否已导入数据库）、`city`（是否为城市库）与 `items`：按查询时的地址索引的 `country`（国家代码，内网与本机地址为 `LAN`）、`region`（省、州等一级行政区）、`city`（城市），国家库只有 `country`，库中未收录的地址不出现。所有已登录身份与 API 令牌均可调用。\n\n任何有效的 API 令牌均可访问，无需特定权限。",
+        "description": "按 Web 服务中导入的 GeoIP 与 ASN 数据库查询。参数 `ip` 为地址（可重复，也可用逗号分隔，一次最多 200 个；可带端口或前缀长度，按其中的地址查询），`lang` 为界面语言（如 `zh-CN`、`en`），决定省市名称的语言，库中没有该语言时用英文。返回 `loaded`（是否已导入 GeoIP 数据库）、`city`（是否为城市库）、`asnLoaded`（是否已导入 ASN 数据库）与 `items`：按查询时的地址索引的 `country`（国家代码，内网与本机地址为 `LAN`）、`region`（省、州等一级行政区）、`city`（城市）、`asn`（自治系统编号）与 `asnOrg`（自治系统组织名），国家库只有 `country`，仅导入 ASN 库时也可返回 `asn`/`asnOrg`，库中未收录的地址不出现。所有已登录身份与 API 令牌均可调用。\n\n任何有效的 API 令牌均可访问，无需特定权限。",
         "responses": {
           "200": {
             "description": "成功"
@@ -33300,7 +33679,7 @@
     },
     "/api/guard/jails/test": {
       "post": {
-        "description": "请求体 `source` 为规则来源：留空按日志规则解析，`filter` 为正则、`lines` 为日志行，返回每行是否命中及提取的地址；`web` 时 `filter`、`ignore` 按路径规则解析，`lines` 为请求路径；`tls` 时 `filter` 为握手失败类型（每行一个：eof、reset、timeout、protocol、negotiation、nocert、alert、other），`lines` 为握手失败原因（日志中「TLS 握手失败」之后的部分），返回每行所属的类型 `kind` 与是否在所选类型中。\n\n所需权限：`guard:write`。",
+        "description": "请求体 `source` 为规则来源：留空按日志规则解析，`filter` 为正则、`lines` 为日志行，返回每行是否命中及提取的地址；`event` 时 `filter`、`ignore` 为每行一条的关键词或 `字段=关键词`（`filter` 可留空），`target` 为事件类型（用来检查字段名，可留空），`lines` 为事件原因或 `字段=值` 样例；`web` 时 `filter`、`ignore` 按路径规则解析，`lines` 为请求路径；`tls` 时 `filter` 为握手失败类型（每行一个：eof、reset、timeout、protocol、negotiation、nocert、alert、other），`lines` 为握手失败原因（日志中「TLS 握手失败」之后的部分），返回每行所属的类型 `kind` 与是否在所选类型中。\n\n所需权限：`guard:write`。",
         "requestBody": {
           "content": {
             "application/json": {
@@ -38169,7 +38548,7 @@
     },
     "/api/logs/storage": {
       "get": {
-        "description": "返回是否落盘、日志目录与所在分区容量（剩余低于总容量的 1/20 或 200 MB 时 `lowDisk` 为 true）、设置中的级别、内存条数与文件上限、访问日志归档策略，以及每个有读权限的模块：内存中的条数与容量、实际生效的最低级别、日志文件（当前、历史 .1 与归档）的大小与开始时间、最早与最新记录的时间、最近一次写盘失败的原因（之后没有成功写盘时才给出）与临时调试的到期时间。读取文件信息，请按需调用。\n\n所需权限：`logs:read`。",
+        "description": "返回是否落盘、日志目录与所在分区容量（剩余低于总容量的 1/20 或 200 MB 时 `lowDisk` 为 true）、设置中的级别、内存条数与文件上限、访问日志归档策略，以及每个有读权限的模块：内存中的条数与容量、实际生效的最低级别、日志文件（当前、历史 .1 与归档）的大小与开始时间、最早与最新记录的时间、最近一次写盘失败的原因（之后没有成功写盘时才给出）与临时调试的到期时间。读取文件信息，请按需调用。`syslog` 为转发到 syslog 服务器的状态（已发送 `sent`、待发送 `pending`、丢弃 `dropped` 的条数，最近一次发送与失败的时间和原因），需要系统日志的读权限。\n\n所需权限：`logs:read`。",
         "responses": {
           "200": {
             "description": "成功"
@@ -42755,7 +43134,7 @@
     },
     "/api/notify/channels/{key}/test": {
       "post": {
-        "description": "所需权限：`notify:write`。",
+        "description": "**仅登录会话可用，API 令牌无法访问此接口。**",
         "parameters": [
           {
             "in": "path",
@@ -42801,17 +43180,12 @@
             "description": "令牌缺少所需权限"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
         "summary": "向渠道发送测试通知",
         "tags": [
           "通知中心"
         ],
-        "x-required-scope": "notify:write",
-        "x-token-allowed": true
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
       }
     },
     "/api/notify/event-types": {
@@ -61942,7 +62316,7 @@
         "x-token-allowed": false
       },
       "put": {
-        "description": "`disabledModules` 为关闭的功能模块 ID 列表，被其他模块依赖的模块不能关闭，修改后重启生效，定制构建中没有编译进来的模块的开关保存时原样保留；`gatewaySSO` 开启飞牛登录态自动登录，仅飞牛安装包有效。`totpTrustDays` 为受信任设备免两步验证码的天数（0 到 365，默认 7，0 表示每次登录都要求），省略时不修改。`denyMode`、`denyStatus`、`denyPage` 见读取接口说明。\n\n**仅登录会话可用，API 令牌无法访问此接口。**",
+        "description": "`disabledModules` 为关闭的功能模块 ID 列表，被其他模块依赖的模块不能关闭，修改后重启生效，定制构建中没有编译进来的模块的开关保存时原样保留；`gatewaySSO` 开启飞牛登录态自动登录，仅飞牛安装包有效。`totpTrustDays` 为受信任设备免两步验证码的天数（0 到 365，默认 7，0 表示每次登录都要求），省略时不修改。`denyMode`、`denyStatus`、`denyPage` 见读取接口说明。`syslog` 为运行日志转发：`enabled`、`server`（主机名或 IP，可带端口，默认 514）、`protocol`（udp、tcp）、`format`（rfc5424、rfc3164）、`facility`（user、daemon、local0~local7）与 `level`（最低级别，空为全部），保存后立即生效，与是否落盘无关。\n\n**仅登录会话可用，API 令牌无法访问此接口。**",
         "requestBody": {
           "content": {
             "application/json": {
@@ -62044,6 +62418,61 @@
           }
         },
         "summary": "查看第三方登录 Client Secret 明文",
+        "tags": [
+          "系统"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
+      }
+    },
+    "/api/system/settings/syslog-test": {
+      "post": {
+        "description": "仅登录会话可用。请求体为 `syslog` 设置（可以尚未保存），按它发送一条测试日志；失败时返回 502 与原因。UDP 没有确认，返回成功只表示已发出。\n\n**仅登录会话可用，API 令牌无法访问此接口。**",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "请求参数错误"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "令牌无效、已过期或未登录"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "令牌缺少所需权限"
+          }
+        },
+        "summary": "发送 syslog 测试日志",
         "tags": [
           "系统"
         ],
@@ -62779,7 +63208,7 @@
         "x-token-allowed": true
       },
       "post": {
-        "description": "每个实例运行一个独立的 tailscaled，可分别加入不同的 tailnet。请求体字段：`name` 名称（不能重复）；`enable` 是否启用；`manageDaemon` 为 true 时由 Gately 运行 tailscaled，为 false 时接入系统已有的 tailscaled（只执行 `tailscale up`）；`userspace` 为 true 时使用用户态网络（`--tun=userspace-networking`），为 false 时使用内核 TUN；这两项没有默认值，省略即为 false，请显式填写。`stateDir` 为状态目录，留空为配置目录下的 `tailscale/\u003c实例 key\u003e`，填写已有的状态目录可沿用原节点身份、无需重新注册；`socket` 为控制套接字，托管时留空为状态目录下的 `tailscaled.sock`。`authKey`、`hostname`、`loginServer`、`advertiseRoutes`、`advertiseExitNode`、`acceptRoutes`、`acceptDns`、`extraUpArgs` 对应 `tailscale up` 的参数；`port` 为 WireGuard UDP 端口（0 为自动），`socks5` 为用户态网络下的 SOCKS5 监听地址，`daemonExtraArgs`、`daemonEnv`（每行一个 `KEY=VALUE`）传给 tailscaled。同时启用的内核模式（托管且非用户态）实例最多一个；控制套接字、状态目录与非 0 端口不能被两个实例共用，冲突时返回 400。`legacyStateDir` 由服务端维护，表示实例迁移自旧版单实例配置、留空 `stateDir` 时沿用 `\u003c配置目录\u003e/tailscale`。\n\n所需权限：`tailscale:write`。",
+        "description": "每个实例运行一个独立的 tailscaled，可分别加入不同的 tailnet。请求体字段：`name` 名称（不能重复）；`enable` 是否启用；`manageDaemon` 为 true 时由 Gately 运行 tailscaled，为 false 时接入系统已有的 tailscaled（只执行 `tailscale up`）；`userspace` 为 true 时使用用户态网络（`--tun=userspace-networking`），为 false 时使用内核 TUN；这两项没有默认值，省略即为 false，请显式填写。`stateDir` 为状态目录，留空为配置目录下的 `tailscale/\u003c实例 key\u003e`，填写已有的状态目录可沿用原节点身份、无需重新注册；`socket` 为控制套接字，托管时留空为状态目录下的 `tailscaled.sock`。`authKey`、`hostname`、`loginServer`、`advertiseRoutes`、`advertiseExitNode`、`advertiseTags`、`acceptRoutes`、`acceptDns`、`extraUpArgs` 对应 `tailscale up` 的参数；`port` 为 WireGuard UDP 端口（0 为自动），`socks5` 为用户态网络下的 SOCKS5 监听地址，`daemonExtraArgs`、`daemonEnv`（每行一个 `KEY=VALUE`）传给 tailscaled。同时启用的内核模式（托管且非用户态）实例最多一个；控制套接字、状态目录与非 0 端口不能被两个实例共用，冲突时返回 400。`legacyStateDir` 由服务端维护，表示实例迁移自旧版单实例配置、留空 `stateDir` 时沿用 `\u003c配置目录\u003e/tailscale`。\n\n所需权限：`tailscale:write`。",
         "requestBody": {
           "content": {
             "application/json": {
@@ -63704,6 +64133,157 @@
           }
         ],
         "summary": "保存实例的 Serve / Funnel 规则并应用",
+        "tags": [
+          "Tailscale 组网"
+        ],
+        "x-required-scope": "tailscale:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/tailscale/instances/{key}/services": {
+      "get": {
+        "description": "所需权限：`tailscale:read`。",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "请求参数错误"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "令牌无效、已过期或未登录"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "令牌缺少所需权限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查看实例发布的 Tailscale Services 与状态",
+        "tags": [
+          "Tailscale 组网"
+        ],
+        "x-required-scope": "tailscale:read",
+        "x-token-allowed": true
+      },
+      "put": {
+        "description": "所需权限：`tailscale:write`。",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "services": {
+                    "items": {
+                      "$ref": "#/components/schemas/tailscale.Service"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "请求参数错误"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "令牌无效、已过期或未登录"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "令牌缺少所需权限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "保存实例发布的 Tailscale Services 并应用",
         "tags": [
           "Tailscale 组网"
         ],
@@ -71798,6 +72378,289 @@
           "Web 服务"
         ],
         "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn": {
+      "delete": {
+        "description": "所需权限：`webservice:write`。",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/geoip.Info"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "请求参数错误"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "令牌无效、已过期或未登录"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "令牌缺少所需权限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "移除 ASN 数据库",
+        "tags": [
+          "Web 服务"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      },
+      "get": {
+        "description": "所需权限：`webservice:read`。",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/geoip.Info"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "请求参数错误"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "令牌无效、已过期或未登录"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "令牌缺少所需权限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "ASN 数据库状态",
+        "tags": [
+          "Web 服务"
+        ],
+        "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn/download": {
+      "post": {
+        "description": "所需权限：`webservice:write`。",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.geoipDownload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "请求参数错误"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "令牌无效、已过期或未登录"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "令牌缺少所需权限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "从地址下载 ASN 数据库（.mmdb）",
+        "tags": [
+          "Web 服务"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn/search": {
+      "get": {
+        "description": "所需权限：`webservice:read`。",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.asnSearchResult"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "请求参数错误"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "令牌无效、已过期或未登录"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "令牌缺少所需权限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "检索已加载 ASN 数据库中的全部编号与组织名（?q=关键词\u0026ids=编号列表\u0026limit=50）",
+        "tags": [
+          "Web 服务"
+        ],
+        "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn/upload": {
+      "post": {
+        "description": "所需权限：`webservice:write`。",
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "请求参数错误"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "令牌无效、已过期或未登录"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "令牌缺少所需权限"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "上传 ASN 数据库（multipart 字段 file，.mmdb）",
+        "tags": [
+          "Web 服务"
+        ],
+        "x-required-scope": "webservice:write",
         "x-token-allowed": true
       }
     },

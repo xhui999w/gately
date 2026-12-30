@@ -613,10 +613,10 @@ type backendResult struct {
 	elapsed time.Duration
 }
 
-// diagBackends 探测反向代理站点的后端（站点后端与分路径后端，最多 diagMaxBackends 个）与静态文件站点的分路径后端：
+// diagBackends 探测反向代理站点的后端（站点后端与分路径后端，最多 diagMaxBackends 个）与其他类型站点的分路径后端：
 // 与主动健康检查走同一条路径（同样的代理、TLS 与 h2c 设置），超时取 diagProbeTimeout。
 func diagBackends(ctx context.Context, s Site) []backendResult {
-	if s.Type != TypeProxy && (s.Type != TypeStatic || len(s.Locations) == 0) {
+	if s.Type == TypeClose || (s.Type != TypeProxy && len(s.Locations) == 0) {
 		return nil
 	}
 	type job struct {
@@ -647,7 +647,9 @@ func diagBackends(ctx context.Context, s Site) []backendResult {
 			jobs = append(jobs, job{p: p, u: u, scope: scope, backup: u.backup})
 		}
 	}
-	add("", s.Targets)
+	if s.Type == TypeProxy {
+		add("", s.Targets)
+	}
 	for _, loc := range s.Locations {
 		add(scopeLocation, loc.Targets)
 	}
@@ -683,6 +685,8 @@ func diagBackends(ctx context.Context, s Site) []backendResult {
 func diagBackend(tgt diagTarget, results []backendResult, reply siteReply) sitediag.Check {
 	c := sitediag.NewCheck(sitediag.IDBackend)
 	s := tgt.site
+	// 非反向代理站点有分路径后端时接着检查这些后端（#216、#237），只有拒绝访问的规则时没有后端可查
+	pathBackends := s.Type != TypeClose && slices.ContainsFunc(s.Locations, func(l Location) bool { return len(l.Targets) > 0 })
 	switch s.Type {
 	case TypeProxy:
 	case TypeStatic:
@@ -692,15 +696,28 @@ func diagBackend(tgt diagTarget, results []backendResult, reply siteReply) sited
 		} else {
 			c.Add("backend.staticOk", sitediag.StatusOK, "root", s.Root)
 		}
-		// 有分路径后端时接着检查这些后端（#216），只有拒绝访问的规则时没有后端可查
-		if !slices.ContainsFunc(s.Locations, func(l Location) bool { return len(l.Targets) > 0 }) {
-			return c.Finish()
-		}
 	case TypeRedirect:
 		c.Add("backend.redirect", sitediag.StatusInfo, "to", redactURL(s.RedirectTo))
-		return c.Finish()
 	default:
-		c.Add("backend.none", sitediag.StatusSkip, "type", s.Type)
+		if !pathBackends {
+			c.Add("backend.none", sitediag.StatusSkip, "type", s.Type)
+		}
+	}
+	// 分路径规则中的静态文件目录同样检查是否存在（#237）
+	if s.Type != TypeClose {
+		for _, l := range s.Locations {
+			if l.Deny != "" || l.Action != TypeStatic {
+				continue
+			}
+			if st, err := os.Stat(l.Root); err != nil || !st.IsDir() {
+				c.Add("backend.staticMissing", sitediag.StatusError, "root", l.Root)
+				c.Link(sitediag.LinkSite, "")
+			} else {
+				c.Add("backend.staticOk", sitediag.StatusOK, "root", l.Root)
+			}
+		}
+	}
+	if s.Type != TypeProxy && !pathBackends {
 		return c.Finish()
 	}
 	if len(results) == 0 {
@@ -897,7 +914,7 @@ func diagRecent(tgt diagTarget) sitediag.Check {
 	if blocked > 0 {
 		c.Add("recent.blocked", sitediag.StatusInfo, "total", strconv.FormatInt(blocked, 10),
 			"ban", strconv.FormatInt(bl["ban"], 10), "ip", strconv.FormatInt(bl["ip"], 10),
-			"country", strconv.FormatInt(bl["country"], 10), "rateLimit", strconv.FormatInt(bl["rateLimit"], 10),
+			"country", strconv.FormatInt(bl["country"], 10), "asn", strconv.FormatInt(bl["asn"], 10), "preFilter", strconv.FormatInt(bl["preFilter"], 10), "rateLimit", strconv.FormatInt(bl["rateLimit"], 10),
 			"waf", strconv.FormatInt(bl["waf"], 10))
 	}
 	if tgt.visits != nil {

@@ -219,6 +219,8 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | POST | `/api/tailscale/instances/{key}/logout` | `tailscale:write` | Sair do login de uma instância do Tailscale |
 | GET | `/api/tailscale/instances/{key}/serve` | `tailscale:read` | Ver as regras de Serve / Funnel de uma instância e seu estado |
 | PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | Salvar e aplicar as regras de Serve / Funnel de uma instância |
+| GET | `/api/tailscale/instances/{key}/services` | `tailscale:read` | Ver os Tailscale Services hospedados por uma instância e seu estado |
+| PUT | `/api/tailscale/instances/{key}/services` | `tailscale:write` | Salvar e aplicar os Tailscale Services hospedados por uma instância |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Ler as configurações do programa Tailscale |
 | PUT | `/api/tailscale/settings` | Somente sessão de login | Salvar as configurações do programa Tailscale |
 | GET | `/api/tailscale/install` | `tailscale:read` | Ver as informações de instalação e o progresso de um programa gerenciado |
@@ -599,6 +601,11 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | POST | `/api/webservice/geoip/upload` | `webservice:write` | Enviar banco de dados GeoIP (campo multipart file, .mmdb) |
 | POST | `/api/webservice/geoip/download` | `webservice:write` | Baixar o banco de dados GeoIP (.mmdb) a partir de um endereço |
 | DELETE | `/api/webservice/geoip` | `webservice:write` | Remover banco de dados GeoIP |
+| GET | `/api/webservice/geoip/asn` | `webservice:read` | Status do banco de dados ASN |
+| GET | `/api/webservice/geoip/asn/search` | `webservice:read` | Pesquisar todos os números ASN e organizações no banco ASN carregado (?q=termo&ids=lista&limit=50) |
+| POST | `/api/webservice/geoip/asn/upload` | `webservice:write` | Enviar banco de dados ASN (campo multipart file, .mmdb) |
+| POST | `/api/webservice/geoip/asn/download` | `webservice:write` | Baixar banco de dados ASN (.mmdb) de uma URL |
+| DELETE | `/api/webservice/geoip/asn` | `webservice:write` | Remover banco de dados ASN |
 
 ## Prevenção de intrusão
 
@@ -1079,7 +1086,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | PUT | `/api/notify/settings` | `notify:write` | Salvar as configurações de notificação |
 | GET | `/api/notify/event-types` | `notify:read` | Tipos de evento que podem ser assinados |
 | GET | `/api/notify/history` | `notify:read` | Registros de entrega recentes |
-| POST | `/api/notify/channels/{key}/test` | `notify:write` | Enviar notificação de teste ao canal |
+| POST | `/api/notify/channels/{key}/test` | Somente sessão de login | Enviar notificação de teste ao canal |
 | POST | `/api/notify/channels/test-webhook` | Somente sessão de login | Envia uma notificação de teste com a configuração (ainda não salva) de um canal webhook; retorna os valores das variáveis, a requisição gerada e a resposta |
 | GET | `/api/notify/pending` | `notify:read` | Notificações pendentes |
 | DELETE | `/api/notify/pending` | `notify:write` | Limpar notificações pendentes |
@@ -1289,6 +1296,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | GET | `/api/system/settings` | Somente sessão de login | Ler configurações globais |
 | PUT | `/api/system/settings` | Somente sessão de login | Salvar configurações globais |
 | GET | `/api/system/settings/secrets` | Somente sessão de login | Ver Client Secrets do login de terceiros em texto puro |
+| POST | `/api/system/settings/syslog-test` | Somente sessão de login | Enviar um log de teste syslog |
 | GET | `/api/system/info` | `status:read` | Ver informações do sistema |
 | GET | `/api/system/storage` | `system:read` | Ver uso de armazenamento |
 | GET | `/api/system/nettraffic` | `status:read` | Consultar estatísticas de tráfego das interfaces |
@@ -2052,6 +2060,13 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `clients` | Mapa de `frp.ClientStatus` |
 | `servers` | Mapa de `frp.ServerSummary` |
 
+### geoip.ASNResult
+
+| Campo | Tipo |
+| --- | --- |
+| `number` | integer |
+| `org` | string |
+
 ### geoip.Info
 
 | Campo | Tipo |
@@ -2115,6 +2130,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `key` | string |
 | `maxRetry` | integer |
 | `name` | string |
+| `observe` | boolean |
 | `preset` | string |
 | `remark` | string |
 | `source` | string |
@@ -2197,6 +2213,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `ignore` | string |
 | `lines` | string |
 | `source` | string |
+| `target` | string |
 
 ### hooktest.Result
 
@@ -3081,6 +3098,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `acceptRoutes` | boolean |
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Array de string |
+| `advertiseTags` | Array de string |
 | `authKey` | string |
 | `autoFirewall` | boolean |
 | `daemonEnv` | string |
@@ -3096,7 +3114,9 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
+| `retiredServices` | Array de string |
 | `serves` | Array de `tailscale.ServeRule` |
+| `services` | Array de `tailscale.Service` |
 | `socket` | string |
 | `socks5` | string |
 | `stateDir` | string |
@@ -3119,6 +3139,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `relay` | string |
 | `routes` | Array de string |
 | `rxBytes` | integer |
+| `tags` | Array de string |
 | `txBytes` | integer |
 
 ### tailscale.ServeApplied
@@ -3171,6 +3192,61 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `error` | string |
 | `rules` | Array de `tailscale.ServeRuleView` |
 | `running` | boolean |
+
+### tailscale.Service
+
+| Campo | Tipo |
+| --- | --- |
+| `enable` | boolean |
+| `endpoints` | Array de `tailscale.ServiceEndpoint` |
+| `id` | string |
+| `name` | string |
+| `remark` | string |
+
+### tailscale.ServiceEndpoint
+
+| Campo | Tipo |
+| --- | --- |
+| `port` | integer |
+| `proto` | string |
+| `proxyProtocol` | integer |
+| `target` | string |
+
+### tailscale.ServiceEndpointView
+
+| Campo | Tipo |
+| --- | --- |
+| `active` | boolean |
+| `port` | integer |
+| `proto` | string |
+| `proxyProtocol` | integer |
+| `target` | string |
+| `url` | string |
+
+### tailscale.ServiceView
+
+| Campo | Tipo |
+| --- | --- |
+| `enable` | boolean |
+| `endpoints` | Array de `tailscale.ServiceEndpointView` |
+| `error` | string |
+| `id` | string |
+| `ips` | Array de string |
+| `name` | string |
+| `remark` | string |
+| `state` | string |
+
+### tailscale.ServicesView
+
+| Campo | Tipo |
+| --- | --- |
+| `busy` | boolean |
+| `error` | string |
+| `foreign` | Array de string |
+| `httpsReady` | boolean |
+| `running` | boolean |
+| `services` | Array de `tailscale.ServiceView` |
+| `tagged` | boolean |
 
 ### tailscale.Settings
 
@@ -3628,6 +3704,16 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `loginUrl` | string |
 | `url` | string |
 
+### webservice.HeaderCheckRule
+
+| Campo | Tipo |
+| --- | --- |
+| `exemptMethods` | Array de string |
+| `exemptPaths` | Array de string |
+| `methods` | Array de string |
+| `path` | string |
+| `requiredHeaders` | Array de string |
+
 ### webservice.HealthCheck
 
 | Campo | Tipo |
@@ -3736,11 +3822,24 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 
 | Campo | Tipo |
 | --- | --- |
+| `action` | string |
+| `cleanUrls` | boolean |
+| `contentType` | string |
 | `deny` | string |
+| `keepPath` | boolean |
+| `listDir` | boolean |
+| `notFoundPage` | string |
+| `panel` | string |
 | `prefix` | string |
+| `redirectCode` | integer |
+| `redirectTo` | string |
 | `requestHeaders` | Array de string |
+| `root` | string |
+| `spaFallback` | boolean |
+| `statusCode` | integer |
 | `stripPrefix` | boolean |
 | `targets` | Array de string |
+| `text` | string |
 | `upstreamH2c` | boolean |
 
 ### webservice.LoginPage
@@ -3959,6 +4058,17 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `s5xx` | integer |
 | `t` | integer |
 
+### webservice.PreFilter
+
+| Campo | Tipo |
+| --- | --- |
+| `action` | string |
+| `denyPaths` | Array de string |
+| `denySubstrings` | Array de string |
+| `denyUserAgents` | Array de string |
+| `enable` | boolean |
+| `headerRules` | Array de `webservice.HeaderCheckRule` |
+
 ### webservice.Rate
 
 | Campo | Tipo |
@@ -3975,6 +4085,20 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `burst` | integer |
 | `enable` | boolean |
 | `maxConns` | integer |
+| `rate` | number |
+| `rules` | Array de `webservice.RateLimitRule` |
+| `rulesOff` | boolean |
+| `siteOff` | boolean |
+
+### webservice.RateLimitRule
+
+| Campo | Tipo |
+| --- | --- |
+| `burst` | integer |
+| `keyBy` | string |
+| `maxConns` | integer |
+| `methods` | Array de string |
+| `path` | string |
 | `rate` | number |
 
 ### webservice.RatePoint
@@ -4134,6 +4258,8 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | --- | --- |
 | `accessLog` | boolean |
 | `adminPass` | boolean |
+| `asnMode` | string |
+| `asns` | Array de integer |
 | `authOptional` | boolean |
 | `basicAuth` | boolean |
 | `cache` | `webservice.CacheConfig` |
@@ -4177,6 +4303,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `oauthUsers` | Array de string |
 | `panel` | string |
 | `passAuthCookies` | boolean |
+| `preFilter` | `webservice.PreFilter` |
 | `rateLimit` | `webservice.RateLimit` |
 | `redirectCode` | integer |
 | `redirectTo` | string |
@@ -4395,6 +4522,19 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `sites` | Array de `webservice.TopoSite` |
 | `tls` | boolean |
 
+### webservice.TopoPath
+
+| Campo | Tipo |
+| --- | --- |
+| `active` | integer |
+| `bytes` | integer |
+| `id` | string |
+| `kind` | string |
+| `prefix` | string |
+| `rate` | `webservice.Rate` |
+| `requests` | integer |
+| `target` | string |
+
 ### webservice.TopoSite
 
 | Campo | Tipo |
@@ -4412,6 +4552,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `id` | string |
 | `key` | string |
 | `name` | string |
+| `paths` | Array de `webservice.TopoPath` |
 | `rate` | `webservice.Rate` |
 | `requests` | integer |
 | `running` | boolean |
@@ -4520,6 +4661,14 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `selfServicePassword` | boolean |
 | `sites` | Array de `webservice.UserSite` |
 | `ssoDomains` | Array de string |
+
+### webservice.asnSearchResult
+
+| Campo | Tipo |
+| --- | --- |
+| `items` | Array de `geoip.ASNResult` |
+| `loaded` | boolean |
+| `total` | integer |
 
 ### webservice.banRequest
 

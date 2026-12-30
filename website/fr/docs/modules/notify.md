@@ -201,7 +201,7 @@ Lors de la création d'une règle, cliquez sur un modèle pour préremplir les �
 | `ssl.expiring` | Certificat : expire bientôt | Avertissement | Moins de 7 jours de validité restants ; chaque certificat est rappelé au plus une fois toutes les 24 heures |
 | `ssl.renew_failed` | Certificat : échec du renouvellement | Erreur | L'émission ou le renouvellement du certificat a échoué |
 | `ssl.deploy_failed` | Certificat : échec du déploiement | Erreur | Le déploiement d'un certificat vers l'une de ses cibles (dossier, SSH ou commande locale) a échoué ; Gately réessaie plus tard |
-| `waf.blocked` | WAF : requête bloquée | Avertissement | Le WAF a bloqué une requête, avec les champs `ip`, `host` et `path` |
+| `waf.blocked` | WAF : requête bloquée | Avertissement | Le WAF a bloqué une requête, avec les champs `ip`, `host` et `path` ; également publié quand le pré-filtre de requêtes d'un site détecte une sonde, avec `reason` en plus |
 | `upstream.down` | Proxy inverse : amont hors service | Erreur | Un backend d'un service Web a été jugé indisponible |
 | `upstream.up` | Proxy inverse : amont rétabli | Info | Un backend indisponible est de nouveau disponible |
 | `docker.exited` | Docker : conteneur arrêté | Avertissement ou Erreur | Un conteneur s'est terminé avec un code de sortie non nul (avertissement), ou a été tué faute de mémoire (erreur) |
@@ -233,6 +233,6 @@ Lors de la création d'une règle, cliquez sur un modèle pour préremplir les �
 
 Le bouton « Tester » sur la carte d'un canal envoie directement à ce canal un message intitulé « Notification de test ». Il contourne les règles et fonctionne même si le canal n'est pas activé. En cas de succès, « Notification de test envoyée » s'affiche ; en cas d'échec, l'erreur précise s'affiche. Les résultats des tests apparaissent aussi dans « Envois récents », avec « Test » dans la colonne de la règle.
 
-L'API correspondante est `POST /api/notify/channels/{key}/test`, qui peut être appelée avec le scope `notify:write` d'un [jeton d'API](/fr/docs/reference/api).
+L'API correspondante est `POST /api/notify/channels/{key}/test`. Elle exige une session connectée : elle envoie une requête à l'adresse, quelle qu'elle soit, indiquée dans le canal, et les jetons d'API ne peuvent donc pas l'utiliser.
 
 La boîte d'édition du canal webhook propose aussi **Envoyer un test** : elle envoie une notification de test avec ce qui est saisi maintenant (sans enregistrer d'abord) ; la fenêtre de résultat liste les valeurs de `{title}` et des autres variables, la requête réellement envoyée et la réponse, et signale les noms de variables du modèle qui n'existent pas. Ce test n'est pas ajouté aux livraisons récentes. Le point d'accès est `POST /api/notify/channels/test-webhook` (sessions connectées uniquement ; les jetons d'API reçoivent 403).

@@ -219,6 +219,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/tailscale/instances/{key}/logout` | `tailscale:write` | 退出 Tailscale 实例的登录 |
 | GET | `/api/tailscale/instances/{key}/serve` | `tailscale:read` | 查看实例的 Serve / Funnel 规则与生效情况 |
 | PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | 保存实例的 Serve / Funnel 规则并应用 |
+| GET | `/api/tailscale/instances/{key}/services` | `tailscale:read` | 查看实例发布的 Tailscale Services 与状态 |
+| PUT | `/api/tailscale/instances/{key}/services` | `tailscale:write` | 保存实例发布的 Tailscale Services 并应用 |
 | GET | `/api/tailscale/settings` | `tailscale:read` | 读取 Tailscale 程序设置 |
 | PUT | `/api/tailscale/settings` | 仅登录会话 | 保存 Tailscale 程序设置 |
 | GET | `/api/tailscale/install` | `tailscale:read` | 查看托管程序的安装信息与进度 |
@@ -599,6 +601,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/webservice/geoip/upload` | `webservice:write` | 上传 GeoIP 数据库（multipart 字段 file，.mmdb） |
 | POST | `/api/webservice/geoip/download` | `webservice:write` | 从地址下载 GeoIP 数据库（.mmdb） |
 | DELETE | `/api/webservice/geoip` | `webservice:write` | 移除 GeoIP 数据库 |
+| GET | `/api/webservice/geoip/asn` | `webservice:read` | ASN 数据库状态 |
+| GET | `/api/webservice/geoip/asn/search` | `webservice:read` | 检索已加载 ASN 数据库中的全部编号与组织名（?q=关键词&ids=编号列表&limit=50） |
+| POST | `/api/webservice/geoip/asn/upload` | `webservice:write` | 上传 ASN 数据库（multipart 字段 file，.mmdb） |
+| POST | `/api/webservice/geoip/asn/download` | `webservice:write` | 从地址下载 ASN 数据库（.mmdb） |
+| DELETE | `/api/webservice/geoip/asn` | `webservice:write` | 移除 ASN 数据库 |
 
 ## 入侵防护
 
@@ -1079,7 +1086,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | PUT | `/api/notify/settings` | `notify:write` | 保存通知设置 |
 | GET | `/api/notify/event-types` | `notify:read` | 可订阅的事件类型 |
 | GET | `/api/notify/history` | `notify:read` | 最近的投递记录 |
-| POST | `/api/notify/channels/{key}/test` | `notify:write` | 向渠道发送测试通知 |
+| POST | `/api/notify/channels/{key}/test` | 仅登录会话 | 向渠道发送测试通知 |
 | POST | `/api/notify/channels/test-webhook` | 仅登录会话 | 用（可以尚未保存的）Webhook 渠道配置发送一条测试通知，返回变量取值、渲染后的请求与响应 |
 | GET | `/api/notify/pending` | `notify:read` | 等待补推的通知 |
 | DELETE | `/api/notify/pending` | `notify:write` | 清空等待补推的通知 |
@@ -1289,6 +1296,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/system/settings` | 仅登录会话 | 读取全局设置 |
 | PUT | `/api/system/settings` | 仅登录会话 | 保存全局设置 |
 | GET | `/api/system/settings/secrets` | 仅登录会话 | 查看第三方登录 Client Secret 明文 |
+| POST | `/api/system/settings/syslog-test` | 仅登录会话 | 发送 syslog 测试日志 |
 | GET | `/api/system/info` | `status:read` | 查看系统信息 |
 | GET | `/api/system/storage` | `system:read` | 查看存储占用 |
 | GET | `/api/system/nettraffic` | `status:read` | 查询网卡流量统计 |
@@ -2052,6 +2060,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `clients` | 映射 of `frp.ClientStatus` |
 | `servers` | 映射 of `frp.ServerSummary` |
 
+### geoip.ASNResult
+
+| 字段 | 类型 |
+| --- | --- |
+| `number` | integer |
+| `org` | string |
+
 ### geoip.Info
 
 | 字段 | 类型 |
@@ -2115,6 +2130,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `key` | string |
 | `maxRetry` | integer |
 | `name` | string |
+| `observe` | boolean |
 | `preset` | string |
 | `remark` | string |
 | `source` | string |
@@ -2197,6 +2213,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `ignore` | string |
 | `lines` | string |
 | `source` | string |
+| `target` | string |
 
 ### hooktest.Result
 
@@ -3081,6 +3098,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `acceptRoutes` | boolean |
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | 数组 of string |
+| `advertiseTags` | 数组 of string |
 | `authKey` | string |
 | `autoFirewall` | boolean |
 | `daemonEnv` | string |
@@ -3096,7 +3114,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
+| `retiredServices` | 数组 of string |
 | `serves` | 数组 of `tailscale.ServeRule` |
+| `services` | 数组 of `tailscale.Service` |
 | `socket` | string |
 | `socks5` | string |
 | `stateDir` | string |
@@ -3119,6 +3139,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `relay` | string |
 | `routes` | 数组 of string |
 | `rxBytes` | integer |
+| `tags` | 数组 of string |
 | `txBytes` | integer |
 
 ### tailscale.ServeApplied
@@ -3171,6 +3192,61 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `error` | string |
 | `rules` | 数组 of `tailscale.ServeRuleView` |
 | `running` | boolean |
+
+### tailscale.Service
+
+| 字段 | 类型 |
+| --- | --- |
+| `enable` | boolean |
+| `endpoints` | 数组 of `tailscale.ServiceEndpoint` |
+| `id` | string |
+| `name` | string |
+| `remark` | string |
+
+### tailscale.ServiceEndpoint
+
+| 字段 | 类型 |
+| --- | --- |
+| `port` | integer |
+| `proto` | string |
+| `proxyProtocol` | integer |
+| `target` | string |
+
+### tailscale.ServiceEndpointView
+
+| 字段 | 类型 |
+| --- | --- |
+| `active` | boolean |
+| `port` | integer |
+| `proto` | string |
+| `proxyProtocol` | integer |
+| `target` | string |
+| `url` | string |
+
+### tailscale.ServiceView
+
+| 字段 | 类型 |
+| --- | --- |
+| `enable` | boolean |
+| `endpoints` | 数组 of `tailscale.ServiceEndpointView` |
+| `error` | string |
+| `id` | string |
+| `ips` | 数组 of string |
+| `name` | string |
+| `remark` | string |
+| `state` | string |
+
+### tailscale.ServicesView
+
+| 字段 | 类型 |
+| --- | --- |
+| `busy` | boolean |
+| `error` | string |
+| `foreign` | 数组 of string |
+| `httpsReady` | boolean |
+| `running` | boolean |
+| `services` | 数组 of `tailscale.ServiceView` |
+| `tagged` | boolean |
 
 ### tailscale.Settings
 
@@ -3628,6 +3704,16 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `loginUrl` | string |
 | `url` | string |
 
+### webservice.HeaderCheckRule
+
+| 字段 | 类型 |
+| --- | --- |
+| `exemptMethods` | 数组 of string |
+| `exemptPaths` | 数组 of string |
+| `methods` | 数组 of string |
+| `path` | string |
+| `requiredHeaders` | 数组 of string |
+
 ### webservice.HealthCheck
 
 | 字段 | 类型 |
@@ -3736,11 +3822,24 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 字段 | 类型 |
 | --- | --- |
+| `action` | string |
+| `cleanUrls` | boolean |
+| `contentType` | string |
 | `deny` | string |
+| `keepPath` | boolean |
+| `listDir` | boolean |
+| `notFoundPage` | string |
+| `panel` | string |
 | `prefix` | string |
+| `redirectCode` | integer |
+| `redirectTo` | string |
 | `requestHeaders` | 数组 of string |
+| `root` | string |
+| `spaFallback` | boolean |
+| `statusCode` | integer |
 | `stripPrefix` | boolean |
 | `targets` | 数组 of string |
+| `text` | string |
 | `upstreamH2c` | boolean |
 
 ### webservice.LoginPage
@@ -3959,6 +4058,17 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `s5xx` | integer |
 | `t` | integer |
 
+### webservice.PreFilter
+
+| 字段 | 类型 |
+| --- | --- |
+| `action` | string |
+| `denyPaths` | 数组 of string |
+| `denySubstrings` | 数组 of string |
+| `denyUserAgents` | 数组 of string |
+| `enable` | boolean |
+| `headerRules` | 数组 of `webservice.HeaderCheckRule` |
+
 ### webservice.Rate
 
 | 字段 | 类型 |
@@ -3975,6 +4085,20 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `burst` | integer |
 | `enable` | boolean |
 | `maxConns` | integer |
+| `rate` | number |
+| `rules` | 数组 of `webservice.RateLimitRule` |
+| `rulesOff` | boolean |
+| `siteOff` | boolean |
+
+### webservice.RateLimitRule
+
+| 字段 | 类型 |
+| --- | --- |
+| `burst` | integer |
+| `keyBy` | string |
+| `maxConns` | integer |
+| `methods` | 数组 of string |
+| `path` | string |
 | `rate` | number |
 
 ### webservice.RatePoint
@@ -4134,6 +4258,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | --- | --- |
 | `accessLog` | boolean |
 | `adminPass` | boolean |
+| `asnMode` | string |
+| `asns` | 数组 of integer |
 | `authOptional` | boolean |
 | `basicAuth` | boolean |
 | `cache` | `webservice.CacheConfig` |
@@ -4177,6 +4303,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `oauthUsers` | 数组 of string |
 | `panel` | string |
 | `passAuthCookies` | boolean |
+| `preFilter` | `webservice.PreFilter` |
 | `rateLimit` | `webservice.RateLimit` |
 | `redirectCode` | integer |
 | `redirectTo` | string |
@@ -4395,6 +4522,19 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `sites` | 数组 of `webservice.TopoSite` |
 | `tls` | boolean |
 
+### webservice.TopoPath
+
+| 字段 | 类型 |
+| --- | --- |
+| `active` | integer |
+| `bytes` | integer |
+| `id` | string |
+| `kind` | string |
+| `prefix` | string |
+| `rate` | `webservice.Rate` |
+| `requests` | integer |
+| `target` | string |
+
 ### webservice.TopoSite
 
 | 字段 | 类型 |
@@ -4412,6 +4552,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `id` | string |
 | `key` | string |
 | `name` | string |
+| `paths` | 数组 of `webservice.TopoPath` |
 | `rate` | `webservice.Rate` |
 | `requests` | integer |
 | `running` | boolean |
@@ -4520,6 +4661,14 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `selfServicePassword` | boolean |
 | `sites` | 数组 of `webservice.UserSite` |
 | `ssoDomains` | 数组 of string |
+
+### webservice.asnSearchResult
+
+| 字段 | 类型 |
+| --- | --- |
+| `items` | 数组 of `geoip.ASNResult` |
+| `loaded` | boolean |
+| `total` | integer |
 
 ### webservice.banRequest
 

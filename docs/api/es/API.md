@@ -219,6 +219,8 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | POST | `/api/tailscale/instances/{key}/logout` | `tailscale:write` | Cerrar la sesión de una instancia de Tailscale |
 | GET | `/api/tailscale/instances/{key}/serve` | `tailscale:read` | Ver las reglas de Serve / Funnel de una instancia y su estado |
 | PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | Guardar y aplicar las reglas de Serve / Funnel de una instancia |
+| GET | `/api/tailscale/instances/{key}/services` | `tailscale:read` | Ver los Tailscale Services que aloja una instancia y su estado |
+| PUT | `/api/tailscale/instances/{key}/services` | `tailscale:write` | Guardar y aplicar los Tailscale Services que aloja una instancia |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Leer la configuración del programa Tailscale |
 | PUT | `/api/tailscale/settings` | Solo sesión iniciada | Guardar la configuración del programa Tailscale |
 | GET | `/api/tailscale/install` | `tailscale:read` | Ver la información de instalación y el progreso de un programa gestionado |
@@ -599,6 +601,11 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | POST | `/api/webservice/geoip/upload` | `webservice:write` | Subir la base de datos GeoIP (campo multipart file, .mmdb) |
 | POST | `/api/webservice/geoip/download` | `webservice:write` | Descargar la base de datos GeoIP (.mmdb) desde una dirección |
 | DELETE | `/api/webservice/geoip` | `webservice:write` | Quitar la base de datos GeoIP |
+| GET | `/api/webservice/geoip/asn` | `webservice:read` | Estado de la base de datos ASN |
+| GET | `/api/webservice/geoip/asn/search` | `webservice:read` | Buscar todos los números ASN y organizaciones en la base ASN cargada (?q=palabra&ids=lista&limit=50) |
+| POST | `/api/webservice/geoip/asn/upload` | `webservice:write` | Subir la base de datos ASN (campo multipart file, .mmdb) |
+| POST | `/api/webservice/geoip/asn/download` | `webservice:write` | Descargar la base de datos ASN (.mmdb) desde una URL |
+| DELETE | `/api/webservice/geoip/asn` | `webservice:write` | Eliminar base de datos ASN |
 
 ## Prevención de intrusiones
 
@@ -1079,7 +1086,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | PUT | `/api/notify/settings` | `notify:write` | Guardar los ajustes de notificación |
 | GET | `/api/notify/event-types` | `notify:read` | Tipos de evento a los que se puede suscribir |
 | GET | `/api/notify/history` | `notify:read` | Registros de entrega recientes |
-| POST | `/api/notify/channels/{key}/test` | `notify:write` | Enviar una notificación de prueba al canal |
+| POST | `/api/notify/channels/{key}/test` | Solo sesión iniciada | Enviar una notificación de prueba al canal |
 | POST | `/api/notify/channels/test-webhook` | Solo sesión iniciada | Envía una notificación de prueba con la configuración (aún sin guardar) de un canal webhook; devuelve los valores de las variables, la solicitud generada y la respuesta |
 | GET | `/api/notify/pending` | `notify:read` | Notificaciones pendientes |
 | DELETE | `/api/notify/pending` | `notify:write` | Borrar notificaciones pendientes |
@@ -1289,6 +1296,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | GET | `/api/system/settings` | Solo sesión iniciada | Leer los ajustes globales |
 | PUT | `/api/system/settings` | Solo sesión iniciada | Guardar los ajustes globales |
 | GET | `/api/system/settings/secrets` | Solo sesión iniciada | Ver en texto plano los Client Secret del inicio de sesión de terceros |
+| POST | `/api/system/settings/syslog-test` | Solo sesión iniciada | Enviar un registro de prueba syslog |
 | GET | `/api/system/info` | `status:read` | Ver la información del sistema |
 | GET | `/api/system/storage` | `system:read` | Ver uso de almacenamiento |
 | GET | `/api/system/nettraffic` | `status:read` | Consultar estadísticas de tráfico de interfaces |
@@ -2052,6 +2060,13 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `clients` | Mapa de `frp.ClientStatus` |
 | `servers` | Mapa de `frp.ServerSummary` |
 
+### geoip.ASNResult
+
+| Campo | Tipo |
+| --- | --- |
+| `number` | integer |
+| `org` | string |
+
 ### geoip.Info
 
 | Campo | Tipo |
@@ -2115,6 +2130,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `key` | string |
 | `maxRetry` | integer |
 | `name` | string |
+| `observe` | boolean |
 | `preset` | string |
 | `remark` | string |
 | `source` | string |
@@ -2197,6 +2213,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `ignore` | string |
 | `lines` | string |
 | `source` | string |
+| `target` | string |
 
 ### hooktest.Result
 
@@ -3081,6 +3098,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `acceptRoutes` | boolean |
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Lista de string |
+| `advertiseTags` | Lista de string |
 | `authKey` | string |
 | `autoFirewall` | boolean |
 | `daemonEnv` | string |
@@ -3096,7 +3114,9 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
+| `retiredServices` | Lista de string |
 | `serves` | Lista de `tailscale.ServeRule` |
+| `services` | Lista de `tailscale.Service` |
 | `socket` | string |
 | `socks5` | string |
 | `stateDir` | string |
@@ -3119,6 +3139,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `relay` | string |
 | `routes` | Lista de string |
 | `rxBytes` | integer |
+| `tags` | Lista de string |
 | `txBytes` | integer |
 
 ### tailscale.ServeApplied
@@ -3171,6 +3192,61 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `error` | string |
 | `rules` | Lista de `tailscale.ServeRuleView` |
 | `running` | boolean |
+
+### tailscale.Service
+
+| Campo | Tipo |
+| --- | --- |
+| `enable` | boolean |
+| `endpoints` | Lista de `tailscale.ServiceEndpoint` |
+| `id` | string |
+| `name` | string |
+| `remark` | string |
+
+### tailscale.ServiceEndpoint
+
+| Campo | Tipo |
+| --- | --- |
+| `port` | integer |
+| `proto` | string |
+| `proxyProtocol` | integer |
+| `target` | string |
+
+### tailscale.ServiceEndpointView
+
+| Campo | Tipo |
+| --- | --- |
+| `active` | boolean |
+| `port` | integer |
+| `proto` | string |
+| `proxyProtocol` | integer |
+| `target` | string |
+| `url` | string |
+
+### tailscale.ServiceView
+
+| Campo | Tipo |
+| --- | --- |
+| `enable` | boolean |
+| `endpoints` | Lista de `tailscale.ServiceEndpointView` |
+| `error` | string |
+| `id` | string |
+| `ips` | Lista de string |
+| `name` | string |
+| `remark` | string |
+| `state` | string |
+
+### tailscale.ServicesView
+
+| Campo | Tipo |
+| --- | --- |
+| `busy` | boolean |
+| `error` | string |
+| `foreign` | Lista de string |
+| `httpsReady` | boolean |
+| `running` | boolean |
+| `services` | Lista de `tailscale.ServiceView` |
+| `tagged` | boolean |
 
 ### tailscale.Settings
 
@@ -3628,6 +3704,16 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `loginUrl` | string |
 | `url` | string |
 
+### webservice.HeaderCheckRule
+
+| Campo | Tipo |
+| --- | --- |
+| `exemptMethods` | Lista de string |
+| `exemptPaths` | Lista de string |
+| `methods` | Lista de string |
+| `path` | string |
+| `requiredHeaders` | Lista de string |
+
 ### webservice.HealthCheck
 
 | Campo | Tipo |
@@ -3736,11 +3822,24 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 
 | Campo | Tipo |
 | --- | --- |
+| `action` | string |
+| `cleanUrls` | boolean |
+| `contentType` | string |
 | `deny` | string |
+| `keepPath` | boolean |
+| `listDir` | boolean |
+| `notFoundPage` | string |
+| `panel` | string |
 | `prefix` | string |
+| `redirectCode` | integer |
+| `redirectTo` | string |
 | `requestHeaders` | Lista de string |
+| `root` | string |
+| `spaFallback` | boolean |
+| `statusCode` | integer |
 | `stripPrefix` | boolean |
 | `targets` | Lista de string |
+| `text` | string |
 | `upstreamH2c` | boolean |
 
 ### webservice.LoginPage
@@ -3959,6 +4058,17 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `s5xx` | integer |
 | `t` | integer |
 
+### webservice.PreFilter
+
+| Campo | Tipo |
+| --- | --- |
+| `action` | string |
+| `denyPaths` | Lista de string |
+| `denySubstrings` | Lista de string |
+| `denyUserAgents` | Lista de string |
+| `enable` | boolean |
+| `headerRules` | Lista de `webservice.HeaderCheckRule` |
+
 ### webservice.Rate
 
 | Campo | Tipo |
@@ -3975,6 +4085,20 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `burst` | integer |
 | `enable` | boolean |
 | `maxConns` | integer |
+| `rate` | number |
+| `rules` | Lista de `webservice.RateLimitRule` |
+| `rulesOff` | boolean |
+| `siteOff` | boolean |
+
+### webservice.RateLimitRule
+
+| Campo | Tipo |
+| --- | --- |
+| `burst` | integer |
+| `keyBy` | string |
+| `maxConns` | integer |
+| `methods` | Lista de string |
+| `path` | string |
 | `rate` | number |
 
 ### webservice.RatePoint
@@ -4134,6 +4258,8 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | --- | --- |
 | `accessLog` | boolean |
 | `adminPass` | boolean |
+| `asnMode` | string |
+| `asns` | Lista de integer |
 | `authOptional` | boolean |
 | `basicAuth` | boolean |
 | `cache` | `webservice.CacheConfig` |
@@ -4177,6 +4303,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `oauthUsers` | Lista de string |
 | `panel` | string |
 | `passAuthCookies` | boolean |
+| `preFilter` | `webservice.PreFilter` |
 | `rateLimit` | `webservice.RateLimit` |
 | `redirectCode` | integer |
 | `redirectTo` | string |
@@ -4395,6 +4522,19 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `sites` | Lista de `webservice.TopoSite` |
 | `tls` | boolean |
 
+### webservice.TopoPath
+
+| Campo | Tipo |
+| --- | --- |
+| `active` | integer |
+| `bytes` | integer |
+| `id` | string |
+| `kind` | string |
+| `prefix` | string |
+| `rate` | `webservice.Rate` |
+| `requests` | integer |
+| `target` | string |
+
 ### webservice.TopoSite
 
 | Campo | Tipo |
@@ -4412,6 +4552,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `id` | string |
 | `key` | string |
 | `name` | string |
+| `paths` | Lista de `webservice.TopoPath` |
 | `rate` | `webservice.Rate` |
 | `requests` | integer |
 | `running` | boolean |
@@ -4520,6 +4661,14 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `selfServicePassword` | boolean |
 | `sites` | Lista de `webservice.UserSite` |
 | `ssoDomains` | Lista de string |
+
+### webservice.asnSearchResult
+
+| Campo | Tipo |
+| --- | --- |
+| `items` | Lista de `geoip.ASNResult` |
+| `loaded` | boolean |
+| `total` | integer |
 
 ### webservice.banRequest
 

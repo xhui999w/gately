@@ -20,7 +20,7 @@ Der letzte Schritt zeigt die anklickbare Adresse und was zu tun ist, wenn die Do
 
 - Der Listener wird über den Port in der Adresse gefunden (Hauptport oder zusätzlicher HTTP-Port). Lauscht auf diesem Rechner nichts an diesem Port, erscheint ein Hinweis; für Anfragen, die über Portweiterleitung, Protokoll-Routing oder frp ankommen, kann mit „Listener“ direkt ein bestimmter Listener ausgewertet werden. Ein deaktivierter oder nicht gestarteter Listener wird mit dem Grund angezeigt.
 - Die Schritte werden der Reihe nach erklärt: das beim HTTPS-Handshake gewählte Zertifikat (der Handshake schlägt fehl, wenn kein Zertifikat die Domain abdeckt), ob eine unverschlüsselte Anfrage auf HTTPS umgeleitet wird, die passende Site und Domainregel (exakt, Platzhalter oder an die Standard-Site übergeben), Verbindungstrennung, Zugriffskontrolle, WAF, Authentifizierung, Rewrites vom Typ Weiterleitung, Pfadregeln, Verteilung nach Benutzer, Pfad-Rewrite, Backends pro Pfad und das endgültige Backend, das Weiterleitungsziel oder der Statuscode der festen Textantwort. Die Weiterleitungsadresse wird von derselben Funktion erzeugt wie zur Laufzeit.
-- Sperren, IP-Listen, Klopf-Zugang, Länderfilter, Ratenbegrenzung, WAF, Authentifizierung und Verteilung nach Benutzer hängen von Besucheradresse, Anmeldestatus und Live-Zählern ab und sind als „Zur Laufzeit entschieden“ markiert. Ist „Besucher-IP“ ausgefüllt, geben Sperren, IP-Listen, Klopf-Zugang und Länderfilter für diese Adresse und den aktuellen Zustand Zulassen oder Ablehnen an; Ratenbegrenzung, WAF und Authentifizierung bleiben zur Laufzeit entschieden.
+- Sperren, IP-Listen, Klopf-Zugang, Länderfilter, ASN-Filter, Anfrage-Vorfilter, Ratenbegrenzung, WAF, Authentifizierung und Verteilung nach Benutzer hängen von Besucheradresse, Anmeldestatus und Live-Zählern ab und sind als „Zur Laufzeit entschieden“ markiert. Ist „Besucher-IP“ ausgefüllt, geben Sperren, IP-Listen, Klopf-Zugang, Länderfilter und ASN-Filter für diese Adresse und den aktuellen Zustand Zulassen oder Ablehnen an; Ratenbegrenzung, WAF und Authentifizierung bleiben zur Laufzeit entschieden.
 - Solange der Dialog geöffnet ist, wird regelmäßig neu geprüft; ändert sich die Webdienst-Konfiguration, aktualisiert sich das Ergebnis automatisch mit einem Hinweis.
 
 Der Test liest nur den Laufzeitzustand: Er schreibt keine Konfiguration, zählt nichts in den Statistiken und sendet keine Anfrage an das Backend; auch schreibgeschützte Konten können ihn nutzen. Der Endpunkt ist `GET /api/webservice/route-match?url=&method=&listener=&ip=`.
@@ -461,7 +461,7 @@ Die Sperrliste wird mit dem [Einbruchschutz](/de/docs/modules/guard) geteilt: Is
 
 ### GeoIP-Länderfilter
 
-Der „Länderfilter“ einer Site hat drei Modi: aus, nur erlauben und verweigern. Geben Sie zweistellige ISO-Ländercodes kommagetrennt ein, etwa `CN, HK, US`. Bei Aktivierung ist mindestens ein Land erforderlich.
+Der „Länderfilter“ einer Site hat drei Modi: aus, nur erlauben und verweigern. Sie können mehrere Einträge nach zweistelligen ISO-Ländercodes oder Ländernamen suchen und auswählen oder schnelle Regionsgruppen (Festlandchina, Großchina, Südostasien) verwenden. Bei Aktivierung ist mindestens ein Land erforderlich.
 
 - Die Filterung hängt von einer GeoIP-Datenbank ab, die Sie zuerst unter „Globale Einstellungen → GeoIP-Datenbank“ importieren müssen: Laden Sie eine `.mmdb`-Datei hoch (auch als `.mmdb.gz` oder als `.tar.gz`-Archiv von MaxMind) oder geben Sie eine Download-URL ein („Download-Proxy“ verwendet standardmäßig den globalen Update-Proxy und verbindet direkt, solange keiner gesetzt ist). MaxMind GeoLite2, DB-IP und andere Länder- oder Städte-Datenbanken werden unterstützt; die Upload-Grenze beträgt 257 MB, entpackt darf die Datenbank bis zu 256 MB groß sein;
 - Ist keine Datenbank geladen, hat die Filterung keine Wirkung (alle Besucher passieren) und die Oberfläche zeigt einen Hinweis;
@@ -477,28 +477,55 @@ Auch die erweiterten Einstellungen des Listeners haben einen Länderfilter. Er g
 - Eingänge, die Klartext-HTTP erhalten können (HTTP-Listener, zusätzlicher HTTP-Port, Klartext auf demselben Port), beantworten während einer laufenden ACME-HTTP-01-Prüfung zuerst die Prüfanfragen und filtern danach;
 - Abgewiesene Verbindungen werden nur auf Debug-Ebene protokolliert und in `gately_listener_requests_total{action="country_blocked"}` gezählt; der Routentest zeigt diesen Schritt. Von der System-Firewall verworfene gesperrte Adressen und die Scan-Erkennung im Kernel greifen weiterhin früher.
 
+#### ASN-Filter (Autonome Systeme / Cloud- und Carrier-Netze)
+
+Der „ASN-Filter“ einer Site bietet ebenfalls drei Modi – aus, nur erlauben und verweigern – um Datenverkehr anhand der autonomen Systemnummer (Cloud-Anbieter, Rechenzentren oder Internetanbieter) zuzulassen oder zu blockieren:
+
+- Die Filterung nutzt eine separate ASN-Datenbank, die unter „Globale Einstellungen → ASN-Datenbank“ importiert wird (kompatibel mit MaxMind `GeoLite2-ASN.mmdb` und `DB-IP ASN Lite`; akzeptiert `.mmdb`, `.mmdb.gz` oder `.tar.gz`-Uploads sowie Download-URLs mit denselben Größenbeschränkungen wie die Länderdatenbank);
+- Nach dem Import durchsucht die Auswahl alle Einträge der Datenbank nach AS-Nummer (etwa `15169` oder `AS15169`) oder Organisationsnamen; zudem sind manuelle Eingaben und gängige Cloud-/Carrier-Vorgaben möglich. Bei Aktivierung ist mindestens eine ASN erforderlich;
+- Ohne geladene ASN-Datenbank hat der Filter keine Wirkung (alle Besucher passieren) und die Oberfläche zeigt einen Hinweis; private Netze sowie `100.64.0.0/10` sind immer erlaubt; im Modus „Verweigern“ werden nicht in der Datenbank geführte Adressen erlaubt.
+
 ### IP-Standort {#ip-geo}
 
 Mit importierter GeoIP-Datenbank zeigt die Verwaltungsoberfläche überall, wo IP-Adressen aufgelistet werden, deren Standort: Besucherprüfung, häufigste Quell-IPs in der Site-Statistik, aktive Verbindungen, Sperrlisten (auch im Einbruchschutz), Modulprotokolle, aktive IPs in der Netzwerktopologie (bei aktivierter Maskierung ausgeblendet), Betriebsprüfung und per Port-Knocking freigegebene Adressen.
 
 - Eine Länderdatenbank zeigt nur das Land, eine Städtedatenbank (z. B. DB-IP City Lite oder MaxMind GeoLite2-City) zusätzlich Region und Stadt. Namen folgen der Oberflächensprache; fehlt diese in der Datenbank, wird Englisch verwendet. Die DB-IP-Städtedatenbank enthält nur englische Namen; in der chinesischen Oberfläche werden Provinzen und Städte (sowie häufige Bezirke und Straßen) in Festlandchina, Hongkong, Macau und Taiwan über eine eingebaute Tabelle auf Chinesisch angezeigt, Namen außerhalb der Tabelle bleiben englisch;
+- Bei importierter ASN-Datenbank zeigen die IP-Standort-Etiketten zusätzlich AS-Nummer und Organisationsnamen und können ASN-Angaben auch ohne Länder- oder Städtedatenbank darstellen. Die Site-Zugriffsprotokolle erfassen die kompakten strukturierten Felder `country` und `asn` (bei LAN- oder nicht gelisteten Adressen weggelassen); danach lässt sich in den Protokolldetails filtern;
 - Private und lokale Adressen werden ohne Datenbank als „LAN“ markiert, in Protokollen nicht;
 - Abfragen nutzen ausschließlich die auf diesem Gerät importierte Datenbank, Besucheradressen gehen an keinen Dritten;
 - Abschalten unter „Globale Einstellungen → IP-Standort anzeigen“; die Einstellung gilt nur für den aktuellen Browser;
 - Region und Stadt stammen aus öffentlichen Adressdatenbanken. IPv6- und Mobilfunkadressen werden oft dem Registrierungsort des Providers zugeordnet, betrachten Sie sie daher als Anhaltspunkt.
 
+### Anfrage-Vorfilter {#pre-filter}
+
+Aktivieren Sie den **Anfrage-Vorfilter** (`preFilter`) auf dem Tab **Sicherheit** des Website-Editors, um Scanner-Probes und Anfragen ohne Pflicht-Header **nach dem Länderfilter und vor Ratenbegrenzung sowie WAF** anhand fester Muster abzuweisen – ganz ohne Regex-Overhead (funktioniert auch in Builds mit `-tags no_waf`). Beim Deaktivieren bleiben Ihre Entwurfsregeln erhalten.
+
+| Feld | Beschreibung |
+| --- | --- |
+| `denyPaths` | Blockierte Pfadpräfixe ohne Groß-/Kleinschreibung (`/` ist unzulässig), z. B. `/.env`, `/.git/`, `/wp-login.php` |
+| `denySubstrings` | Verbotene Teilstrings in roher Anfrage-URI und Query-String (ohne Groß-/Kleinschreibung), z. B. `..;`, `%2eenv`, `169.254.169.254` |
+| `denyUserAgents` | Verbotene Stichwörter im `User-Agent` (ohne Groß-/Kleinschreibung), z. B. `sqlmap`, `nikto`, `nuclei` |
+| `headerRules` | Pflicht-Header-Regeln nach Pfadsegmentgrenzen und HTTP-Methoden (`path`, `requiredHeaders`, optional `methods`, `exemptPaths`, `exemptMethods`) |
+| `action` | Sperrantwort: leer folgt der Website-Ablehnung, oder explizit `403`, `404` bzw. `close` (Verbindung trennen, protokolliert als 444) |
+
+- **Traversal-sichere Normalisierung („breit blockieren, streng ausnehmen“)**: Pfade werden sowohl standardmäßig (`.`/`..`/doppelte `/`) als auch tolerant für Tomcat/Windows (`\` zu `/`, `;`-Matrixparameter entfernt) normalisiert. `denyPaths` und `headerRules.path` greifen, sobald der Rohpfad, eine der beiden Normalisierungen oder die Kleinschreibung passt – so werden `/public/../.env`, `/.env;jsessionid=1`, `/api;v=1/ping` und `/API/ping` blockiert. `exemptPaths` gilt hingegen nur, wenn beide Normalisierungen übereinstimmen und weder `;` noch `\` vorkommen, was Umgehungen wie `/api/public/..;/secret` verhindert.
+- **Statistik und Integration**: Treffer erscheinen mit eigenem Grund `preFilter` in Website-Statistik, Topologie, Zugriffslogs und Prometheus-Metriken. Ein gesperrter Pfad, ein URI-Muster oder ein User-Agent löst ein `waf.blocked`-Ereignis mit `ip`, `host`, `path` und `reason` aus (z. B. `path:/.env`, `uri:..;`, `ua:sqlmap`), das die WAF-Vorlage im [Angriffsschutz](/de/docs/modules/guard) und Benachrichtigungen direkt nutzen; `reason=ua:sqlmap` grenzt weiter ein. Ein fehlender Pflicht-Header liegt meist an einem nicht eingerichteten Client: Die Anfrage wird abgelehnt und gezählt, es entsteht kein Ereignis und der Besucher wird dafür nie gesperrt.
+- **Anfragen ohne Prüfung der Pflicht-Header**: CORS-Preflights des Browsers (`OPTIONS` mit `Origin` und `Access-Control-Request-Method`) sowie, wenn die Website die Funktion nutzt, die Gately-Anmeldeseite, die OIDC-Protokolladressen und die Knock-Freigabeseite. Gesperrte Pfade, URI-Muster und User-Agents gelten weiterhin.
+- Anfrage-Header lassen sich per Skript fälschen; Pflicht-Header-Regeln dienen gegen blinde Scanner, nicht als Ersatz für Authentifizierung.
+
 ## Backends pro Pfad
 
-Leiten Sie bei einer Reverse-Proxy-Site oder einer statischen Datei-Site Anfragen unter einem Pfadpräfix an andere Backends weiter, wie nginx `location /api/ { proxy_pass ...; }`. Fügen Sie sie unter „Backends pro Pfad“ auf der Seite „Allgemein“ des Site-Editors hinzu.
+Leiten Sie Anfragen einer Site unter einem Pfadpräfix an andere Backends weiter, wie nginx `location /api/ { proxy_pass ...; }`. Fügen Sie sie unter „Backends pro Pfad“ auf der Seite „Allgemein“ des Site-Editors hinzu. Alle Site-Typen außer „Verbindung schließen“ unterstützen sie.
 
 | Feld | Beschreibung |
 | --- | --- |
 | `prefix` | Ein Pfadpräfix wie `/api/`. Die Zuordnung folgt den Grenzen von Pfadsegmenten: `/api` und `/api/` treffen beide `/api` und `/api/x`, aber nicht `/apix` |
-| `targets` | Die Backends für diesen Pfad, in derselben Schreibweise wie die Backends der Site. Bei einer Reverse-Proxy-Site werden bei leerem Feld die Backends der Site verwendet und nur die folgenden Header hinzugefügt; bei einer statischen Datei-Site ist das Feld erforderlich |
+| `targets` | Die Backends für diesen Pfad, in derselben Schreibweise wie die Backends der Site. Bei einer Reverse-Proxy-Site werden bei leerem Feld die Backends der Site verwendet und nur die folgenden Header hinzugefügt; bei anderen Site-Typen ist das Feld erforderlich |
 | `requestHeaders` | Für diesen Pfad hinzugefügte Request-Header, je Zeile ein `Key: Value`. Sie werden nach den Headern der Site angewendet, und ein Header mit gleichem Namen überschreibt den der Site |
 | `stripPrefix` | Wenn aktiv, wird das Pfadpräfix vor dem Weiterleiten entfernt: `/api/zyqd/abc` erreicht das Backend als `/abc`, wie bei nginx `proxy_pass http://backend/;`. Ein Pfad in der Backend-Adresse wird vor den verbleibenden Pfad gesetzt; die Query bleibt erhalten. Standardmäßig aus |
 | `upstreamH2c` | Legt fest, ob dieser Pfad http://-Backends über HTTP/2 im Klartext (h2c) anspricht: nicht gesetzt übernimmt die Einstellung der Site, `true` schaltet ein, `false` aus. Liefert eine Domain Webseiten und gRPC (z. B. NetBird), bleibt die Site-Einstellung aus und nur die gRPC-Pfade erhalten `true`. Ein Pfad, der das Site-Backend nutzt und nur h2c ändert, bekommt eigene Verbindungen zu demselben Backend |
 | `deny` | Lehnt diesen Pfad ab: `404` und `403` liefern die passende Fehlerseite, `close` trennt die Verbindung ohne Antwort; ohne Wert wird an das Backend weitergeleitet. Wenn gesetzt, sind Backends, Anfrage-Header und die übrigen Felder dieses Pfads wirkungslos und werden beim Speichern geleert |
+| `action` | Gately verarbeitet diesen Pfad selbst, ohne ein Backend zu kontaktieren: `panel` zeigt ein Navigationspanel, `redirect` leitet um, `static` liefert Dateien aus, `text` gibt festen Text zurück. Ohne Angabe wird an das Backend weitergeleitet. Die Einstellungen der Aktionen (`panel`, `redirectTo`, `redirectCode`, `keepPath`, `root`, `text` usw.) entsprechen denen des gleichnamigen Site-Typs; Backends, Header und ähnliche Felder sind wirkungslos |
 
 - Das längste Präfix gewinnt. Standardmäßig wird der Pfad unverändert weitergeleitet; mit `stripPrefix` wird das Präfix zuvor entfernt (der Pfad wird für `//`, `.` und `..` normalisiert, bevor das Präfix entfernt wird, Punktsegmente können das Präfix also nicht umgehen);
 - Beim nginx-Import wird ein `proxy_pass` mit URI wie `location /api/ { proxy_pass http://backend/; }` zu einer Regel mit aktivem `stripPrefix`; ist der URI gleich dem Präfix oder fehlt er, bleibt der Pfad unverändert;
@@ -508,6 +535,15 @@ Leiten Sie bei einer Reverse-Proxy-Site oder einer statischen Datei-Site Anfrage
 **Einen Pfad sperren.** Soll ein Pfad wie `/login` nicht öffentlich sein, legen Sie eine Pfadregel mit dem Präfix `/login` an und wählen als Aktion „404-Fehlerseite zurückgeben“, „403-Fehlerseite zurückgeben“ oder „Verbindung schließen“. Passende Anfragen erreichen kein Backend, beeinflussen dessen Zustand nicht und zählen beim Einbruchschutz nicht als 404-Scan (sie werden als 403 gemeldet; Köderpfad-Regeln ohne Statuscode-Einschränkung zählen sie weiterhin). 404 folgt den [Fehlerseiten-Einstellungen](#error-pages) der Site. Die Regel gilt für alle Besucher, das längste Präfix gewinnt: `/admin` lässt sich sperren, während `/admin/public` ein eigenes Backend erhält. Bei Sites mit Authentifizierung sehen nicht angemeldete Besucher zuerst die Anmeldeseite. Präfixe unterscheiden Groß- und Kleinschreibung. Wechselt eine Single-Page-App im Browser zu `/login`, erreicht keine Anfrage den Server; sperren Sie dann auch die aufgerufene Login-API.
 
 **Backends pro Pfad auf einer statischen Datei-Site.** Ein Vue- oder React-Frontend wird mit nginx häufig per `location / { root ...; try_files $uri $uri/ /index.html; }` für das Build-Verzeichnis und einigen `location /prod-api/ { proxy_pass ...; }` für die APIs ausgeliefert. Legen Sie in Gately eine statische Datei-Site mit dem Build-Ergebnis (etwa `dist`) als Verzeichnis an, aktivieren Sie den „Single-Page-App-Fallback“ und tragen Sie unter „Backends pro Pfad“ für jedes API-Präfix ein Backend ein: Anfragen unter einem Präfix gehen an dessen Backend, alle anderen Pfade liefern die statischen Dateien. Die Backend-Optionen auf der Seite „Allgemein“ sowie Lastverteilung, Backend-Timeouts und Health-Checks auf der Seite „Proxy & Leistung“ gelten dann für diese Backends; SSE-Antworten (`text/event-stream`) werden Ereignis für Ereignis weitergeleitet, ein Gegenstück zu `proxy_buffering off` ist nicht nötig. Routentest, Netzwerktopologie und Site-Prüfung zeigen diese Backends ebenfalls. Beim Import einer nginx-Konfiguration mit diesem Aufbau entsteht eine statische Datei-Site mit Backends pro Pfad, `proxy_connect_timeout` und `proxy_read_timeout` auf server-Ebene werden mit übernommen.
+
+**Ein Navigationspanel und mehrere Anwendungen auf einer Domain.** Bei Tailscale Funnel steht zum Beispiel nur ein Hostname zur Verfügung. Legen Sie eine Site vom Typ Navigationspanel an: Der Stammpfad zeigt das Panel. Fügen Sie dann unter „Backends pro Pfad“ für jede Anwendung eine Regel hinzu, etwa `/calibre` mit ihrem Backend. Authentifizierung, Zugriffskontrolle und WAF der Site gelten für das Panel und alle Pfade. Die Anwendung selbst muss unter einem Unterpfad laufen können, sonst landen Adressen in ihren Seiten, die mit `/` beginnen, auf der Panel-Site.
+
+**Pfade, die Gately selbst verarbeitet.** Als Aktion stehen auch Navigationspanel, Weiterleitung, Statische Dateien und Fester Text zur Wahl. Eine Reverse-Proxy-Site kann zum Beispiel unter `/nav` ein Panel zeigen und unter `/files` ein Verzeichnis ausliefern:
+
+- Statische Dateien: Das Pfadpräfix entspricht dem Verzeichnis; beim Präfix `/files` liest `/files/a.txt` die Datei `a.txt` darin, und `/files` leitet auf `/files/` um;
+- Weiterleitung: führt zur eingetragenen Adresse. „Pfad und Query beibehalten“ hängt den angefragten Pfad an; mit „Pfadpräfix zuvor entfernen“ führt `/blog/post` zu `https://blog.example.com/post`;
+- Navigationspanel: Hintergrundbild, Startbildschirm-Symbole und die Rücksprungadresse nach der Anmeldung liegen unter diesem Pfad;
+- Diese Pfade durchlaufen zuerst Authentifizierung und Zugriffsregeln der Site, nach Benutzer verteilte Benutzer sehen denselben Inhalt, und der Inhalt gelangt nie in den Antwort-Cache.
 
 ## Nach Benutzer verteilen {#user-routes}
 
@@ -637,7 +673,22 @@ Token-Bucket-Ratenbegrenzung pro Client-IP. Felder:
 | `burst` | Burst-Kapazität. Ist `rate` gesetzt und `burst` gleich 0, gilt als Standard `rate` abgerundet plus 1 |
 | `maxConns` | Maximale gleichzeitige Anfragen pro IP; 0 bedeutet unbegrenzt |
 
-Ist die Ratenbegrenzung aktiviert, muss mindestens eines von `rate` und `maxConns` gesetzt sein.
+Ist die Ratenbegrenzung aktiviert, muss mindestens einer der beiden Teile eingeschaltet sein: der site-weite Standard (mit gesetztem `rate` oder `maxConns`) oder die folgenden Pfadregeln.
+
+### Ratenbegrenzung pro Pfad
+
+Aktivieren Sie im Site-Editor auf dem Tab für Authentifizierung und Sicherheit bei der Ratenbegrenzung **Pfadregeln**, um Endpunkten wie Anmeldung oder Captcha eigene Limits zu geben (`rules`, bis zu 200). Sie werden getrennt vom **Site-weiten Standard** geschaltet: Sind nur die **Pfadregeln** aktiviert, bleiben andere Pfade unbegrenzt. Der ausgeschaltete Teil behält seine Einstellungen, wirkt aber nicht (`siteOff`, `rulesOff`).
+
+| Feld | Beschreibung |
+| --- | --- |
+| `path` | Ohne `*` Präfixabgleich nach Pfadsegmenten (`/api` passt auf `/api/x`, nicht auf `/apix`); mit `*` wird der ganze Pfad verglichen, `*` kann `/` einschließen. Groß-/Kleinschreibung spielt keine Rolle; Varianten mit `;Parametern` oder Backslashes passen ebenfalls |
+| `methods` | Begrenzte HTTP-Methoden; leer bedeutet alle |
+| `keyBy` | Zählkriterium: `ip` (Standard, bei IPv6 /64), `subnet` (IPv4 /24, IPv6 /48), `global` (alle Besucher teilen sich ein Kontingent), `header:Name`, `cookie:Name` |
+| `rate`, `burst`, `maxConns` | Wie oben, je nach Kriterium getrennt gezählt; mindestens eines von `rate` und `maxConns` muss gesetzt sein |
+
+- Alle passenden Regeln werden geprüft, jede Überschreitung führt zu 429. Die Reihenfolge der Regeln spielt keine Rolle: Zuerst wird das Kontingent des einzelnen Besuchers geprüft, danach Subnetz und global. Eine Quelle über ihrem eigenen Limit verbraucht so nicht das gemeinsame Kontingent.
+- Gegen Scanner mit ständig wechselnden IPs legen Sie für denselben Pfad eine `ip`- und eine `global`-Regel an; die Vorlage zum Anmeldeschutz macht genau das. Ist das globale Kontingent aufgebraucht, erhalten auch normale Besucher 429, planen Sie also Reserve ein.
+- Header- und Cookie-Werte bestimmt der Besucher, und jeder neue Wert erhält ein neues Kontingent. Kombinieren Sie sie daher mit einer `ip`- oder `global`-Regel. Fehlt der Wert oder ist er länger als 128 Byte, zählt die Client-IP.
 
 ### Antwort-Cache im Arbeitsspeicher
 
@@ -766,7 +817,7 @@ Klicken Sie bei einem laufenden Listener in der Site-Zeile auf „Statistik“, 
 - Verteilung der Statuscodes (2xx / 3xx / 4xx / 5xx) und kumulierter Antwort-Traffic;
 - Die Top 10 der Quell-IPs und die Top 10 der Länder (für die Länderstatistik ist eine importierte GeoIP-Datenbank nötig);
 - Reverse-Proxy-Sites zeigen Health-Status, Gewichtung, Backup-Kennzeichen, aktuelle Verbindungsanzahl und Anzahl weitergeleiteter Anfragen jedes Backends, auch der Backends pro Pfad und pro Benutzer (mit ihrem Pfad bzw. ihren Benutzern gekennzeichnet);
-- Wurden Anfragen blockiert, die Summen nach Grund: gesperrt, IP-Liste, Länderfilter, Ratenbegrenzung und WAF (fehlgeschlagene Anmeldungen zählen nicht).
+- Wurden Anfragen blockiert, die Summen nach Grund: gesperrt, IP-Liste, Länderfilter, ASN-Filter, Anfrage-Vorfilter, Ratenbegrenzung und WAF (fehlgeschlagene Anmeldungen zählen nicht).
 
 Die Statistiken liegen im Arbeitsspeicher und beginnen nach einem Neustart oder nach einer Änderung der eigenen Einstellungen des Listeners von vorn. Das Bearbeiten einer Site behält ihre Zähler. Die Ranglisten verfolgen höchstens 5000 verschiedene Quellen.
 
@@ -808,7 +859,7 @@ Schreibgeschützte Konten und Token können die Liste ansehen; Trennen und Sperr
 
 Der Tab **Topologie** oben auf der Seite **Web → Web-Dienste** in der Seitenleiste (`#/web/topology`) öffnet die Topologieansicht; auch die Schaltfläche **Topologie** im Seitenkopf der Webdienste öffnet sie. Sie zeigt Internet → Gately → Listener → Sites / Listener-Aktionen → Backends / Ziele, aktualisiert sich alle 2 Sekunden, pausiert, solange die Seite im Hintergrund ist, und die Zeichenfläche folgt dem hellen oder dunklen Modus des aktuellen Designs:
 
-- **Knoten**: Listener zeigen ihre Adresse und ihren Laufzustand, rot, wenn der Start fehlgeschlagen ist; Sites zeigen ihre Zuordnungsart (exakt, Platzhalter, beliebige Domain, Standard-Site), QPS und laufende Anfragen; Reverse-Proxy-Sites fächern sich in alle ihre Backends auf, auch Backends pro Pfad und pro Benutzer (mit ihrem Pfad bzw. ihren Benutzern gekennzeichnet), nicht verfügbare Backends sind rot; Sites vom Typ Weiterleitung, statische Dateien, fester Text und Verbindung schließen führen jeweils zu einem Zielknoten. Eine Standard-Site, die Verbindungen schließt, unverschlüsselte HTTP-Anfragen, die auf einem HTTPS-Port umgeleitet werden (301 / 308), und die 404, wenn keine Site passt und keine Standard-Site aktiviert ist, sind erwartetes Verhalten und erscheinen grau. Deaktivierte Listener und Sites werden ebenfalls aufgeführt und als nicht laufend angezeigt.
+- **Knoten**: Listener zeigen ihre Adresse und ihren Laufzustand, rot, wenn der Start fehlgeschlagen ist; Sites zeigen ihre Zuordnungsart (exakt, Platzhalter, beliebige Domain, Standard-Site), QPS und laufende Anfragen; Reverse-Proxy-Sites fächern sich in alle ihre Backends auf, auch Backends pro Pfad und pro Benutzer (mit ihrem Pfad bzw. ihren Benutzern gekennzeichnet), nicht verfügbare Backends sind rot; Sites vom Typ Weiterleitung, statische Dateien, fester Text und Verbindung schließen führen jeweils zu einem Zielknoten. Eine Standard-Site, die Verbindungen schließt, unverschlüsselte HTTP-Anfragen, die auf einem HTTPS-Port umgeleitet werden (301 / 308), und die 404, wenn keine Site passt und keine Standard-Site aktiviert ist, sind erwartetes Verhalten und erscheinen grau. Deaktivierte Listener und Sites werden ebenfalls aufgeführt und als nicht laufend angezeigt. Jeder Pfad, den Gately selbst verarbeitet (Navigationspanel, Weiterleitung, statische Dateien, fester Text oder abgelehnter Pfad), hat einen eigenen Knoten mit Pfad und Ziel.
 - **Verbindungslinien**: Die Breite wächst mit den QPS, Linien mit Traffic zeigen eine Flussanimation. Bei mehr als 120 Linien wird nur der hervorgehobene Weg animiert, und nichts wird animiert, wenn das System reduzierte Bewegung verlangt.
 - **Hervorhebung**: Fahren Sie über einen Knoten oder klicken Sie ihn an, wird sein ganzer Weg hervorgehoben, nach oben bis zum Internet und nach unten bis zu den Backends; die Linien darauf zeigen QPS und Traffic, alles andere wird abgeblendet. Ein Klick auf eine leere Stelle setzt zurück.
 - **Detailbereich**: Für den gewählten Knoten QPS sowie Upload- und Download-Traffic (standardmäßig Mittel der letzten 10 Sekunden; **Mittelungszeitraum** oben im Bereich stellt auf die letzten 1, 5, 10, 30 oder 60 Sekunden um und wird pro Gerät gemerkt, die Wiedergabe nutzt immer 10 Sekunden), laufende Anfragen, Anfragen gesamt, Backend-Fehler, blockierte Anfragen nach Grund, die Verteilung der Statuscodes, sekündliche Kurven für Anfragen sowie Upload- und Download-Traffic der letzten 60 Sekunden sowie die aktiven IPs, die ihn durchlaufen haben. Das ⓘ neben jeder Kennzahl erklärt, wie sie gemessen wird. Bei einer Site öffnet der Bereich außerdem ihr Statistik-, Verbindungs-, Zugriffsprotokoll- und Bearbeitungsfenster; bei einem Backend öffnet er das Zugriffsprotokoll und den Editor der zugehörigen Site, und Listener lassen sich direkt bearbeiten. Upload und Download werden aus Sicht von Gately gezählt: Upload sind die Daten, die Gately sendet (Antworten an Besucher), Download sind die Daten, die Gately empfängt (Anfrageinhalte und Daten nach einem WebSocket- oder anderen Upgrade); bei einem Backend-Knoten sind Upload und Download die an das Backend gesendeten Anfrageinhalte und die zurückgegebenen Antwortinhalte.
@@ -858,7 +909,7 @@ curl -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/webservice/m
 | `gately_site_active_requests` | gauge | Laufende Anfragen |
 | `gately_site_response_bytes_total` | counter | Kumulierte Antwort-Bytes |
 | `gately_site_responses_total` | counter | Antworten, gezählt nach Statusklasse (Label `class`: `2xx` bis `5xx`) |
-| `gately_site_blocked_total` | counter | Blockierte Anfragen nach Grund (Label `reason`: `ban` gesperrt, `ip` IP-Liste, `country` Länderfilter, `rateLimit` Ratenbegrenzung, `waf`) |
+| `gately_site_blocked_total` | counter | Blockierte Anfragen nach Grund (Label `reason`: `ban` gesperrt, `ip` IP-Liste, `country` Länderfilter, `asn` ASN-Filter, `preFilter` Anfrage-Vorfilter, `rateLimit` Ratenbegrenzung, `waf`) |
 | `gately_upstream_up` | gauge | Ob ein Backend gesund ist: 1 gesund, 0 nicht verfügbar (mit Label `upstream`) |
 | `gately_upstream_requests_total` | counter | An ein Backend weitergeleitete Anfragen (mit Label `upstream`) |
 | `gately_upstream_response_bytes_total` | counter | Vom Backend gelieferte Bytes des Antwort-Bodys, ohne Daten nach einem WebSocket-Upgrade (mit Label `upstream`) |

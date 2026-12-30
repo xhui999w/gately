@@ -70,7 +70,11 @@ func (l *ShareLink) expired(now time.Time) bool {
 }
 
 func (l *ShareLink) covers(p string) bool {
-	return l.PathPrefix == "" || prefixMatch(l.PathPrefix, cleanReqPath(p))
+	if l.PathPrefix == "" {
+		return true
+	}
+	// 后端可能忽略 ; 参数或把 \ 当作 /，两种理解都落在链接的路径内才放行
+	return prefixMatch(l.PathPrefix, cleanReqPath(p)) && (!hasLooseChars(p) || prefixMatch(l.PathPrefix, cleanReqPath(loosePath(p))))
 }
 
 // cleanReqPath 规范化请求路径（消除 . / .. / 重复斜杠），避免用 /public/../admin 绕过按前缀的规则。
@@ -122,13 +126,43 @@ func normalizeCountryFilter(mode string, countries []string) ([]string, error) {
 	return codes, nil
 }
 
-// validateAccess 校验并规范化站点的国家过滤、路径规则与分享链接。
+// normalizeASNFilter 校验并规范化 ASN 过滤模式与编号列表。
+func normalizeASNFilter(mode string, list []uint32) ([]uint32, error) {
+	switch mode {
+	case CountryOff, CountryAllow, CountryDeny:
+	default:
+		return nil, fmt.Errorf("未知的 ASN 过滤模式 %q", mode)
+	}
+	seen := map[uint32]bool{}
+	var out []uint32
+	for _, n := range list {
+		if n == 0 {
+			return nil, errors.New("ASN 编号必须大于 0")
+		}
+		if seen[n] {
+			continue
+		}
+		seen[n] = true
+		out = append(out, n)
+	}
+	if mode != CountryOff && len(out) == 0 {
+		return nil, errors.New("启用 ASN 过滤时至少填写一个 ASN 编号")
+	}
+	return out, nil
+}
+
+// validateAccess 校验并规范化站点的国家过滤、ASN 过滤、路径规则与分享链接。
 func (s *Site) validateAccess() error {
 	codes, err := normalizeCountryFilter(s.CountryMode, s.Countries)
 	if err != nil {
 		return err
 	}
 	s.Countries = codes
+	asns, err := normalizeASNFilter(s.ASNMode, s.ASNs)
+	if err != nil {
+		return err
+	}
+	s.ASNs = asns
 
 	rules := map[string]bool{}
 	for i := range s.Rules {
@@ -215,6 +249,8 @@ func (s *Site) validateAccess() error {
 // compiledRule 是预编译的路径规则。
 type compiledRule struct {
 	prefix string
+	// folded 为按不区分大小写的文件系统规范化后的前缀，见 foldFilePath
+	folded string
 	auth   string
 	ipMode string
 	ipList []netip.Prefix
@@ -228,29 +264,90 @@ func compileRules(rules []PathRule) ([]compiledRule, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, compiledRule{prefix: r.Prefix, auth: r.Auth, ipMode: r.IPMode, ipList: list, ipSets: r.IPSets})
+		out = append(out, compiledRule{prefix: r.Prefix, folded: foldFilePath(r.Prefix), auth: r.Auth, ipMode: r.IPMode, ipList: list, ipSets: r.IPSets})
 	}
 	// 最长前缀优先
 	sort.SliceStable(out, func(i, j int) bool { return len(out[i].prefix) > len(out[j].prefix) })
 	return out, nil
 }
 
+// ruleMatch 是请求路径命中的路径规则。rules[0] 按原样的路径匹配；处理请求的程序可能对路径有别的理解
+// （忽略 ; 参数、把 \ 当作 /、文件名不区分大小写），其余几项是按这些理解命中的规则。
+// 元素为 nil 表示没有命中规则、沿用站点设置。判断时取其中最严格的结果，避免用 /public/..;/admin 绕过认证。
+type ruleMatch struct {
+	rules [3]*compiledRule
+	n     int
+}
+
+// first 返回按原样的路径命中的规则，可为 nil。
+func (m ruleMatch) first() *compiledRule {
+	return m.rules[0]
+}
+
 // matchRule 返回与请求路径匹配的最长前缀规则。
-func (h *siteHandler) matchRule(reqPath string) *compiledRule {
+func (h *siteHandler) matchRule(reqPath string) ruleMatch {
+	m := ruleMatch{n: 1}
 	if len(h.rules) == 0 {
-		return nil
+		return m
 	}
 	p := cleanReqPath(reqPath)
+	m.rules[0] = h.longestRule(p, false)
+	if hasLooseChars(reqPath) {
+		m.rules[m.n] = h.longestRule(cleanReqPath(loosePath(reqPath)), false)
+		m.n++
+	}
+	// 静态文件不会按 ; 与 \ 解析路径，只需考虑大小写
+	if h.servesFiles {
+		m.rules[m.n] = h.longestRule(foldFilePath(p), true)
+		m.n++
+	}
+	return m
+}
+
+func (h *siteHandler) longestRule(p string, fold bool) *compiledRule {
 	for i := range h.rules {
-		if prefixMatch(h.rules[i].prefix, p) {
+		prefix := h.rules[i].prefix
+		if fold {
+			prefix = h.rules[i].folded
+		}
+		if prefixMatch(prefix, p) {
 			return &h.rules[i]
 		}
 	}
 	return nil
 }
 
-// needAuth 判断该请求是否需要认证。
-func (h *siteHandler) needAuth(rule *compiledRule) bool {
+// foldFilePath 把路径规范为不区分大小写的文件系统（macOS、Windows 与部分共享目录）眼中的同一个名字：
+// 转为小写，并去掉 Windows 会忽略的每段末尾的点与空格。
+func foldFilePath(p string) string {
+	p = strings.ToLower(p)
+	if !strings.ContainsAny(p, ". ") {
+		return p
+	}
+	segs := strings.Split(p, "/")
+	for i, s := range segs {
+		segs[i] = strings.TrimRight(s, ". ")
+	}
+	return strings.Join(segs, "/")
+}
+
+// needAuth 判断该请求是否需要认证，路径有多种理解时任一种需要认证即需要。
+func (h *siteHandler) needAuth(m ruleMatch) bool {
+	_, need := h.authRule(m)
+	return need
+}
+
+// authRule 返回决定认证与否的规则（可为 nil）以及是否需要认证。
+func (h *siteHandler) authRule(m ruleMatch) (*compiledRule, bool) {
+	for _, r := range m.rules[:m.n] {
+		if h.ruleNeedsAuth(r) {
+			return r, true
+		}
+	}
+	return m.first(), false
+}
+
+func (h *siteHandler) ruleNeedsAuth(rule *compiledRule) bool {
 	if !h.site.BasicAuth && !h.site.WebAuth && h.fwd == nil {
 		return false
 	}
@@ -267,7 +364,19 @@ func (h *siteHandler) needAuth(rule *compiledRule) bool {
 
 // countryAllowed 按国家过滤设置判断客户端是否允许访问。
 func (h *siteHandler) countryAllowed(a netip.Addr) bool {
-	return countryPermits(h.site.CountryMode, h.countries, a)
+	return h.countryAllowedReq(nil, a)
+}
+
+// countryAllowedReq 同 countryAllowed，r 不为 nil 时复用本次请求已查到的归属。
+func (h *siteHandler) countryAllowedReq(r *http.Request, a netip.Addr) bool {
+	if h.site.CountryMode == CountryOff || geoip.IsLocal(a) {
+		return true
+	}
+	if !geoip.Default.Info().Loaded {
+		return true
+	}
+	code, _ := clientGeo(r, a)
+	return countryCodePermits(h.site.CountryMode, h.countries, code)
 }
 
 // countryPermits 按国家过滤模式与国家代码集合判断地址是否允许访问，站点与监听器共用。
@@ -279,13 +388,45 @@ func countryPermits(mode string, countries map[string]bool, a netip.Addr) bool {
 	if !geoip.Default.Info().Loaded {
 		return true
 	}
-	code := geoip.Default.Country(a)
+	return countryCodePermits(mode, countries, geoip.Default.Country(a))
+}
+
+// countryCodePermits 按过滤模式判断国家代码是否允许访问，code 为空表示库中未收录。
+func countryCodePermits(mode string, countries map[string]bool, code string) bool {
 	in := countries[code]
 	if mode == CountryAllow {
 		return in
 	}
 	// 黑名单模式下，库中查不到的地址放行
 	return code == "" || !in
+}
+
+// asnAllowed 按 ASN 过滤设置判断客户端是否允许访问。
+// 内网地址始终放行；ASN 数据库未加载时放行（避免误锁全部访客），界面会提示。
+func (h *siteHandler) asnAllowed(a netip.Addr) bool {
+	return h.asnAllowedReq(nil, a)
+}
+
+// asnAllowedReq 同 asnAllowed，r 不为 nil 时复用本次请求已查到的归属。
+func (h *siteHandler) asnAllowedReq(r *http.Request, a netip.Addr) bool {
+	if h.site.ASNMode == CountryOff || geoip.IsLocal(a) {
+		return true
+	}
+	if !geoip.DefaultASN.Info().Loaded {
+		return true
+	}
+	_, res := clientGeo(r, a)
+	return asnNumberPermits(h.site.ASNMode, h.asns, res.Number)
+}
+
+// asnNumberPermits 按过滤模式判断编号是否允许访问，n 为 0 表示库中未收录。
+func asnNumberPermits(mode string, asns map[uint32]bool, n uint32) bool {
+	in := asns[n]
+	if mode == CountryAllow {
+		return in
+	}
+	// 黑名单模式下，库中查不到的地址放行
+	return n == 0 || !in
 }
 
 // shareSession 是通过分享链接建立的会话 Cookie 内容。

@@ -219,6 +219,8 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | POST | `/api/tailscale/instances/{key}/logout` | `tailscale:write` | Sign a Tailscale instance out |
 | GET | `/api/tailscale/instances/{key}/serve` | `tailscale:read` | View the Serve / Funnel rules of an instance and whether they are active |
 | PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | Save the Serve / Funnel rules of an instance and apply them |
+| GET | `/api/tailscale/instances/{key}/services` | `tailscale:read` | Show the Tailscale Services hosted by an instance and their state |
+| PUT | `/api/tailscale/instances/{key}/services` | `tailscale:write` | Save the Tailscale Services hosted by an instance and apply them |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Read Tailscale program settings |
 | PUT | `/api/tailscale/settings` | Login sessions only | Save Tailscale program settings |
 | GET | `/api/tailscale/install` | `tailscale:read` | View the install info and progress of a managed program |
@@ -599,6 +601,11 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | POST | `/api/webservice/geoip/upload` | `webservice:write` | Upload a GeoIP database (multipart field file, .mmdb) |
 | POST | `/api/webservice/geoip/download` | `webservice:write` | Download a GeoIP database (.mmdb) from a URL |
 | DELETE | `/api/webservice/geoip` | `webservice:write` | Remove the GeoIP database |
+| GET | `/api/webservice/geoip/asn` | `webservice:read` | ASN database status |
+| GET | `/api/webservice/geoip/asn/search` | `webservice:read` | Search all ASN numbers and organizations in the loaded ASN database (?q=keyword&ids=list&limit=50) |
+| POST | `/api/webservice/geoip/asn/upload` | `webservice:write` | Upload an ASN database (multipart field file, .mmdb) |
+| POST | `/api/webservice/geoip/asn/download` | `webservice:write` | Download an ASN database (.mmdb) from a URL |
+| DELETE | `/api/webservice/geoip/asn` | `webservice:write` | Remove ASN database |
 
 ## Intrusion Prevention
 
@@ -1079,7 +1086,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | PUT | `/api/notify/settings` | `notify:write` | Save notification settings |
 | GET | `/api/notify/event-types` | `notify:read` | Event types that can be subscribed to |
 | GET | `/api/notify/history` | `notify:read` | Recent delivery records |
-| POST | `/api/notify/channels/{key}/test` | `notify:write` | Send a test notification to a channel |
+| POST | `/api/notify/channels/{key}/test` | Login sessions only | Send a test notification to a channel |
 | POST | `/api/notify/channels/test-webhook` | Login sessions only | Send a test notification with a (possibly unsaved) webhook channel configuration; returns the variable values, the rendered request and the response |
 | GET | `/api/notify/pending` | `notify:read` | Pending notifications |
 | DELETE | `/api/notify/pending` | `notify:write` | Clear pending notifications |
@@ -1289,6 +1296,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | GET | `/api/system/settings` | Login sessions only | Read global settings |
 | PUT | `/api/system/settings` | Login sessions only | Save global settings |
 | GET | `/api/system/settings/secrets` | Login sessions only | View third-party login Client Secrets in plain text |
+| POST | `/api/system/settings/syslog-test` | Login sessions only | Send a syslog test log |
 | GET | `/api/system/info` | `status:read` | View system information |
 | GET | `/api/system/storage` | `system:read` | View storage usage |
 | GET | `/api/system/nettraffic` | `status:read` | Query NIC traffic statistics |
@@ -2052,6 +2060,13 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `clients` | Map of `frp.ClientStatus` |
 | `servers` | Map of `frp.ServerSummary` |
 
+### geoip.ASNResult
+
+| Field | Type |
+| --- | --- |
+| `number` | integer |
+| `org` | string |
+
 ### geoip.Info
 
 | Field | Type |
@@ -2115,6 +2130,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `key` | string |
 | `maxRetry` | integer |
 | `name` | string |
+| `observe` | boolean |
 | `preset` | string |
 | `remark` | string |
 | `source` | string |
@@ -2197,6 +2213,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `ignore` | string |
 | `lines` | string |
 | `source` | string |
+| `target` | string |
 
 ### hooktest.Result
 
@@ -3081,6 +3098,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `acceptRoutes` | boolean |
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Array of string |
+| `advertiseTags` | Array of string |
 | `authKey` | string |
 | `autoFirewall` | boolean |
 | `daemonEnv` | string |
@@ -3096,7 +3114,9 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
+| `retiredServices` | Array of string |
 | `serves` | Array of `tailscale.ServeRule` |
+| `services` | Array of `tailscale.Service` |
 | `socket` | string |
 | `socks5` | string |
 | `stateDir` | string |
@@ -3119,6 +3139,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `relay` | string |
 | `routes` | Array of string |
 | `rxBytes` | integer |
+| `tags` | Array of string |
 | `txBytes` | integer |
 
 ### tailscale.ServeApplied
@@ -3171,6 +3192,61 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `error` | string |
 | `rules` | Array of `tailscale.ServeRuleView` |
 | `running` | boolean |
+
+### tailscale.Service
+
+| Field | Type |
+| --- | --- |
+| `enable` | boolean |
+| `endpoints` | Array of `tailscale.ServiceEndpoint` |
+| `id` | string |
+| `name` | string |
+| `remark` | string |
+
+### tailscale.ServiceEndpoint
+
+| Field | Type |
+| --- | --- |
+| `port` | integer |
+| `proto` | string |
+| `proxyProtocol` | integer |
+| `target` | string |
+
+### tailscale.ServiceEndpointView
+
+| Field | Type |
+| --- | --- |
+| `active` | boolean |
+| `port` | integer |
+| `proto` | string |
+| `proxyProtocol` | integer |
+| `target` | string |
+| `url` | string |
+
+### tailscale.ServiceView
+
+| Field | Type |
+| --- | --- |
+| `enable` | boolean |
+| `endpoints` | Array of `tailscale.ServiceEndpointView` |
+| `error` | string |
+| `id` | string |
+| `ips` | Array of string |
+| `name` | string |
+| `remark` | string |
+| `state` | string |
+
+### tailscale.ServicesView
+
+| Field | Type |
+| --- | --- |
+| `busy` | boolean |
+| `error` | string |
+| `foreign` | Array of string |
+| `httpsReady` | boolean |
+| `running` | boolean |
+| `services` | Array of `tailscale.ServiceView` |
+| `tagged` | boolean |
 
 ### tailscale.Settings
 
@@ -3628,6 +3704,16 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `loginUrl` | string |
 | `url` | string |
 
+### webservice.HeaderCheckRule
+
+| Field | Type |
+| --- | --- |
+| `exemptMethods` | Array of string |
+| `exemptPaths` | Array of string |
+| `methods` | Array of string |
+| `path` | string |
+| `requiredHeaders` | Array of string |
+
 ### webservice.HealthCheck
 
 | Field | Type |
@@ -3736,11 +3822,24 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 
 | Field | Type |
 | --- | --- |
+| `action` | string |
+| `cleanUrls` | boolean |
+| `contentType` | string |
 | `deny` | string |
+| `keepPath` | boolean |
+| `listDir` | boolean |
+| `notFoundPage` | string |
+| `panel` | string |
 | `prefix` | string |
+| `redirectCode` | integer |
+| `redirectTo` | string |
 | `requestHeaders` | Array of string |
+| `root` | string |
+| `spaFallback` | boolean |
+| `statusCode` | integer |
 | `stripPrefix` | boolean |
 | `targets` | Array of string |
+| `text` | string |
 | `upstreamH2c` | boolean |
 
 ### webservice.LoginPage
@@ -3959,6 +4058,17 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `s5xx` | integer |
 | `t` | integer |
 
+### webservice.PreFilter
+
+| Field | Type |
+| --- | --- |
+| `action` | string |
+| `denyPaths` | Array of string |
+| `denySubstrings` | Array of string |
+| `denyUserAgents` | Array of string |
+| `enable` | boolean |
+| `headerRules` | Array of `webservice.HeaderCheckRule` |
+
 ### webservice.Rate
 
 | Field | Type |
@@ -3975,6 +4085,20 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `burst` | integer |
 | `enable` | boolean |
 | `maxConns` | integer |
+| `rate` | number |
+| `rules` | Array of `webservice.RateLimitRule` |
+| `rulesOff` | boolean |
+| `siteOff` | boolean |
+
+### webservice.RateLimitRule
+
+| Field | Type |
+| --- | --- |
+| `burst` | integer |
+| `keyBy` | string |
+| `maxConns` | integer |
+| `methods` | Array of string |
+| `path` | string |
 | `rate` | number |
 
 ### webservice.RatePoint
@@ -4134,6 +4258,8 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | --- | --- |
 | `accessLog` | boolean |
 | `adminPass` | boolean |
+| `asnMode` | string |
+| `asns` | Array of integer |
 | `authOptional` | boolean |
 | `basicAuth` | boolean |
 | `cache` | `webservice.CacheConfig` |
@@ -4177,6 +4303,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `oauthUsers` | Array of string |
 | `panel` | string |
 | `passAuthCookies` | boolean |
+| `preFilter` | `webservice.PreFilter` |
 | `rateLimit` | `webservice.RateLimit` |
 | `redirectCode` | integer |
 | `redirectTo` | string |
@@ -4395,6 +4522,19 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `sites` | Array of `webservice.TopoSite` |
 | `tls` | boolean |
 
+### webservice.TopoPath
+
+| Field | Type |
+| --- | --- |
+| `active` | integer |
+| `bytes` | integer |
+| `id` | string |
+| `kind` | string |
+| `prefix` | string |
+| `rate` | `webservice.Rate` |
+| `requests` | integer |
+| `target` | string |
+
 ### webservice.TopoSite
 
 | Field | Type |
@@ -4412,6 +4552,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `id` | string |
 | `key` | string |
 | `name` | string |
+| `paths` | Array of `webservice.TopoPath` |
 | `rate` | `webservice.Rate` |
 | `requests` | integer |
 | `running` | boolean |
@@ -4520,6 +4661,14 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `selfServicePassword` | boolean |
 | `sites` | Array of `webservice.UserSite` |
 | `ssoDomains` | Array of string |
+
+### webservice.asnSearchResult
+
+| Field | Type |
+| --- | --- |
+| `items` | Array of `geoip.ASNResult` |
+| `loaded` | boolean |
+| `total` | integer |
 
 ### webservice.banRequest
 

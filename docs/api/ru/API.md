@@ -219,6 +219,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/tailscale/instances/{key}/logout` | `tailscale:write` | Выйти из учётной записи в экземпляре Tailscale |
 | GET | `/api/tailscale/instances/{key}/serve` | `tailscale:read` | Показать правила Serve / Funnel экземпляра и их состояние |
 | PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | Сохранить и применить правила Serve / Funnel экземпляра |
+| GET | `/api/tailscale/instances/{key}/services` | `tailscale:read` | Показать Tailscale Services, публикуемые экземпляром, и их состояние |
+| PUT | `/api/tailscale/instances/{key}/services` | `tailscale:write` | Сохранить и применить Tailscale Services, публикуемые экземпляром |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Получить настройки программы Tailscale |
 | PUT | `/api/tailscale/settings` | Только сессия входа | Сохранить настройки программы Tailscale |
 | GET | `/api/tailscale/install` | `tailscale:read` | Просмотр сведений об установке и хода установки управляемой программы |
@@ -599,6 +601,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/webservice/geoip/upload` | `webservice:write` | Загрузить базу данных GeoIP (поле multipart file, .mmdb) |
 | POST | `/api/webservice/geoip/download` | `webservice:write` | Скачать базу данных GeoIP (.mmdb) по адресу |
 | DELETE | `/api/webservice/geoip` | `webservice:write` | Удалить базу данных GeoIP |
+| GET | `/api/webservice/geoip/asn` | `webservice:read` | Статус базы данных ASN |
+| GET | `/api/webservice/geoip/asn/search` | `webservice:read` | Поиск по всем номерам ASN и организациям в загруженной базе ASN (?q=запрос&ids=список&limit=50) |
+| POST | `/api/webservice/geoip/asn/upload` | `webservice:write` | Загрузить базу ASN (multipart-поле file, .mmdb) |
+| POST | `/api/webservice/geoip/asn/download` | `webservice:write` | Скачать базу ASN (.mmdb) по URL |
+| DELETE | `/api/webservice/geoip/asn` | `webservice:write` | Удалить базу ASN |
 
 ## Защита от вторжений
 
@@ -1079,7 +1086,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | PUT | `/api/notify/settings` | `notify:write` | Сохранить настройки уведомлений |
 | GET | `/api/notify/event-types` | `notify:read` | Типы событий, на которые можно подписаться |
 | GET | `/api/notify/history` | `notify:read` | Последние записи доставки |
-| POST | `/api/notify/channels/{key}/test` | `notify:write` | Отправить тестовое уведомление в канал |
+| POST | `/api/notify/channels/{key}/test` | Только сессия входа | Отправить тестовое уведомление в канал |
 | POST | `/api/notify/channels/test-webhook` | Только сессия входа | Отправляет тестовое уведомление по (возможно, ещё не сохранённой) настройке канала Webhook; возвращает значения переменных, сформированный запрос и ответ |
 | GET | `/api/notify/pending` | `notify:read` | Ожидающие уведомления |
 | DELETE | `/api/notify/pending` | `notify:write` | Очистить ожидающие уведомления |
@@ -1289,6 +1296,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/system/settings` | Только сессия входа | Чтение глобальных настроек |
 | PUT | `/api/system/settings` | Только сессия входа | Сохранить глобальные настройки |
 | GET | `/api/system/settings/secrets` | Только сессия входа | Показать Client Secret стороннего входа открытым текстом |
+| POST | `/api/system/settings/syslog-test` | Только сессия входа | Отправить тестовую запись syslog |
 | GET | `/api/system/info` | `status:read` | Просмотр информации о системе |
 | GET | `/api/system/storage` | `system:read` | Просмотр занятого места |
 | GET | `/api/system/nettraffic` | `status:read` | Запросить статистику трафика интерфейсов |
@@ -2052,6 +2060,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `clients` | Словарь из `frp.ClientStatus` |
 | `servers` | Словарь из `frp.ServerSummary` |
 
+### geoip.ASNResult
+
+| Поле | Тип |
+| --- | --- |
+| `number` | integer |
+| `org` | string |
+
 ### geoip.Info
 
 | Поле | Тип |
@@ -2115,6 +2130,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `key` | string |
 | `maxRetry` | integer |
 | `name` | string |
+| `observe` | boolean |
 | `preset` | string |
 | `remark` | string |
 | `source` | string |
@@ -2197,6 +2213,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `ignore` | string |
 | `lines` | string |
 | `source` | string |
+| `target` | string |
 
 ### hooktest.Result
 
@@ -3081,6 +3098,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `acceptRoutes` | boolean |
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Массив из string |
+| `advertiseTags` | Массив из string |
 | `authKey` | string |
 | `autoFirewall` | boolean |
 | `daemonEnv` | string |
@@ -3096,7 +3114,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
+| `retiredServices` | Массив из string |
 | `serves` | Массив из `tailscale.ServeRule` |
+| `services` | Массив из `tailscale.Service` |
 | `socket` | string |
 | `socks5` | string |
 | `stateDir` | string |
@@ -3119,6 +3139,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `relay` | string |
 | `routes` | Массив из string |
 | `rxBytes` | integer |
+| `tags` | Массив из string |
 | `txBytes` | integer |
 
 ### tailscale.ServeApplied
@@ -3171,6 +3192,61 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `error` | string |
 | `rules` | Массив из `tailscale.ServeRuleView` |
 | `running` | boolean |
+
+### tailscale.Service
+
+| Поле | Тип |
+| --- | --- |
+| `enable` | boolean |
+| `endpoints` | Массив из `tailscale.ServiceEndpoint` |
+| `id` | string |
+| `name` | string |
+| `remark` | string |
+
+### tailscale.ServiceEndpoint
+
+| Поле | Тип |
+| --- | --- |
+| `port` | integer |
+| `proto` | string |
+| `proxyProtocol` | integer |
+| `target` | string |
+
+### tailscale.ServiceEndpointView
+
+| Поле | Тип |
+| --- | --- |
+| `active` | boolean |
+| `port` | integer |
+| `proto` | string |
+| `proxyProtocol` | integer |
+| `target` | string |
+| `url` | string |
+
+### tailscale.ServiceView
+
+| Поле | Тип |
+| --- | --- |
+| `enable` | boolean |
+| `endpoints` | Массив из `tailscale.ServiceEndpointView` |
+| `error` | string |
+| `id` | string |
+| `ips` | Массив из string |
+| `name` | string |
+| `remark` | string |
+| `state` | string |
+
+### tailscale.ServicesView
+
+| Поле | Тип |
+| --- | --- |
+| `busy` | boolean |
+| `error` | string |
+| `foreign` | Массив из string |
+| `httpsReady` | boolean |
+| `running` | boolean |
+| `services` | Массив из `tailscale.ServiceView` |
+| `tagged` | boolean |
 
 ### tailscale.Settings
 
@@ -3628,6 +3704,16 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `loginUrl` | string |
 | `url` | string |
 
+### webservice.HeaderCheckRule
+
+| Поле | Тип |
+| --- | --- |
+| `exemptMethods` | Массив из string |
+| `exemptPaths` | Массив из string |
+| `methods` | Массив из string |
+| `path` | string |
+| `requiredHeaders` | Массив из string |
+
 ### webservice.HealthCheck
 
 | Поле | Тип |
@@ -3736,11 +3822,24 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | Поле | Тип |
 | --- | --- |
+| `action` | string |
+| `cleanUrls` | boolean |
+| `contentType` | string |
 | `deny` | string |
+| `keepPath` | boolean |
+| `listDir` | boolean |
+| `notFoundPage` | string |
+| `panel` | string |
 | `prefix` | string |
+| `redirectCode` | integer |
+| `redirectTo` | string |
 | `requestHeaders` | Массив из string |
+| `root` | string |
+| `spaFallback` | boolean |
+| `statusCode` | integer |
 | `stripPrefix` | boolean |
 | `targets` | Массив из string |
+| `text` | string |
 | `upstreamH2c` | boolean |
 
 ### webservice.LoginPage
@@ -3959,6 +4058,17 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `s5xx` | integer |
 | `t` | integer |
 
+### webservice.PreFilter
+
+| Поле | Тип |
+| --- | --- |
+| `action` | string |
+| `denyPaths` | Массив из string |
+| `denySubstrings` | Массив из string |
+| `denyUserAgents` | Массив из string |
+| `enable` | boolean |
+| `headerRules` | Массив из `webservice.HeaderCheckRule` |
+
 ### webservice.Rate
 
 | Поле | Тип |
@@ -3975,6 +4085,20 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `burst` | integer |
 | `enable` | boolean |
 | `maxConns` | integer |
+| `rate` | number |
+| `rules` | Массив из `webservice.RateLimitRule` |
+| `rulesOff` | boolean |
+| `siteOff` | boolean |
+
+### webservice.RateLimitRule
+
+| Поле | Тип |
+| --- | --- |
+| `burst` | integer |
+| `keyBy` | string |
+| `maxConns` | integer |
+| `methods` | Массив из string |
+| `path` | string |
 | `rate` | number |
 
 ### webservice.RatePoint
@@ -4134,6 +4258,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | --- | --- |
 | `accessLog` | boolean |
 | `adminPass` | boolean |
+| `asnMode` | string |
+| `asns` | Массив из integer |
 | `authOptional` | boolean |
 | `basicAuth` | boolean |
 | `cache` | `webservice.CacheConfig` |
@@ -4177,6 +4303,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `oauthUsers` | Массив из string |
 | `panel` | string |
 | `passAuthCookies` | boolean |
+| `preFilter` | `webservice.PreFilter` |
 | `rateLimit` | `webservice.RateLimit` |
 | `redirectCode` | integer |
 | `redirectTo` | string |
@@ -4395,6 +4522,19 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `sites` | Массив из `webservice.TopoSite` |
 | `tls` | boolean |
 
+### webservice.TopoPath
+
+| Поле | Тип |
+| --- | --- |
+| `active` | integer |
+| `bytes` | integer |
+| `id` | string |
+| `kind` | string |
+| `prefix` | string |
+| `rate` | `webservice.Rate` |
+| `requests` | integer |
+| `target` | string |
+
 ### webservice.TopoSite
 
 | Поле | Тип |
@@ -4412,6 +4552,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `id` | string |
 | `key` | string |
 | `name` | string |
+| `paths` | Массив из `webservice.TopoPath` |
 | `rate` | `webservice.Rate` |
 | `requests` | integer |
 | `running` | boolean |
@@ -4520,6 +4661,14 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `selfServicePassword` | boolean |
 | `sites` | Массив из `webservice.UserSite` |
 | `ssoDomains` | Массив из string |
+
+### webservice.asnSearchResult
+
+| Поле | Тип |
+| --- | --- |
+| `items` | Массив из `geoip.ASNResult` |
+| `loaded` | boolean |
+| `total` | integer |
 
 ### webservice.banRequest
 

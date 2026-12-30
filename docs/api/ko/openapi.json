@@ -1595,6 +1595,17 @@
         },
         "type": "object"
       },
+      "geoip.ASNResult": {
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "org": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "geoip.Info": {
         "properties": {
           "buildTime": {
@@ -1750,6 +1761,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "observe": {
+            "type": "boolean"
           },
           "preset": {
             "type": "string"
@@ -1924,6 +1938,9 @@
             "type": "string"
           },
           "source": {
+            "type": "string"
+          },
+          "target": {
             "type": "string"
           }
         },
@@ -4126,6 +4143,12 @@
             },
             "type": "array"
           },
+          "advertiseTags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "authKey": {
             "type": "string"
           },
@@ -4171,9 +4194,21 @@
           "remark": {
             "type": "string"
           },
+          "retiredServices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "serves": {
             "items": {
               "$ref": "#/components/schemas/tailscale.ServeRule"
+            },
+            "type": "array"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.Service"
             },
             "type": "array"
           },
@@ -4239,6 +4274,12 @@
           },
           "rxBytes": {
             "type": "integer"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "txBytes": {
             "type": "integer"
@@ -4360,6 +4401,136 @@
             "type": "array"
           },
           "running": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.Service": {
+        "properties": {
+          "enable": {
+            "type": "boolean"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.ServiceEndpoint"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServiceEndpoint": {
+        "properties": {
+          "port": {
+            "type": "integer"
+          },
+          "proto": {
+            "type": "string"
+          },
+          "proxyProtocol": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServiceEndpointView": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "port": {
+            "type": "integer"
+          },
+          "proto": {
+            "type": "string"
+          },
+          "proxyProtocol": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServiceView": {
+        "properties": {
+          "enable": {
+            "type": "boolean"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.ServiceEndpointView"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ips": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServicesView": {
+        "properties": {
+          "busy": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          },
+          "foreign": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "httpsReady": {
+            "type": "boolean"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.ServiceView"
+            },
+            "type": "array"
+          },
+          "tagged": {
             "type": "boolean"
           }
         },
@@ -5398,6 +5569,38 @@
         },
         "type": "object"
       },
+      "webservice.HeaderCheckRule": {
+        "properties": {
+          "exemptMethods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "exemptPaths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "methods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
+          },
+          "requiredHeaders": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "webservice.HealthCheck": {
         "properties": {
           "enable": {
@@ -5683,10 +5886,37 @@
       },
       "webservice.Location": {
         "properties": {
+          "action": {
+            "type": "string"
+          },
+          "cleanUrls": {
+            "type": "boolean"
+          },
+          "contentType": {
+            "type": "string"
+          },
           "deny": {
             "type": "string"
           },
+          "keepPath": {
+            "type": "boolean"
+          },
+          "listDir": {
+            "type": "boolean"
+          },
+          "notFoundPage": {
+            "type": "string"
+          },
+          "panel": {
+            "type": "string"
+          },
           "prefix": {
+            "type": "string"
+          },
+          "redirectCode": {
+            "type": "integer"
+          },
+          "redirectTo": {
             "type": "string"
           },
           "requestHeaders": {
@@ -5694,6 +5924,15 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "root": {
+            "type": "string"
+          },
+          "spaFallback": {
+            "type": "boolean"
+          },
+          "statusCode": {
+            "type": "integer"
           },
           "stripPrefix": {
             "type": "boolean"
@@ -5703,6 +5942,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "text": {
+            "type": "string"
           },
           "upstreamH2c": {
             "type": "boolean"
@@ -6229,6 +6471,41 @@
         },
         "type": "object"
       },
+      "webservice.PreFilter": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "denyPaths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "denySubstrings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "denyUserAgents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "enable": {
+            "type": "boolean"
+          },
+          "headerRules": {
+            "items": {
+              "$ref": "#/components/schemas/webservice.HeaderCheckRule"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "webservice.Rate": {
         "properties": {
           "bps": {
@@ -6256,6 +6533,44 @@
           },
           "maxConns": {
             "type": "integer"
+          },
+          "rate": {
+            "type": "number"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/webservice.RateLimitRule"
+            },
+            "type": "array"
+          },
+          "rulesOff": {
+            "type": "boolean"
+          },
+          "siteOff": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "webservice.RateLimitRule": {
+        "properties": {
+          "burst": {
+            "type": "integer"
+          },
+          "keyBy": {
+            "type": "string"
+          },
+          "maxConns": {
+            "type": "integer"
+          },
+          "methods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
           },
           "rate": {
             "type": "number"
@@ -6638,6 +6953,15 @@
           "adminPass": {
             "type": "boolean"
           },
+          "asnMode": {
+            "type": "string"
+          },
+          "asns": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
           "authOptional": {
             "type": "boolean"
           },
@@ -6796,6 +7120,9 @@
           },
           "passAuthCookies": {
             "type": "boolean"
+          },
+          "preFilter": {
+            "$ref": "#/components/schemas/webservice.PreFilter"
           },
           "rateLimit": {
             "$ref": "#/components/schemas/webservice.RateLimit"
@@ -7348,6 +7675,35 @@
         },
         "type": "object"
       },
+      "webservice.TopoPath": {
+        "properties": {
+          "active": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "rate": {
+            "$ref": "#/components/schemas/webservice.Rate"
+          },
+          "requests": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "webservice.TopoSite": {
         "properties": {
           "accessLog": {
@@ -7397,6 +7753,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/webservice.TopoPath"
+            },
+            "type": "array"
           },
           "rate": {
             "$ref": "#/components/schemas/webservice.Rate"
@@ -7693,6 +8055,23 @@
               "type": "string"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "webservice.asnSearchResult": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/geoip.ASNResult"
+            },
+            "type": "array"
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer"
           }
         },
         "type": "object"
@@ -19109,7 +19488,7 @@
     },
     "/api/docker/containers/upgrade-batch": {
       "post": {
-        "description": "필요한 권한: `docker:write`.",
+        "description": "이미지는 병렬로 가져오고(개수는 모듈 설정 `pullConcurrency`, 기본값 3), 이전 컨테이너 중지·재생성·시작은 제출한 순서대로 하나씩 진행하며 Gately 자신의 컨테이너는 마지막입니다. 작업 ID를 반환하며 진행 상황은 `GET /api/docker/tasks/{id}`의 `items`에서 확인합니다.\n\n필요한 권한: `docker:write`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -22484,7 +22863,7 @@
     },
     "/api/docker/settings": {
       "get": {
-        "description": "`host`, `mirrors`, `registries`, `proxy`, `autoCheckHours`를 포함합니다. `proxy`는 모듈 수준 네트워크 프록시입니다. 비워 두면 사용하지 않고, `direct`는 직접 연결, `update`는 전역 업데이트 프록시를 사용하며, `http://`, `https://`, `socks5://` 주소도 지정할 수 있습니다. 설정하면 풀과 업그레이드 시 Gately가 프록시로 이미지를 내려받아 데몬에 가져옵니다(태그가 있는 참조만). 업데이트 확인은 프록시로 조회하며 이미지를 내려받지 않습니다.\n\n필요한 권한: `docker:read`.",
+        "description": "`host`, `mirrors`, `registries`, `proxy`, `autoCheckHours`를 포함합니다. `proxy`는 모듈 수준 네트워크 프록시입니다. 비워 두면 사용하지 않고, `direct`는 직접 연결, `update`는 전역 업데이트 프록시를 사용하며, `http://`, `https://`, `socks5://` 주소도 지정할 수 있습니다. 설정하면 풀과 업그레이드 시 Gately가 프록시로 이미지를 내려받아 데몬에 가져옵니다(태그가 있는 참조만). 업데이트 확인은 프록시로 조회하며 이미지를 내려받지 않습니다. `pullConcurrency`는 일괄 업그레이드 시 동시에 가져오는 이미지 수이며 1~10, 기본값은 3입니다.\n\n필요한 권한: `docker:read`.",
         "responses": {
           "200": {
             "description": "성공"
@@ -22754,7 +23133,7 @@
     },
     "/api/docker/tasks/{id}": {
       "get": {
-        "description": "필요한 권한: `docker:read`.",
+        "description": "일괄 업그레이드 작업에는 컨테이너마다 하나씩 `items`가 포함됩니다. `state`는 pending, running, done, failed, skipped이고, running일 때 `phase`는 pulling(이미지 가져오기), pulled(전환 대기), switching(재생성)이며, `downloaded`와 `total`은 내려받은 바이트와 현재까지 확인된 전체 바이트입니다. `newId`는 재생성된 컨테이너 ID, `details`는 해당 컨테이너의 처리 기록입니다.\n\n필요한 권한: `docker:read`.",
         "parameters": [
           {
             "in": "path",
@@ -32658,7 +33037,7 @@
     },
     "/api/geoip/lookup": {
       "get": {
-        "description": "Web 서비스에서 가져온 GeoIP 데이터베이스로 조회합니다. `ip`는 주소입니다(반복 지정 또는 쉼표 구분, 한 번에 최대 200개. 포트나 접두사 길이를 포함할 수 있으며 그 안의 주소로 조회). `lang`은 UI 언어(`zh-CN`, `en` 등)로 지역과 도시 이름의 언어를 정하며, 데이터베이스에 해당 언어가 없으면 영어를 사용합니다. `loaded`(데이터베이스를 가져왔는지), `city`(도시 데이터베이스인지)와 `items`를 반환합니다. `items`는 조회한 주소를 키로 하며 `country`(국가 코드, 사설·로컬 주소는 `LAN`), `region`(주·성 등 1급 행정구역), `city`(도시)를 담습니다. 국가 데이터베이스는 `country`만 있고 데이터베이스에 없는 주소는 포함되지 않습니다. 로그인한 모든 신원과 API 토큰이 호출할 수 있습니다.\n\n유효한 API 토큰이면 특정 권한 없이 접근할 수 있습니다.",
+        "description": "웹 서비스에 가져온 GeoIP 및 ASN 데이터베이스에서 주소를 조회합니다. `ip`는 주소(반복 또는 쉼표 구분, 요청당 최대 200개, 포트나 프리픽스 길이 포함 가능), `lang`은 UI 언어(`zh-CN`, `en` 등)로 지역·도시명의 언어를 선택하며 없으면 영어를 사용합니다. `loaded`(GeoIP DB 로드 여부), `city`(도시 DB 여부), `asnLoaded`(ASN DB 로드 여부)와 요청 주소를 키로 한 `items`(`country`, 사설·로컬은 `LAN`, `region`, `city`, `asn`, `asnOrg`)를 반환합니다. 국가 DB만 있으면 `country`만, ASN DB만 있으면 `asn`/`asnOrg`만 반환되며 DB에 없는 주소는 생략됩니다. 모든 로그인 계정과 API 토큰으로 호출할 수 있습니다.\n\n유효한 API 토큰이면 특정 권한 없이 접근할 수 있습니다.",
         "responses": {
           "200": {
             "description": "성공"
@@ -33300,7 +33679,7 @@
     },
     "/api/guard/jails/test": {
       "post": {
-        "description": "요청 본문의 `source`는 규칙 소스입니다. 비우면 로그 규칙으로 해석하며 `filter`는 정규식, `lines`는 로그 줄이고 각 줄의 일치 여부와 추출한 주소를 반환합니다. `web`이면 `filter`, `ignore`를 경로 규칙으로 해석하고 `lines`는 요청 경로입니다. `tls`이면 `filter`는 핸드셰이크 실패 유형(한 줄에 하나: eof, reset, timeout, protocol, negotiation, nocert, alert, other), `lines`는 핸드셰이크 실패 원인(로그에서 「TLS 핸드셰이크 실패」 뒤의 부분)이며, 각 줄의 유형 `kind`와 선택한 유형에 포함되는지를 반환합니다.\n\n필요한 권한: `guard:write`.",
+        "description": "요청 본문의 `source`는 규칙 출처입니다. 비어 있으면 로그 규칙으로 `filter`(정규식)와 `lines`(로그 줄)를 검사해 일치 여부와 추출된 주소를 반환합니다. `event`는 `filter`·`ignore`에 줄당 하나의 키워드 또는 `field=keyword`(`filter`는 비울 수 있음), `target`은 이벤트 유형(필드 이름 확인용, 생략 가능), `lines`에 이벤트 사유 또는 `field=value` 예시를 받습니다. `web`은 `filter`·`ignore`를 경로 규칙으로, `lines`를 요청 경로로 검사합니다. `tls`는 `filter`에 핸드셰이크 실패 유형(줄당 하나: eof, reset, timeout, protocol, negotiation, nocert, alert, other), `lines`에 실패 사유를 받아 `kind`와 일치 여부를 반환합니다.\n\n필요한 권한: `guard:write`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -38169,7 +38548,7 @@
     },
     "/api/logs/storage": {
       "get": {
-        "description": "디스크 저장 여부, 로그 디렉터리와 해당 파티션 용량(남은 공간이 1/20 또는 200 MB 미만이면 `lowDisk`가 true), 설정의 수준, 메모리 내 항목 수와 파일 상한, 접근 로그 보관 정책, 그리고 읽기 권한이 있는 각 모듈의 메모리 내 항목 수와 용량, 실제 적용 중인 최저 수준, 로그 파일(현재, 이전 .1, 보관본)의 크기와 시작 시각, 가장 오래된 기록과 최신 기록의 시각, 최근 쓰기 실패 원인(이후 쓰기에 성공하지 않았을 때만 표시), 임시 디버그 만료 시각을 반환합니다. 파일 정보를 읽으므로 필요할 때 호출하세요.\n\n필요한 권한: `logs:read`.",
+        "description": "디스크 저장 여부, 로그 디렉터리와 해당 파티션 용량(남은 공간이 1/20 또는 200 MB 미만이면 `lowDisk`가 true), 설정의 수준, 메모리 내 항목 수와 파일 상한, 접근 로그 보관 정책, 그리고 읽기 권한이 있는 각 모듈의 메모리 내 항목 수와 용량, 실제 적용 중인 최저 수준, 로그 파일(현재, 이전 .1, 보관본)의 크기와 시작 시각, 가장 오래된 기록과 최신 기록의 시각, 최근 쓰기 실패 원인(이후 쓰기에 성공하지 않았을 때만 표시), 임시 디버그 만료 시각을 반환합니다. 파일 정보를 읽으므로 필요할 때 호출하세요. `syslog`는 syslog 서버로의 전달 상태(전송 `sent`, 대기 `pending`, 폐기 `dropped` 건수, 최근 전송 및 실패 시각과 이유)이며 시스템 로그 읽기 권한이 필요합니다.\n\n필요한 권한: `logs:read`.",
         "responses": {
           "200": {
             "description": "성공"
@@ -42755,7 +43134,7 @@
     },
     "/api/notify/channels/{key}/test": {
       "post": {
-        "description": "필요한 권한: `notify:write`.",
+        "description": "**로그인 세션에서만 사용할 수 있으며, API 토큰으로는 이 엔드포인트에 접근할 수 없습니다.**",
         "parameters": [
           {
             "in": "path",
@@ -42801,17 +43180,12 @@
             "description": "토큰에 필요한 권한이 없음"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
         "summary": "채널로 테스트 알림 전송",
         "tags": [
           "알림 센터"
         ],
-        "x-required-scope": "notify:write",
-        "x-token-allowed": true
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
       }
     },
     "/api/notify/event-types": {
@@ -61942,7 +62316,7 @@
         "x-token-allowed": false
       },
       "put": {
-        "description": "`disabledModules`는 끌 기능 모듈 ID 목록입니다. 다른 모듈이 의존하는 모듈은 끌 수 없으며 변경 사항은 재시작 후 적용됩니다. 사용자 지정 빌드에 포함되지 않은 모듈의 스위치는 저장할 때 그대로 유지됩니다. `gatewaySSO`는 fnOS 로그인 상태로 자동 로그인을 켜며 fnOS 패키지에서만 동작합니다. `totpTrustDays`는 신뢰하는 기기에서 2단계 인증 코드를 생략하는 일수입니다(0~365, 기본값 7, 0이면 매번 요구). 생략하면 변경하지 않습니다. `denyMode`, `denyStatus`, `denyPage`는 읽기 API 설명을 참고하세요.\n\n**로그인 세션에서만 사용할 수 있으며, API 토큰으로는 이 엔드포인트에 접근할 수 없습니다.**",
+        "description": "`disabledModules`는 끌 기능 모듈 ID 목록입니다. 다른 모듈이 의존하는 모듈은 끌 수 없으며 변경 사항은 재시작 후 적용됩니다. 사용자 지정 빌드에 포함되지 않은 모듈의 스위치는 저장할 때 그대로 유지됩니다. `gatewaySSO`는 fnOS 로그인 상태로 자동 로그인을 켜며 fnOS 패키지에서만 동작합니다. `totpTrustDays`는 신뢰하는 기기에서 2단계 인증 코드를 생략하는 일수입니다(0~365, 기본값 7, 0이면 매번 요구). 생략하면 변경하지 않습니다. `denyMode`, `denyStatus`, `denyPage`는 읽기 API 설명을 참고하세요. `syslog`는 실행 로그 전달 설정입니다: `enabled`, `server`(호스트 이름 또는 IP, 포트 가능, 기본값 514), `protocol`(udp, tcp), `format`(rfc5424, rfc3164), `facility`(user, daemon, local0~local7), `level`(최저 수준, 비우면 전체). 저장하면 바로 적용되며 로그 파일 저장 여부와 무관합니다.\n\n**로그인 세션에서만 사용할 수 있으며, API 토큰으로는 이 엔드포인트에 접근할 수 없습니다.**",
         "requestBody": {
           "content": {
             "application/json": {
@@ -62044,6 +62418,61 @@
           }
         },
         "summary": "서드파티 로그인 Client Secret 평문 보기",
+        "tags": [
+          "시스템"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
+      }
+    },
+    "/api/system/settings/syslog-test": {
+      "post": {
+        "description": "로그인 세션만 사용할 수 있습니다. 요청 본문은 `syslog` 설정(저장하지 않아도 됨)이며 이 설정으로 테스트 로그 한 건을 보냅니다. 실패하면 502와 이유를 반환합니다. UDP에는 수신 확인이 없으므로 성공은 전송했다는 의미일 뿐입니다.\n\n**로그인 세션에서만 사용할 수 있으며, API 토큰으로는 이 엔드포인트에 접근할 수 없습니다.**",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "요청 매개변수 오류"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰이 유효하지 않거나 만료되었거나 로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰에 필요한 권한이 없음"
+          }
+        },
+        "summary": "syslog 테스트 로그 전송",
         "tags": [
           "시스템"
         ],
@@ -62779,7 +63208,7 @@
         "x-token-allowed": true
       },
       "post": {
-        "description": "각 인스턴스는 독립된 tailscaled를 실행하며 서로 다른 tailnet에 참여할 수 있습니다. 요청 본문 필드: `name` 이름(중복 불가), `enable` 활성화 여부, `manageDaemon`이 true이면 Gately가 tailscaled를 실행하고 false이면 시스템의 기존 tailscaled에 연결합니다(`tailscale up`만 실행). `userspace`가 true이면 사용자 공간 네트워크(`--tun=userspace-networking`), false이면 커널 TUN을 사용합니다. 이 두 항목은 기본값이 없어 생략하면 false가 되므로 명시적으로 지정하세요. `stateDir`는 상태 디렉터리로, 비우면 설정 디렉터리 아래의 `tailscale/\u003c인스턴스 key\u003e`입니다. 기존 상태 디렉터리를 지정하면 노드 ID를 그대로 유지해 다시 등록할 필요가 없습니다. `socket`은 제어 소켓으로, 관리 모드에서 비우면 상태 디렉터리의 `tailscaled.sock`입니다. `authKey`, `hostname`, `loginServer`, `advertiseRoutes`, `advertiseExitNode`, `acceptRoutes`, `acceptDns`, `extraUpArgs`는 `tailscale up` 옵션에 대응합니다. `port`는 WireGuard UDP 포트(0은 자동), `socks5`는 사용자 공간 네트워크의 SOCKS5 수신 주소이며, `daemonExtraArgs`, `daemonEnv`(한 줄에 하나의 `KEY=VALUE`)는 tailscaled에 전달됩니다. 동시에 활성화할 수 있는 커널 모드(관리 대상이며 사용자 공간이 아님) 인스턴스는 하나뿐입니다. 제어 소켓, 상태 디렉터리, 0이 아닌 포트는 두 인스턴스가 공유할 수 없으며 충돌하면 400을 반환합니다. `legacyStateDir`는 서버가 관리하며, 이전 버전의 단일 인스턴스 설정에서 마이그레이션된 인스턴스로 `stateDir`가 비어 있으면 `\u003c설정 디렉터리\u003e/tailscale`을 사용함을 나타냅니다.\n\n필요한 권한: `tailscale:write`.",
+        "description": "각 인스턴스는 독립된 tailscaled를 실행하며 서로 다른 tailnet에 참여할 수 있습니다. 요청 본문 필드: `name` 이름(중복 불가), `enable` 활성화 여부, `manageDaemon`이 true이면 Gately가 tailscaled를 실행하고 false이면 시스템의 기존 tailscaled에 연결합니다(`tailscale up`만 실행). `userspace`가 true이면 사용자 공간 네트워크(`--tun=userspace-networking`), false이면 커널 TUN을 사용합니다. 이 두 항목은 기본값이 없어 생략하면 false가 되므로 명시적으로 지정하세요. `stateDir`는 상태 디렉터리로, 비우면 설정 디렉터리 아래의 `tailscale/\u003c인스턴스 key\u003e`입니다. 기존 상태 디렉터리를 지정하면 노드 ID를 그대로 유지해 다시 등록할 필요가 없습니다. `socket`은 제어 소켓으로, 관리 모드에서 비우면 상태 디렉터리의 `tailscaled.sock`입니다. `authKey`, `hostname`, `loginServer`, `advertiseRoutes`, `advertiseExitNode`, `advertiseTags`, `acceptRoutes`, `acceptDns`, `extraUpArgs`는 `tailscale up` 옵션에 대응합니다. `port`는 WireGuard UDP 포트(0은 자동), `socks5`는 사용자 공간 네트워크의 SOCKS5 수신 주소이며, `daemonExtraArgs`, `daemonEnv`(한 줄에 하나의 `KEY=VALUE`)는 tailscaled에 전달됩니다. 동시에 활성화할 수 있는 커널 모드(관리 대상이며 사용자 공간이 아님) 인스턴스는 하나뿐입니다. 제어 소켓, 상태 디렉터리, 0이 아닌 포트는 두 인스턴스가 공유할 수 없으며 충돌하면 400을 반환합니다. `legacyStateDir`는 서버가 관리하며, 이전 버전의 단일 인스턴스 설정에서 마이그레이션된 인스턴스로 `stateDir`가 비어 있으면 `\u003c설정 디렉터리\u003e/tailscale`을 사용함을 나타냅니다.\n\n필요한 권한: `tailscale:write`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -63704,6 +64133,157 @@
           }
         ],
         "summary": "인스턴스의 Serve / Funnel 규칙을 저장하고 적용",
+        "tags": [
+          "Tailscale 네트워킹"
+        ],
+        "x-required-scope": "tailscale:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/tailscale/instances/{key}/services": {
+      "get": {
+        "description": "필요한 권한: `tailscale:read`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "요청 매개변수 오류"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰이 유효하지 않거나 만료되었거나 로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰에 필요한 권한이 없음"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "인스턴스가 게시하는 Tailscale Services와 상태 보기",
+        "tags": [
+          "Tailscale 네트워킹"
+        ],
+        "x-required-scope": "tailscale:read",
+        "x-token-allowed": true
+      },
+      "put": {
+        "description": "필요한 권한: `tailscale:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "services": {
+                    "items": {
+                      "$ref": "#/components/schemas/tailscale.Service"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "요청 매개변수 오류"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰이 유효하지 않거나 만료되었거나 로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰에 필요한 권한이 없음"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "인스턴스가 게시하는 Tailscale Services 저장 및 적용",
         "tags": [
           "Tailscale 네트워킹"
         ],
@@ -71798,6 +72378,289 @@
           "Web 서비스"
         ],
         "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn": {
+      "delete": {
+        "description": "필요한 권한: `webservice:write`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/geoip.Info"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "요청 매개변수 오류"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰이 유효하지 않거나 만료되었거나 로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰에 필요한 권한이 없음"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "ASN 데이터베이스 제거",
+        "tags": [
+          "Web 서비스"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      },
+      "get": {
+        "description": "필요한 권한: `webservice:read`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/geoip.Info"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "요청 매개변수 오류"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰이 유효하지 않거나 만료되었거나 로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰에 필요한 권한이 없음"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "ASN 데이터베이스 상태",
+        "tags": [
+          "Web 서비스"
+        ],
+        "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn/download": {
+      "post": {
+        "description": "필요한 권한: `webservice:write`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.geoipDownload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "요청 매개변수 오류"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰이 유효하지 않거나 만료되었거나 로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰에 필요한 권한이 없음"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "URL에서 ASN 데이터베이스(.mmdb) 다운로드",
+        "tags": [
+          "Web 서비스"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn/search": {
+      "get": {
+        "description": "필요한 권한: `webservice:read`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.asnSearchResult"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "요청 매개변수 오류"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰이 유효하지 않거나 만료되었거나 로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰에 필요한 권한이 없음"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "로드된 ASN 데이터베이스의 모든 번호와 조직 검색 (?q=키워드\u0026ids=목록\u0026limit=50)",
+        "tags": [
+          "Web 서비스"
+        ],
+        "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn/upload": {
+      "post": {
+        "description": "필요한 권한: `webservice:write`.",
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "요청 매개변수 오류"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰이 유효하지 않거나 만료되었거나 로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰에 필요한 권한이 없음"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "ASN 데이터베이스 업로드 (multipart 필드 file, .mmdb)",
+        "tags": [
+          "Web 서비스"
+        ],
+        "x-required-scope": "webservice:write",
         "x-token-allowed": true
       }
     },

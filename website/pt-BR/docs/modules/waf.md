@@ -25,7 +25,7 @@ Antes de excluir ou desativar uma instância de WAF, a janela de confirmação l
 
 ## Pré-filtro de expressões regulares
 
-Cada instância tem um interruptor «Pré-filtro de expressões regulares», ativado por padrão (instâncias existentes antes da atualização contam como ativadas). Ativado, o WAF descarta primeiro, por palavras-chave literais das regras, as expressões que não podem corresponder, reduzindo em cerca de 16% a CPU da detecção. Sabe-se que no nível de proteção padrão (nível de paranoia 1) uma amostra do teste de regressão CRS 942220 #2 não é detectada. Desative o interruptor para restaurar a detecção completa.
+Cada instância tem um interruptor «Pré-filtro de expressões regulares», ativado por padrão (instâncias existentes antes da atualização contam como ativadas). Ativado, o WAF descarta primeiro, por palavras-chave literais das regras, as expressões que não podem corresponder, reduzindo em cerca de 16% a CPU da detecção.
 
 ## Requisições do painel de administração
 
@@ -46,6 +46,8 @@ Os grupos de regras de uma instância são carregados de cima para baixo; use os
 - Regras de liberação ou exclusão em tempo de execução (`allow`, `ctl:ruleRemoveById`, `ctl:ruleRemoveTargetById` etc.) devem ficar acima do grupo OWASP CRS, senão o CRS pode bloquear a requisição antes;
 - Diretivas de configuração como `SecRuleRemoveById` e `SecRuleUpdateTargetById` só afetam regras já carregadas, então devem ficar abaixo do grupo CRS; acima delas não têm efeito.
 
+Nas regras personalizadas, `REQUEST_URI` é o endereço após uma decodificação de porcentagem, então `/%61dmin` é comparado como `/admin`. Para comparar o texto codificado (como `%2e%2e`), use `REQUEST_URI_RAW`.
+
 ## Sites com upload de arquivos grandes
 
 Por padrão, o WAF só inspeciona corpos de requisição de até 12,5 MB e rejeita requisições maiores (413), o que impede o upload de arquivos grandes em nuvens pessoais, WebDAV e gerenciadores de arquivos. Ajuste isso em "Inspeção do corpo da requisição" da instância:
@@ -58,6 +60,8 @@ Por padrão, o WAF só inspeciona corpos de requisição de até 12,5 MB e rejei
 Recomendamos criar uma instância separada para nuvens pessoais e sites WebDAV, com "Compatível com WebDAV e uploads" ativado e "Inspecionar só a parte inicial" selecionado; se necessário, adicione as rotas de upload em "Caminhos sem inspeção do corpo". Mantenha os demais sites com as configurações padrão.
 
 curl, rclone e outros clientes enviam o cabeçalho `Expect: 100-continue` ao fazer upload de conteúdos maiores, e o CRS 4 o bloqueia por padrão. Todas as instâncias do Gately liberam esse cabeçalho (o próprio Gately trata o 100-continue), sem necessidade de configuração extra.
+
+Cada requisição pode ter até 5000 argumentos (parâmetros de consulta, campos de formulário ou valores em JSON e XML) e 1000 arquivos enviados; acima disso o WAF responde 400. Se uma interface como uma importação em massa precisar de mais, adicione um grupo de regras SecLang personalizado com `SecArgumentsLimit 10000` (`SecUploadFileLimit` para o número de arquivos) ou inclua o caminho nos caminhos cujo corpo não é inspecionado. O tempo de inspeção cresce com o número de argumentos, portanto aumente o limite só o necessário.
 
 ## Usar o SafeLine
 

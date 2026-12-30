@@ -41,6 +41,10 @@
       "allow": "permitir solo los países indicados",
       "deny": "rechazar los países indicados"
     },
+    "asnMode": {
+      "allow": "permitir solo los ASN indicados",
+      "deny": "rechazar los ASN indicados"
+    },
     "authMode": {
       "basic": "autenticación básica",
       "web": "autenticación web (página de inicio de sesión)",
@@ -90,6 +94,8 @@
       "ipAccess": "Control de acceso por IP ({modeText}) {where}",
       "knock": "Admisión por port knocking: regla {rule}",
       "country": "Filtro de países ({modeText}): {countries}",
+      "asn": "Filtro ASN ({modeText}): {asns}",
+      "preFilter": "Prefiltro de solicitudes: comprueba la ruta, los fragmentos de la URI, el User-Agent y las cabeceras obligatorias",
       "rateLimit": "Límite de tasa: se decide según los contadores de solicitudes",
       "waf": "Comprobación de WAF: instancia {instance}",
       "corsPreflight": "Solicitud preflight de CORS, respondida por el sitio",
@@ -104,6 +110,7 @@
       "rewrite": "Reescritura de ruta {pattern}: {from} se convierte en {to}",
       "location": "Coincide con el backend por ruta {prefix}{stripText}, backend {targets}",
       "locationDeny": "Coincide con la regla de ruta {prefix}: acceso denegado, devuelve {status}",
+      "locationContent": "Coincide con la regla de ruta {prefix}, la gestiona el propio Gately",
       "maintenance": "Un plan de mantenimiento exige mostrar la página de mantenimiento",
       "locationClose": "Coincide con la regla de ruta {prefix}: conexión cerrada",
       "upstream": "Proxy inverso a {targets} ({policyText})",

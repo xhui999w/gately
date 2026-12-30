@@ -1595,6 +1595,17 @@
         },
         "type": "object"
       },
+      "geoip.ASNResult": {
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "org": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "geoip.Info": {
         "properties": {
           "buildTime": {
@@ -1750,6 +1761,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "observe": {
+            "type": "boolean"
           },
           "preset": {
             "type": "string"
@@ -1924,6 +1938,9 @@
             "type": "string"
           },
           "source": {
+            "type": "string"
+          },
+          "target": {
             "type": "string"
           }
         },
@@ -4126,6 +4143,12 @@
             },
             "type": "array"
           },
+          "advertiseTags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "authKey": {
             "type": "string"
           },
@@ -4171,9 +4194,21 @@
           "remark": {
             "type": "string"
           },
+          "retiredServices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "serves": {
             "items": {
               "$ref": "#/components/schemas/tailscale.ServeRule"
+            },
+            "type": "array"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.Service"
             },
             "type": "array"
           },
@@ -4239,6 +4274,12 @@
           },
           "rxBytes": {
             "type": "integer"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "txBytes": {
             "type": "integer"
@@ -4360,6 +4401,136 @@
             "type": "array"
           },
           "running": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.Service": {
+        "properties": {
+          "enable": {
+            "type": "boolean"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.ServiceEndpoint"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServiceEndpoint": {
+        "properties": {
+          "port": {
+            "type": "integer"
+          },
+          "proto": {
+            "type": "string"
+          },
+          "proxyProtocol": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServiceEndpointView": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "port": {
+            "type": "integer"
+          },
+          "proto": {
+            "type": "string"
+          },
+          "proxyProtocol": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServiceView": {
+        "properties": {
+          "enable": {
+            "type": "boolean"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.ServiceEndpointView"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ips": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServicesView": {
+        "properties": {
+          "busy": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          },
+          "foreign": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "httpsReady": {
+            "type": "boolean"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.ServiceView"
+            },
+            "type": "array"
+          },
+          "tagged": {
             "type": "boolean"
           }
         },
@@ -5398,6 +5569,38 @@
         },
         "type": "object"
       },
+      "webservice.HeaderCheckRule": {
+        "properties": {
+          "exemptMethods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "exemptPaths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "methods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
+          },
+          "requiredHeaders": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "webservice.HealthCheck": {
         "properties": {
           "enable": {
@@ -5683,10 +5886,37 @@
       },
       "webservice.Location": {
         "properties": {
+          "action": {
+            "type": "string"
+          },
+          "cleanUrls": {
+            "type": "boolean"
+          },
+          "contentType": {
+            "type": "string"
+          },
           "deny": {
             "type": "string"
           },
+          "keepPath": {
+            "type": "boolean"
+          },
+          "listDir": {
+            "type": "boolean"
+          },
+          "notFoundPage": {
+            "type": "string"
+          },
+          "panel": {
+            "type": "string"
+          },
           "prefix": {
+            "type": "string"
+          },
+          "redirectCode": {
+            "type": "integer"
+          },
+          "redirectTo": {
             "type": "string"
           },
           "requestHeaders": {
@@ -5694,6 +5924,15 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "root": {
+            "type": "string"
+          },
+          "spaFallback": {
+            "type": "boolean"
+          },
+          "statusCode": {
+            "type": "integer"
           },
           "stripPrefix": {
             "type": "boolean"
@@ -5703,6 +5942,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "text": {
+            "type": "string"
           },
           "upstreamH2c": {
             "type": "boolean"
@@ -6229,6 +6471,41 @@
         },
         "type": "object"
       },
+      "webservice.PreFilter": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "denyPaths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "denySubstrings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "denyUserAgents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "enable": {
+            "type": "boolean"
+          },
+          "headerRules": {
+            "items": {
+              "$ref": "#/components/schemas/webservice.HeaderCheckRule"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "webservice.Rate": {
         "properties": {
           "bps": {
@@ -6256,6 +6533,44 @@
           },
           "maxConns": {
             "type": "integer"
+          },
+          "rate": {
+            "type": "number"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/webservice.RateLimitRule"
+            },
+            "type": "array"
+          },
+          "rulesOff": {
+            "type": "boolean"
+          },
+          "siteOff": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "webservice.RateLimitRule": {
+        "properties": {
+          "burst": {
+            "type": "integer"
+          },
+          "keyBy": {
+            "type": "string"
+          },
+          "maxConns": {
+            "type": "integer"
+          },
+          "methods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
           },
           "rate": {
             "type": "number"
@@ -6638,6 +6953,15 @@
           "adminPass": {
             "type": "boolean"
           },
+          "asnMode": {
+            "type": "string"
+          },
+          "asns": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
           "authOptional": {
             "type": "boolean"
           },
@@ -6796,6 +7120,9 @@
           },
           "passAuthCookies": {
             "type": "boolean"
+          },
+          "preFilter": {
+            "$ref": "#/components/schemas/webservice.PreFilter"
           },
           "rateLimit": {
             "$ref": "#/components/schemas/webservice.RateLimit"
@@ -7348,6 +7675,35 @@
         },
         "type": "object"
       },
+      "webservice.TopoPath": {
+        "properties": {
+          "active": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "rate": {
+            "$ref": "#/components/schemas/webservice.Rate"
+          },
+          "requests": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "webservice.TopoSite": {
         "properties": {
           "accessLog": {
@@ -7397,6 +7753,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/webservice.TopoPath"
+            },
+            "type": "array"
           },
           "rate": {
             "$ref": "#/components/schemas/webservice.Rate"
@@ -7693,6 +8055,23 @@
               "type": "string"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "webservice.asnSearchResult": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/geoip.ASNResult"
+            },
+            "type": "array"
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer"
           }
         },
         "type": "object"
@@ -19109,7 +19488,7 @@
     },
     "/api/docker/containers/upgrade-batch": {
       "post": {
-        "description": "Erforderliche Berechtigung: `docker:write`.",
+        "description": "Images werden parallel geladen (Anzahl über die Moduleinstellung `pullConcurrency`, Standard 3); Stoppen des alten Containers, Neuerstellen und Starten erfolgen einzeln in der übermittelten Reihenfolge, der Container von Gately selbst kommt zuletzt. Gibt eine Aufgaben-ID zurück; den Fortschritt zeigt `items` in `GET /api/docker/tasks/{id}`.\n\nErforderliche Berechtigung: `docker:write`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -22484,7 +22863,7 @@
     },
     "/api/docker/settings": {
       "get": {
-        "description": "Enthält `host`, `mirrors`, `registries`, `proxy` und `autoCheckHours`. `proxy` ist der Netzwerk-Proxy auf Modulebene: leer bedeutet keiner, `direct` verbindet direkt, `update` verwendet den globalen Update-Proxy, oder eine Adresse mit `http://`, `https://` oder `socks5://`; wenn gesetzt, lädt Gately Images beim Pull und Upgrade über den Proxy herunter und importiert sie in den Daemon (nur Referenzen mit Tag); die Update-Prüfung fragt über den Proxy ab, ohne Images herunterzuladen.\n\nErforderliche Berechtigung: `docker:read`.",
+        "description": "Enthält `host`, `mirrors`, `registries`, `proxy` und `autoCheckHours`. `proxy` ist der Netzwerk-Proxy auf Modulebene: leer bedeutet keiner, `direct` verbindet direkt, `update` verwendet den globalen Update-Proxy, oder eine Adresse mit `http://`, `https://` oder `socks5://`; wenn gesetzt, lädt Gately Images beim Pull und Upgrade über den Proxy herunter und importiert sie in den Daemon (nur Referenzen mit Tag); die Update-Prüfung fragt über den Proxy ab, ohne Images herunterzuladen. `pullConcurrency` ist die Anzahl der Images, die beim Sammel-Upgrade gleichzeitig geladen werden, 1 bis 10, Standard 3.\n\nErforderliche Berechtigung: `docker:read`.",
         "responses": {
           "200": {
             "description": "Erfolgreich"
@@ -22754,7 +23133,7 @@
     },
     "/api/docker/tasks/{id}": {
       "get": {
-        "description": "Erforderliche Berechtigung: `docker:read`.",
+        "description": "Sammel-Upgrades enthalten `items`, je Container ein Eintrag: `state` ist pending, running, done, failed oder skipped; bei running ist `phase` pulling (Image wird geladen), pulled (wartet auf Umstellung) oder switching (wird neu erstellt), `downloaded` und `total` sind die geladenen und die bisher bekannten Gesamtbytes; `newId` ist die ID des neu erstellten Containers, `details` das Protokoll dieses Containers.\n\nErforderliche Berechtigung: `docker:read`.",
         "parameters": [
           {
             "in": "path",
@@ -32658,7 +33037,7 @@
     },
     "/api/geoip/lookup": {
       "get": {
-        "description": "Fragt Adressen in der im Web-Dienst importierten GeoIP-Datenbank ab. `ip` ist eine Adresse (wiederholbar oder kommagetrennt, höchstens 200 pro Abfrage; Port oder Präfixlänge sind erlaubt, abgefragt wird die enthaltene Adresse); `lang` ist die Oberflächensprache (z. B. `zh-CN` oder `en`) und bestimmt die Sprache der Regions- und Städtenamen, mit Englisch als Rückfall, wenn die Datenbank sie nicht enthält. Liefert `loaded` (ob eine Datenbank importiert ist), `city` (ob es eine Städtedatenbank ist) und `items`, nach der abgefragten Adresse geordnet, mit `country` (Ländercode, `LAN` für private und lokale Adressen), `region` (Bundesland, Provinz oder andere erste Verwaltungsebene) und `city`. Eine Länderdatenbank liefert nur `country`; Adressen, die nicht in der Datenbank stehen, fehlen. Jede angemeldete Identität und jedes API-Token darf sie aufrufen.\n\nJedes gültige API-Token hat Zugriff; eine bestimmte Berechtigung ist nicht erforderlich.",
+        "description": "Schlägt Adressen in den im Webdienst importierten GeoIP- und ASN-Datenbanken nach. `ip` ist eine Adresse (wiederholbar oder kommagetrennt, bis zu 200 pro Abfrage; Port oder Präfixlänge erlaubt), `lang` die UI-Sprache (z. B. `zh-CN`, `en`) für Regions- und Stadtnamen mit Fallback auf Englisch. Gibt `loaded` (GeoIP-Datenbank importiert), `city` (Stadtdatenbank), `asnLoaded` (ASN-Datenbank importiert) und `items` nach angefragter Adresse zurück: `country` (`LAN` für private/lokale Adressen), `region`, `city`, `asn` und `asnOrg`. Eine Länderdatenbank liefert nur `country`; ist nur eine ASN-Datenbank geladen, werden dennoch `asn`/`asnOrg` zurückgegeben; unbekannte Adressen entfallen. Alle angemeldeten Identitäten und API-Tokens dürfen diesen Endpunkt aufrufen.\n\nJedes gültige API-Token hat Zugriff; eine bestimmte Berechtigung ist nicht erforderlich.",
         "responses": {
           "200": {
             "description": "Erfolgreich"
@@ -33300,7 +33679,7 @@
     },
     "/api/guard/jails/test": {
       "post": {
-        "description": "`source` im Anfragekörper ist die Quelle der Regel: leer wird eine Protokollregel ausgewertet, `filter` ist ein regulärer Ausdruck und `lines` sind Protokollzeilen; zurückgegeben wird, ob jede Zeile trifft und die extrahierte Adresse; bei `web` werden `filter` und `ignore` als Pfadregeln ausgewertet und `lines` sind Anfragepfade; bei `tls` enthält `filter` die Handshake-Fehlertypen (einer pro Zeile: eof, reset, timeout, protocol, negotiation, nocert, alert, other) und `lines` die Fehlerursachen (der Teil nach „TLS-Handshake fehlgeschlagen“ im Protokoll); zurückgegeben werden der Typ `kind` jeder Zeile und ob er zu den gewählten Typen gehört.\n\nErforderliche Berechtigung: `guard:write`.",
+        "description": "`source` im Anfrage-Body gibt die Regelquelle an: leer prüft eine Log-Regel mit regulärem Ausdruck `filter` und Logzeilen `lines` und gibt Treffer sowie die erkannte Adresse zurück; `event` erwartet in `filter` und `ignore` ein Schlüsselwort oder `field=keyword` pro Zeile (`filter` darf leer sein), den Ereignistyp in `target` (zur Prüfung der Feldnamen, darf leer sein) und in `lines` Ereignisgründe oder `field=value`-Beispiele; `web` wertet `filter` und `ignore` als Pfadregeln und `lines` als Anfragepfade aus; `tls` erwartet in `filter` Handshake-Fehlertypen (einen pro Zeile: eof, reset, timeout, protocol, negotiation, nocert, alert, other) und in `lines` Fehlergründe und gibt jeweils `kind` sowie den Trefferstatus zurück.\n\nErforderliche Berechtigung: `guard:write`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -38169,7 +38548,7 @@
     },
     "/api/logs/storage": {
       "get": {
-        "description": "Liefert, ob Protokolle gespeichert werden, das Protokollverzeichnis und die Kapazität seiner Partition (`lowDisk` ist true, wenn weniger als 1/20 oder 200 MB frei sind), die Stufe aus den Einstellungen, die Anzahl der Einträge im Speicher und die Dateigrenzen, die Archivierungsrichtlinie des Zugriffsprotokolls sowie für jedes Modul mit Leseberechtigung: Anzahl und Kapazität der Einträge im Speicher, die tatsächlich wirksame niedrigste Stufe, Größe und Startzeit der Protokolldateien (aktuell, früher .1 und Archive), Zeit des ältesten und neuesten Eintrags, Grund des letzten Schreibfehlers (nur wenn danach kein Schreibvorgang gelang) und Ablauf des temporären Debuggings. Liest Dateiinformationen, daher nur bei Bedarf aufrufen.\n\nErforderliche Berechtigung: `logs:read`.",
+        "description": "Liefert, ob Protokolle gespeichert werden, das Protokollverzeichnis und die Kapazität seiner Partition (`lowDisk` ist true, wenn weniger als 1/20 oder 200 MB frei sind), die Stufe aus den Einstellungen, die Anzahl der Einträge im Speicher und die Dateigrenzen, die Archivierungsrichtlinie des Zugriffsprotokolls sowie für jedes Modul mit Leseberechtigung: Anzahl und Kapazität der Einträge im Speicher, die tatsächlich wirksame niedrigste Stufe, Größe und Startzeit der Protokolldateien (aktuell, früher .1 und Archive), Zeit des ältesten und neuesten Eintrags, Grund des letzten Schreibfehlers (nur wenn danach kein Schreibvorgang gelang) und Ablauf des temporären Debuggings. Liest Dateiinformationen, daher nur bei Bedarf aufrufen. `syslog` ist der Status der Weiterleitung an den Syslog-Server (Anzahl `sent`, `pending` und `dropped`, Zeitpunkt des letzten Sendens und des letzten Fehlers samt Grund); erfordert Leserechte für Systemprotokolle.\n\nErforderliche Berechtigung: `logs:read`.",
         "responses": {
           "200": {
             "description": "Erfolgreich"
@@ -42755,7 +43134,7 @@
     },
     "/api/notify/channels/{key}/test": {
       "post": {
-        "description": "Erforderliche Berechtigung: `notify:write`.",
+        "description": "**Nur für Anmeldesitzungen verfügbar; API-Tokens können auf diesen Endpunkt nicht zugreifen.**",
         "parameters": [
           {
             "in": "path",
@@ -42801,17 +43180,12 @@
             "description": "Dem Token fehlt die erforderliche Berechtigung"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
         "summary": "Testbenachrichtigung an einen Kanal senden",
         "tags": [
           "Benachrichtigungszentrale"
         ],
-        "x-required-scope": "notify:write",
-        "x-token-allowed": true
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
       }
     },
     "/api/notify/event-types": {
@@ -61942,7 +62316,7 @@
         "x-token-allowed": false
       },
       "put": {
-        "description": "`disabledModules` ist die Liste der IDs deaktivierter Module; ein Modul, von dem andere abhängen, kann nicht deaktiviert werden, und Änderungen gelten nach einem Neustart. In einem benutzerdefinierten Build bleiben die Schalter nicht einkompilierter Module beim Speichern unverändert erhalten. `gatewaySSO` aktiviert „Mit fnOS anmelden“ und wirkt nur im fnOS-Paket. `totpTrustDays` ist die Anzahl der Tage, die ein vertrauenswürdiges Gerät ohne Zwei-Faktor-Code auskommt (0 bis 365, Standard 7, 0 verlangt ihn bei jeder Anmeldung); ohne Angabe bleibt der Wert unverändert. Zu `denyMode`, `denyStatus` und `denyPage` siehe den Lese-Endpunkt.\n\n**Nur für Anmeldesitzungen verfügbar; API-Tokens können auf diesen Endpunkt nicht zugreifen.**",
+        "description": "`disabledModules` ist die Liste der IDs deaktivierter Module; ein Modul, von dem andere abhängen, kann nicht deaktiviert werden, und Änderungen gelten nach einem Neustart. In einem benutzerdefinierten Build bleiben die Schalter nicht einkompilierter Module beim Speichern unverändert erhalten. `gatewaySSO` aktiviert „Mit fnOS anmelden“ und wirkt nur im fnOS-Paket. `totpTrustDays` ist die Anzahl der Tage, die ein vertrauenswürdiges Gerät ohne Zwei-Faktor-Code auskommt (0 bis 365, Standard 7, 0 verlangt ihn bei jeder Anmeldung); ohne Angabe bleibt der Wert unverändert. Zu `denyMode`, `denyStatus` und `denyPage` siehe den Lese-Endpunkt. `syslog` konfiguriert die Weiterleitung der Laufzeitprotokolle: `enabled`, `server` (Hostname oder IP, optionaler Port, Standard 514), `protocol` (udp, tcp), `format` (rfc5424, rfc3164), `facility` (user, daemon, local0~local7) und `level` (niedrigste Stufe, leer für alle); wirkt sofort nach dem Speichern, unabhängig davon, ob Protokolle auf den Datenträger geschrieben werden.\n\n**Nur für Anmeldesitzungen verfügbar; API-Tokens können auf diesen Endpunkt nicht zugreifen.**",
         "requestBody": {
           "content": {
             "application/json": {
@@ -62044,6 +62418,61 @@
           }
         },
         "summary": "Client Secrets der Drittanbieter-Anmeldung im Klartext anzeigen",
+        "tags": [
+          "System"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
+      }
+    },
+    "/api/system/settings/syslog-test": {
+      "post": {
+        "description": "Nur für Anmeldesitzungen. Der Body enthält die `syslog`-Einstellungen (auch ungespeichert); damit wird ein Testprotokoll gesendet, bei Fehlern wird 502 mit dem Grund zurückgegeben. UDP kennt keine Bestätigung, Erfolg bedeutet nur, dass gesendet wurde.\n\n**Nur für Anmeldesitzungen verfügbar; API-Tokens können auf diesen Endpunkt nicht zugreifen.**",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolgreich"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Anfrageparameter fehlerhaft"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token ungültig, abgelaufen oder nicht angemeldet"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Dem Token fehlt die erforderliche Berechtigung"
+          }
+        },
+        "summary": "Syslog-Testprotokoll senden",
         "tags": [
           "System"
         ],
@@ -62779,7 +63208,7 @@
         "x-token-allowed": true
       },
       "post": {
-        "description": "Jede Instanz führt einen eigenen tailscaled aus und kann einem anderen Tailnet beitreten. Felder im Body: `name` (eindeutig); `enable`; `manageDaemon` true lässt Gately tailscaled ausführen, false bindet einen vorhandenen System-tailscaled an (nur `tailscale up` wird ausgeführt); `userspace` true verwendet Userspace-Netzwerk (`--tun=userspace-networking`), false Kernel-TUN. Diese beiden haben keinen Standardwert und sind ohne Angabe false, geben Sie sie daher ausdrücklich an. `stateDir` ist das Statusverzeichnis, leer für `tailscale/\u003cInstanz-Key\u003e` im Konfigurationsverzeichnis; verweisen Sie auf ein vorhandenes Statusverzeichnis, um die Knotenidentität ohne erneute Registrierung zu behalten. `socket` ist der Steuersocket, leer für `tailscaled.sock` im Statusverzeichnis bei verwaltetem Daemon. `authKey`, `hostname`, `loginServer`, `advertiseRoutes`, `advertiseExitNode`, `acceptRoutes`, `acceptDns` und `extraUpArgs` entsprechen Optionen von `tailscale up`; `port` ist der WireGuard-UDP-Port (0 für automatisch), `socks5` die SOCKS5-Adresse im Userspace-Netzwerk, und `daemonExtraArgs` und `daemonEnv` (ein `KEY=VALUE` pro Zeile) werden an tailscaled übergeben. Es kann höchstens eine Instanz im Kernel-Modus (verwaltet, nicht Userspace) gleichzeitig aktiviert sein; Steuersockets, Statusverzeichnisse und Ports ungleich 0 können nicht von zwei Instanzen gemeinsam genutzt werden, Konflikte liefern 400. `legacyStateDir` wird vom Server gepflegt und kennzeichnet eine aus der alten Einzelinstanz-Konfiguration migrierte Instanz, die bei leerem `stateDir` `\u003cKonfigurationsverzeichnis\u003e/tailscale` verwendet.\n\nErforderliche Berechtigung: `tailscale:write`.",
+        "description": "Jede Instanz führt einen eigenen tailscaled aus und kann einem anderen Tailnet beitreten. Felder im Body: `name` (eindeutig); `enable`; `manageDaemon` true lässt Gately tailscaled ausführen, false bindet einen vorhandenen System-tailscaled an (nur `tailscale up` wird ausgeführt); `userspace` true verwendet Userspace-Netzwerk (`--tun=userspace-networking`), false Kernel-TUN. Diese beiden haben keinen Standardwert und sind ohne Angabe false, geben Sie sie daher ausdrücklich an. `stateDir` ist das Statusverzeichnis, leer für `tailscale/\u003cInstanz-Key\u003e` im Konfigurationsverzeichnis; verweisen Sie auf ein vorhandenes Statusverzeichnis, um die Knotenidentität ohne erneute Registrierung zu behalten. `socket` ist der Steuersocket, leer für `tailscaled.sock` im Statusverzeichnis bei verwaltetem Daemon. `authKey`, `hostname`, `loginServer`, `advertiseRoutes`, `advertiseExitNode`, `advertiseTags`, `acceptRoutes`, `acceptDns` und `extraUpArgs` entsprechen Optionen von `tailscale up`; `port` ist der WireGuard-UDP-Port (0 für automatisch), `socks5` die SOCKS5-Adresse im Userspace-Netzwerk, und `daemonExtraArgs` und `daemonEnv` (ein `KEY=VALUE` pro Zeile) werden an tailscaled übergeben. Es kann höchstens eine Instanz im Kernel-Modus (verwaltet, nicht Userspace) gleichzeitig aktiviert sein; Steuersockets, Statusverzeichnisse und Ports ungleich 0 können nicht von zwei Instanzen gemeinsam genutzt werden, Konflikte liefern 400. `legacyStateDir` wird vom Server gepflegt und kennzeichnet eine aus der alten Einzelinstanz-Konfiguration migrierte Instanz, die bei leerem `stateDir` `\u003cKonfigurationsverzeichnis\u003e/tailscale` verwendet.\n\nErforderliche Berechtigung: `tailscale:write`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -63704,6 +64133,157 @@
           }
         ],
         "summary": "Serve-/Funnel-Regeln einer Instanz speichern und anwenden",
+        "tags": [
+          "Tailscale-Netzwerk"
+        ],
+        "x-required-scope": "tailscale:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/tailscale/instances/{key}/services": {
+      "get": {
+        "description": "Erforderliche Berechtigung: `tailscale:read`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "Erfolgreich"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Anfrageparameter fehlerhaft"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token ungültig, abgelaufen oder nicht angemeldet"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Dem Token fehlt die erforderliche Berechtigung"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Die von einer Instanz bereitgestellten Tailscale Services und ihren Status anzeigen",
+        "tags": [
+          "Tailscale-Netzwerk"
+        ],
+        "x-required-scope": "tailscale:read",
+        "x-token-allowed": true
+      },
+      "put": {
+        "description": "Erforderliche Berechtigung: `tailscale:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "services": {
+                    "items": {
+                      "$ref": "#/components/schemas/tailscale.Service"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "Erfolgreich"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Anfrageparameter fehlerhaft"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token ungültig, abgelaufen oder nicht angemeldet"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Dem Token fehlt die erforderliche Berechtigung"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Die von einer Instanz bereitgestellten Tailscale Services speichern und anwenden",
         "tags": [
           "Tailscale-Netzwerk"
         ],
@@ -71798,6 +72378,289 @@
           "Web-Dienst"
         ],
         "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn": {
+      "delete": {
+        "description": "Erforderliche Berechtigung: `webservice:write`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/geoip.Info"
+                }
+              }
+            },
+            "description": "Erfolgreich"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Anfrageparameter fehlerhaft"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token ungültig, abgelaufen oder nicht angemeldet"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Dem Token fehlt die erforderliche Berechtigung"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "ASN-Datenbank entfernen",
+        "tags": [
+          "Web-Dienst"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      },
+      "get": {
+        "description": "Erforderliche Berechtigung: `webservice:read`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/geoip.Info"
+                }
+              }
+            },
+            "description": "Erfolgreich"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Anfrageparameter fehlerhaft"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token ungültig, abgelaufen oder nicht angemeldet"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Dem Token fehlt die erforderliche Berechtigung"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "ASN-Datenbankstatus",
+        "tags": [
+          "Web-Dienst"
+        ],
+        "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn/download": {
+      "post": {
+        "description": "Erforderliche Berechtigung: `webservice:write`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.geoipDownload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolgreich"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Anfrageparameter fehlerhaft"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token ungültig, abgelaufen oder nicht angemeldet"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Dem Token fehlt die erforderliche Berechtigung"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "ASN-Datenbank (.mmdb) von URL herunterladen",
+        "tags": [
+          "Web-Dienst"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn/search": {
+      "get": {
+        "description": "Erforderliche Berechtigung: `webservice:read`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.asnSearchResult"
+                }
+              }
+            },
+            "description": "Erfolgreich"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Anfrageparameter fehlerhaft"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token ungültig, abgelaufen oder nicht angemeldet"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Dem Token fehlt die erforderliche Berechtigung"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Alle ASN-Nummern und Organisationen in der geladenen ASN-Datenbank durchsuchen (?q=Suchbegriff\u0026ids=Liste\u0026limit=50)",
+        "tags": [
+          "Web-Dienst"
+        ],
+        "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn/upload": {
+      "post": {
+        "description": "Erforderliche Berechtigung: `webservice:write`.",
+        "responses": {
+          "200": {
+            "description": "Erfolgreich"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Anfrageparameter fehlerhaft"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token ungültig, abgelaufen oder nicht angemeldet"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Dem Token fehlt die erforderliche Berechtigung"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "ASN-Datenbank hochladen (multipart-Feld file, .mmdb)",
+        "tags": [
+          "Web-Dienst"
+        ],
+        "x-required-scope": "webservice:write",
         "x-token-allowed": true
       }
     },

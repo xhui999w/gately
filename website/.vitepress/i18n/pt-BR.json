@@ -101,8 +101,8 @@
   "home": {
     "pill": "Gratuito e de código aberto · Apache-2.0",
     "announce": {
-      "text": "v0.8.1 lançado: filtro de países no listener, backends por caminho em sites estáticos, credenciais DNS reutilizáveis →",
-      "link": "/pt-BR/news/v0.8.1"
+      "text": "v0.8.2 lançada: planos de manutenção, status de várias instâncias, verificação de atualizações do Docker sem downloads →",
+      "link": "/pt-BR/news/v0.8.2"
     },
     "titleLine1": "Uma única entrada para os seus serviços auto-hospedados",
     "titleLine2": "Proxy reverso, HTTPS, DDNS, travessia de NAT, WAF e bloqueios em um único binário",
@@ -188,7 +188,7 @@
       },
       {
         "title": "Serviços Web",
-        "text": "Proxy reverso por domínio, redirecionamentos e arquivos estáticos; HTTPS, HTTP/3, WebSocket e protocolo PROXY; políticas com vários backends e pesos, health checks, compressão, limitação de taxa e cache de respostas; pode substituir o nginx: backends por caminho, autenticação delegada e usuários compartilhados com TOTP e login único, além de um provedor OIDC integrado."
+        "text": "Proxy reverso por domínio, redirecionamentos e arquivos estáticos; HTTPS, HTTP/3, WebSocket e protocolo PROXY; políticas com vários backends e pesos, health checks, compressão, limitação de taxa no site inteiro e por caminho e cache de respostas; pode substituir o nginx: backends por caminho, autenticação delegada e usuários compartilhados com TOTP e login único, além de um provedor OIDC integrado."
       },
       {
         "title": "Firewall WAF",
@@ -220,7 +220,7 @@
       },
       {
         "title": "Controle de acesso",
-        "text": "Regras de caminho por site, links de compartilhamento temporários, banimento automático após falhas de autenticação, filtro de países por GeoIP e listas de IPs permitidos e bloqueados; port knocking (SPA) compatível com fwknop que libera o SSH e outras portas apenas após um knock válido."
+        "text": "Regras de caminho por site, links de compartilhamento temporários, banimento automático após falhas de autenticação, filtro de países por GeoIP, filtro ASN, pré-filtro de requisições e listas de IPs permitidos e bloqueados; port knocking (SPA) compatível com fwknop que libera o SSH e outras portas apenas após um knock válido."
       },
       {
         "title": "Estatísticas e monitoramento",

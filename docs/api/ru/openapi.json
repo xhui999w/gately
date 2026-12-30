@@ -1595,6 +1595,17 @@
         },
         "type": "object"
       },
+      "geoip.ASNResult": {
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "org": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "geoip.Info": {
         "properties": {
           "buildTime": {
@@ -1750,6 +1761,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "observe": {
+            "type": "boolean"
           },
           "preset": {
             "type": "string"
@@ -1924,6 +1938,9 @@
             "type": "string"
           },
           "source": {
+            "type": "string"
+          },
+          "target": {
             "type": "string"
           }
         },
@@ -4126,6 +4143,12 @@
             },
             "type": "array"
           },
+          "advertiseTags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "authKey": {
             "type": "string"
           },
@@ -4171,9 +4194,21 @@
           "remark": {
             "type": "string"
           },
+          "retiredServices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "serves": {
             "items": {
               "$ref": "#/components/schemas/tailscale.ServeRule"
+            },
+            "type": "array"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.Service"
             },
             "type": "array"
           },
@@ -4239,6 +4274,12 @@
           },
           "rxBytes": {
             "type": "integer"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "txBytes": {
             "type": "integer"
@@ -4360,6 +4401,136 @@
             "type": "array"
           },
           "running": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.Service": {
+        "properties": {
+          "enable": {
+            "type": "boolean"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.ServiceEndpoint"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServiceEndpoint": {
+        "properties": {
+          "port": {
+            "type": "integer"
+          },
+          "proto": {
+            "type": "string"
+          },
+          "proxyProtocol": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServiceEndpointView": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "port": {
+            "type": "integer"
+          },
+          "proto": {
+            "type": "string"
+          },
+          "proxyProtocol": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServiceView": {
+        "properties": {
+          "enable": {
+            "type": "boolean"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.ServiceEndpointView"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ips": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServicesView": {
+        "properties": {
+          "busy": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          },
+          "foreign": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "httpsReady": {
+            "type": "boolean"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.ServiceView"
+            },
+            "type": "array"
+          },
+          "tagged": {
             "type": "boolean"
           }
         },
@@ -5398,6 +5569,38 @@
         },
         "type": "object"
       },
+      "webservice.HeaderCheckRule": {
+        "properties": {
+          "exemptMethods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "exemptPaths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "methods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
+          },
+          "requiredHeaders": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "webservice.HealthCheck": {
         "properties": {
           "enable": {
@@ -5683,10 +5886,37 @@
       },
       "webservice.Location": {
         "properties": {
+          "action": {
+            "type": "string"
+          },
+          "cleanUrls": {
+            "type": "boolean"
+          },
+          "contentType": {
+            "type": "string"
+          },
           "deny": {
             "type": "string"
           },
+          "keepPath": {
+            "type": "boolean"
+          },
+          "listDir": {
+            "type": "boolean"
+          },
+          "notFoundPage": {
+            "type": "string"
+          },
+          "panel": {
+            "type": "string"
+          },
           "prefix": {
+            "type": "string"
+          },
+          "redirectCode": {
+            "type": "integer"
+          },
+          "redirectTo": {
             "type": "string"
           },
           "requestHeaders": {
@@ -5694,6 +5924,15 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "root": {
+            "type": "string"
+          },
+          "spaFallback": {
+            "type": "boolean"
+          },
+          "statusCode": {
+            "type": "integer"
           },
           "stripPrefix": {
             "type": "boolean"
@@ -5703,6 +5942,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "text": {
+            "type": "string"
           },
           "upstreamH2c": {
             "type": "boolean"
@@ -6229,6 +6471,41 @@
         },
         "type": "object"
       },
+      "webservice.PreFilter": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "denyPaths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "denySubstrings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "denyUserAgents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "enable": {
+            "type": "boolean"
+          },
+          "headerRules": {
+            "items": {
+              "$ref": "#/components/schemas/webservice.HeaderCheckRule"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "webservice.Rate": {
         "properties": {
           "bps": {
@@ -6256,6 +6533,44 @@
           },
           "maxConns": {
             "type": "integer"
+          },
+          "rate": {
+            "type": "number"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/webservice.RateLimitRule"
+            },
+            "type": "array"
+          },
+          "rulesOff": {
+            "type": "boolean"
+          },
+          "siteOff": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "webservice.RateLimitRule": {
+        "properties": {
+          "burst": {
+            "type": "integer"
+          },
+          "keyBy": {
+            "type": "string"
+          },
+          "maxConns": {
+            "type": "integer"
+          },
+          "methods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
           },
           "rate": {
             "type": "number"
@@ -6638,6 +6953,15 @@
           "adminPass": {
             "type": "boolean"
           },
+          "asnMode": {
+            "type": "string"
+          },
+          "asns": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
           "authOptional": {
             "type": "boolean"
           },
@@ -6796,6 +7120,9 @@
           },
           "passAuthCookies": {
             "type": "boolean"
+          },
+          "preFilter": {
+            "$ref": "#/components/schemas/webservice.PreFilter"
           },
           "rateLimit": {
             "$ref": "#/components/schemas/webservice.RateLimit"
@@ -7348,6 +7675,35 @@
         },
         "type": "object"
       },
+      "webservice.TopoPath": {
+        "properties": {
+          "active": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "rate": {
+            "$ref": "#/components/schemas/webservice.Rate"
+          },
+          "requests": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "webservice.TopoSite": {
         "properties": {
           "accessLog": {
@@ -7397,6 +7753,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/webservice.TopoPath"
+            },
+            "type": "array"
           },
           "rate": {
             "$ref": "#/components/schemas/webservice.Rate"
@@ -7693,6 +8055,23 @@
               "type": "string"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "webservice.asnSearchResult": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/geoip.ASNResult"
+            },
+            "type": "array"
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer"
           }
         },
         "type": "object"
@@ -19109,7 +19488,7 @@
     },
     "/api/docker/containers/upgrade-batch": {
       "post": {
-        "description": "Требуемое разрешение: `docker:write`.",
+        "description": "Образы загружаются параллельно (количество задаёт параметр модуля `pullConcurrency`, по умолчанию 3); остановка старого контейнера, пересоздание и запуск выполняются по одному в переданном порядке, контейнер самого Gately идёт последним. Возвращает ID задачи; ход выполнения — в `items` ответа `GET /api/docker/tasks/{id}`.\n\nТребуемое разрешение: `docker:write`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -22484,7 +22863,7 @@
     },
     "/api/docker/settings": {
       "get": {
-        "description": "Содержит `host`, `mirrors`, `registries`, `proxy` и `autoCheckHours`. `proxy` — сетевой прокси уровня модуля: пусто — не использовать, `direct` — прямое подключение, `update` — глобальный прокси обновлений, либо адрес `http://`, `https://` или `socks5://`; если задан, при загрузке и обновлении Gately скачивает образы через прокси и импортирует их в демон (только ссылки с тегом); проверка обновлений выполняет запросы через прокси, не скачивая образы.\n\nТребуемое разрешение: `docker:read`.",
+        "description": "Содержит `host`, `mirrors`, `registries`, `proxy` и `autoCheckHours`. `proxy` — сетевой прокси уровня модуля: пусто — не использовать, `direct` — прямое подключение, `update` — глобальный прокси обновлений, либо адрес `http://`, `https://` или `socks5://`; если задан, при загрузке и обновлении Gately скачивает образы через прокси и импортирует их в демон (только ссылки с тегом); проверка обновлений выполняет запросы через прокси, не скачивая образы. `pullConcurrency` — сколько образов загружать одновременно при пакетном обновлении, от 1 до 10, по умолчанию 3.\n\nТребуемое разрешение: `docker:read`.",
         "responses": {
           "200": {
             "description": "Успешно"
@@ -22754,7 +23133,7 @@
     },
     "/api/docker/tasks/{id}": {
       "get": {
-        "description": "Требуемое разрешение: `docker:read`.",
+        "description": "Задачи пакетного обновления содержат `items`, по одному на контейнер: `state` — pending, running, done, failed или skipped; при running `phase` — pulling (загрузка образа), pulled (ожидает переключения) или switching (пересоздание), `downloaded` и `total` — загруженные байты и известный на данный момент общий объём; `newId` — ID пересозданного контейнера, `details` — журнал этого контейнера.\n\nТребуемое разрешение: `docker:read`.",
         "parameters": [
           {
             "in": "path",
@@ -32658,7 +33037,7 @@
     },
     "/api/geoip/lookup": {
       "get": {
-        "description": "Ищет адреса в базе GeoIP, импортированной в веб-сервисе. `ip` — адрес (можно повторять или перечислять через запятую, не более 200 за запрос; допускаются порт или длина префикса, ищется содержащийся в них адрес); `lang` — язык интерфейса (например, `zh-CN` или `en`), задающий язык названий регионов и городов, с английским по умолчанию, если в базе его нет. Возвращает `loaded` (импортирована ли база), `city` (база городов ли это) и `items` по запрошенным адресам с полями `country` (код страны, `LAN` для частных и локальных адресов), `region` (штат, провинция или иная единица первого уровня) и `city`. База стран даёт только `country`; адресов, которых нет в базе, в ответе нет. Вызывать может любая вошедшая учётная запись и любой API-токен.\n\nДоступно любому действительному API-токену, отдельное разрешение не требуется.",
+        "description": "Ищет адреса в базах GeoIP и ASN, импортированных в веб-сервис. `ip` — адрес (можно повторять или разделять запятыми, до 200 за запрос; допускаются порт и длина префикса), `lang` — язык интерфейса (`zh-CN`, `en` и др.) для названий регионов и городов (при отсутствии — английский). Возвращает `loaded` (загружена ли база GeoIP), `city` (база ли городов), `asnLoaded` (загружена ли база ASN) и `items` по запрошенным адресам: `country` (`LAN` для частных и локальных адресов), `region`, `city`, `asn` и `asnOrg`. База стран возвращает только `country`; если загружена только база ASN, всё равно возвращаются `asn`/`asnOrg`; отсутствующие адреса пропускаются. Доступно любой авторизованной учётной записи и любому API-токену.\n\nДоступно любому действительному API-токену, отдельное разрешение не требуется.",
         "responses": {
           "200": {
             "description": "Успешно"
@@ -33300,7 +33679,7 @@
     },
     "/api/guard/jails/test": {
       "post": {
-        "description": "`source` в теле запроса — источник правила: пустое значение разбирает правило журнала, где `filter` — регулярное выражение, а `lines` — строки журнала; возвращается, совпала ли каждая строка, и извлечённый адрес; при `web` `filter` и `ignore` разбираются как правила путей, а `lines` — пути запросов; при `tls` в `filter` указываются типы сбоев рукопожатия (по одному в строке: eof, reset, timeout, protocol, negotiation, nocert, alert, other), а в `lines` — причины сбоя (часть после «Сбой TLS-рукопожатия» в журнале); возвращается тип `kind` каждой строки и входит ли он в выбранные типы.\n\nТребуемое разрешение: `guard:write`.",
+        "description": "`source` в теле запроса задаёт источник правила: пустое значение проверяет правило журнала (`filter` — регулярное выражение, `lines` — строки журнала), тип события в `target` (для проверки имён полей, можно не указывать) и возвращает совпадения и извлечённый IP; `event` принимает по одному ключевому слову или `field=keyword` на строку в `filter` и `ignore` (`filter` может быть пустым) и примеры причин или `field=value` в `lines`; `web` разбирает `filter` и `ignore` как правила путей, а `lines` как пути запросов; `tls` принимает типы ошибок рукопожатия в `filter` (по одному на строку: eof, reset, timeout, protocol, negotiation, nocert, alert, other) и причины в `lines`, возвращая `kind` и признак совпадения.\n\nТребуемое разрешение: `guard:write`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -38169,7 +38548,7 @@
     },
     "/api/logs/storage": {
       "get": {
-        "description": "Возвращает признак сохранения на диск, каталог журналов и ёмкость его раздела (`lowDisk` равно true, когда свободно менее 1/20 или 200 МБ), уровень из настроек, число записей в памяти и ограничения файлов, политику архивации журнала доступа, а для каждого модуля с правом чтения: число записей и ёмкость в памяти, действующий минимальный уровень, размер и время начала файлов журнала (текущий, предыдущий .1 и архивы), время самой старой и самой новой записи, причину последней ошибки записи (указывается, только если после неё запись не удавалась) и время окончания временной отладки. Читает сведения о файлах, поэтому вызывайте по необходимости.\n\nТребуемое разрешение: `logs:read`.",
+        "description": "Возвращает признак сохранения на диск, каталог журналов и ёмкость его раздела (`lowDisk` равно true, когда свободно менее 1/20 или 200 МБ), уровень из настроек, число записей в памяти и ограничения файлов, политику архивации журнала доступа, а для каждого модуля с правом чтения: число записей и ёмкость в памяти, действующий минимальный уровень, размер и время начала файлов журнала (текущий, предыдущий .1 и архивы), время самой старой и самой новой записи, причину последней ошибки записи (указывается, только если после неё запись не удавалась) и время окончания временной отладки. Читает сведения о файлах, поэтому вызывайте по необходимости. `syslog` — состояние пересылки на сервер syslog (число записей `sent`, `pending` и `dropped`, время последней отправки и последней ошибки с причиной); требуется право чтения системных журналов.\n\nТребуемое разрешение: `logs:read`.",
         "responses": {
           "200": {
             "description": "Успешно"
@@ -42755,7 +43134,7 @@
     },
     "/api/notify/channels/{key}/test": {
       "post": {
-        "description": "Требуемое разрешение: `notify:write`.",
+        "description": "**Доступно только для сессий входа; API-токены не имеют доступа к этому эндпоинту.**",
         "parameters": [
           {
             "in": "path",
@@ -42801,17 +43180,12 @@
             "description": "У токена нет необходимого права"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
         "summary": "Отправить тестовое уведомление в канал",
         "tags": [
           "Центр уведомлений"
         ],
-        "x-required-scope": "notify:write",
-        "x-token-allowed": true
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
       }
     },
     "/api/notify/event-types": {
@@ -61942,7 +62316,7 @@
         "x-token-allowed": false
       },
       "put": {
-        "description": "`disabledModules` — список ID отключённых модулей; модуль, от которого зависят другие, отключить нельзя, изменения вступают в силу после перезапуска. В пользовательской сборке переключатели модулей, не включённых в сборку, при сохранении остаются без изменений. `gatewaySSO` включает вход через fnOS и работает только в пакете для fnOS. `totpTrustDays` — число дней, в течение которых доверенное устройство не запрашивает код двухфакторной аутентификации (от 0 до 365, по умолчанию 7, 0 — запрашивать при каждом входе); если не указано, значение не меняется. Про `denyMode`, `denyStatus` и `denyPage` см. описание эндпоинта чтения.\n\n**Доступно только для сессий входа; API-токены не имеют доступа к этому эндпоинту.**",
+        "description": "`disabledModules` — список ID отключённых модулей; модуль, от которого зависят другие, отключить нельзя, изменения вступают в силу после перезапуска. В пользовательской сборке переключатели модулей, не включённых в сборку, при сохранении остаются без изменений. `gatewaySSO` включает вход через fnOS и работает только в пакете для fnOS. `totpTrustDays` — число дней, в течение которых доверенное устройство не запрашивает код двухфакторной аутентификации (от 0 до 365, по умолчанию 7, 0 — запрашивать при каждом входе); если не указано, значение не меняется. Про `denyMode`, `denyStatus` и `denyPage` см. описание эндпоинта чтения. `syslog` настраивает пересылку журналов работы: `enabled`, `server` (имя хоста или IP, можно с портом, по умолчанию 514), `protocol` (udp, tcp), `format` (rfc5424, rfc3164), `facility` (user, daemon, local0~local7) и `level` (минимальный уровень, пусто — все); действует сразу после сохранения независимо от записи журналов на диск.\n\n**Доступно только для сессий входа; API-токены не имеют доступа к этому эндпоинту.**",
         "requestBody": {
           "content": {
             "application/json": {
@@ -62044,6 +62418,61 @@
           }
         },
         "summary": "Показать Client Secret стороннего входа открытым текстом",
+        "tags": [
+          "Система"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
+      }
+    },
+    "/api/system/settings/syslog-test": {
+      "post": {
+        "description": "Только для сеансов входа. Тело запроса — настройки `syslog` (можно несохранённые); с ними отправляется одна тестовая запись, при ошибке возвращается 502 с причиной. UDP не подтверждает доставку, поэтому успех означает лишь, что запись отправлена.\n\n**Доступно только для сессий входа; API-токены не имеют доступа к этому эндпоинту.**",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "summary": "Отправить тестовую запись syslog",
         "tags": [
           "Система"
         ],
@@ -62779,7 +63208,7 @@
         "x-token-allowed": true
       },
       "post": {
-        "description": "Каждый экземпляр запускает собственный tailscaled и может подключаться к своей tailnet. Поля тела запроса: `name` (уникальное); `enable`; `manageDaemon` = true — Gately запускает tailscaled, false — подключение к уже работающему системному tailscaled (выполняется только `tailscale up`); `userspace` = true — сеть в пространстве пользователя (`--tun=userspace-networking`), false — TUN ядра. У этих двух полей нет значения по умолчанию, без указания они равны false, поэтому задавайте их явно. `stateDir` — каталог состояния, пустой — `tailscale/\u003cключ экземпляра\u003e` в каталоге конфигурации; укажите существующий каталог состояния, чтобы сохранить идентичность узла без повторной регистрации. `socket` — управляющий сокет, пустой при управлении демоном — `tailscaled.sock` в каталоге состояния. `authKey`, `hostname`, `loginServer`, `advertiseRoutes`, `advertiseExitNode`, `acceptRoutes`, `acceptDns` и `extraUpArgs` соответствуют параметрам `tailscale up`; `port` — UDP-порт WireGuard (0 — автоматически), `socks5` — адрес SOCKS5 в сети пространства пользователя, `daemonExtraArgs` и `daemonEnv` (по одному `KEY=VALUE` в строке) передаются tailscaled. Одновременно может быть включён не более одного экземпляра в режиме ядра (управляемого и не в пространстве пользователя); управляющие сокеты, каталоги состояния и ненулевые порты не могут использоваться двумя экземплярами, при конфликте возвращается 400. `legacyStateDir` поддерживается сервером и отмечает экземпляр, перенесённый из старой конфигурации с одним экземпляром, который при пустом `stateDir` использует `\u003cкаталог конфигурации\u003e/tailscale`.\n\nТребуемое разрешение: `tailscale:write`.",
+        "description": "Каждый экземпляр запускает собственный tailscaled и может подключаться к своей tailnet. Поля тела запроса: `name` (уникальное); `enable`; `manageDaemon` = true — Gately запускает tailscaled, false — подключение к уже работающему системному tailscaled (выполняется только `tailscale up`); `userspace` = true — сеть в пространстве пользователя (`--tun=userspace-networking`), false — TUN ядра. У этих двух полей нет значения по умолчанию, без указания они равны false, поэтому задавайте их явно. `stateDir` — каталог состояния, пустой — `tailscale/\u003cключ экземпляра\u003e` в каталоге конфигурации; укажите существующий каталог состояния, чтобы сохранить идентичность узла без повторной регистрации. `socket` — управляющий сокет, пустой при управлении демоном — `tailscaled.sock` в каталоге состояния. `authKey`, `hostname`, `loginServer`, `advertiseRoutes`, `advertiseExitNode`, `advertiseTags`, `acceptRoutes`, `acceptDns` и `extraUpArgs` соответствуют параметрам `tailscale up`; `port` — UDP-порт WireGuard (0 — автоматически), `socks5` — адрес SOCKS5 в сети пространства пользователя, `daemonExtraArgs` и `daemonEnv` (по одному `KEY=VALUE` в строке) передаются tailscaled. Одновременно может быть включён не более одного экземпляра в режиме ядра (управляемого и не в пространстве пользователя); управляющие сокеты, каталоги состояния и ненулевые порты не могут использоваться двумя экземплярами, при конфликте возвращается 400. `legacyStateDir` поддерживается сервером и отмечает экземпляр, перенесённый из старой конфигурации с одним экземпляром, который при пустом `stateDir` использует `\u003cкаталог конфигурации\u003e/tailscale`.\n\nТребуемое разрешение: `tailscale:write`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -63704,6 +64133,157 @@
           }
         ],
         "summary": "Сохранить и применить правила Serve / Funnel экземпляра",
+        "tags": [
+          "Сеть Tailscale"
+        ],
+        "x-required-scope": "tailscale:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/tailscale/instances/{key}/services": {
+      "get": {
+        "description": "Требуемое разрешение: `tailscale:read`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Показать Tailscale Services, публикуемые экземпляром, и их состояние",
+        "tags": [
+          "Сеть Tailscale"
+        ],
+        "x-required-scope": "tailscale:read",
+        "x-token-allowed": true
+      },
+      "put": {
+        "description": "Требуемое разрешение: `tailscale:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "services": {
+                    "items": {
+                      "$ref": "#/components/schemas/tailscale.Service"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Сохранить и применить Tailscale Services, публикуемые экземпляром",
         "tags": [
           "Сеть Tailscale"
         ],
@@ -71798,6 +72378,289 @@
           "Веб-служба"
         ],
         "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn": {
+      "delete": {
+        "description": "Требуемое разрешение: `webservice:write`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/geoip.Info"
+                }
+              }
+            },
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Удалить базу ASN",
+        "tags": [
+          "Веб-служба"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      },
+      "get": {
+        "description": "Требуемое разрешение: `webservice:read`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/geoip.Info"
+                }
+              }
+            },
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Статус базы данных ASN",
+        "tags": [
+          "Веб-служба"
+        ],
+        "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn/download": {
+      "post": {
+        "description": "Требуемое разрешение: `webservice:write`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.geoipDownload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Скачать базу ASN (.mmdb) по URL",
+        "tags": [
+          "Веб-служба"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn/search": {
+      "get": {
+        "description": "Требуемое разрешение: `webservice:read`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.asnSearchResult"
+                }
+              }
+            },
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Поиск по всем номерам ASN и организациям в загруженной базе ASN (?q=запрос\u0026ids=список\u0026limit=50)",
+        "tags": [
+          "Веб-служба"
+        ],
+        "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn/upload": {
+      "post": {
+        "description": "Требуемое разрешение: `webservice:write`.",
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Ошибка параметров запроса"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Токен недействителен, истёк или вход не выполнен"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "У токена нет необходимого права"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Загрузить базу ASN (multipart-поле file, .mmdb)",
+        "tags": [
+          "Веб-служба"
+        ],
+        "x-required-scope": "webservice:write",
         "x-token-allowed": true
       }
     },

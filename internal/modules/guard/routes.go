@@ -56,9 +56,12 @@ type banRequest struct {
 }
 
 type testRequest struct {
-	// Source 为规则来源，为 web 时 Filter、Ignore 按路径规则解析，Lines 为待测试的请求路径；
+	// Source 为规则来源，为 event 时 Filter、Ignore 按关键词或 key=substr 解析，Lines 为事件原因或字段样例；
+	// 为 web 时 Filter、Ignore 按路径规则解析，Lines 为待测试的请求路径；
 	// 为 tls 时 Filter 为原因类别，Lines 为握手失败原因（net/http 日志中冒号之后的部分）
 	Source string `json:"source,omitempty"`
+	// Target 只用于 event 来源：事件类型，用来检查条件中的字段名，留空时接受各类事件的全部字段
+	Target string `json:"target,omitempty"`
 	Filter string `json:"filter"`
 	Ignore string `json:"ignore"`
 	// Lines 为待测试的日志内容，每行一条
@@ -134,6 +137,10 @@ func (m *Module) handleTest(w http.ResponseWriter, r *http.Request) {
 	var req testRequest
 	if err := httpx.ReadJSON(r, &req); err != nil {
 		httpx.Error(w, http.StatusBadRequest, "%v", err)
+		return
+	}
+	if req.Source == SourceEvent {
+		m.testEvent(w, req)
 		return
 	}
 	if req.Source == SourceWeb {
@@ -350,6 +357,32 @@ func (m *Module) testTLS(w http.ResponseWriter, req testRequest) {
 	for _, l := range lines {
 		kind := webprobe.ClassifyTLS(l)
 		out = append(out, TestResult{Line: l, Kind: kind, Matched: tm.kinds[kind]})
+	}
+	httpx.OK(w, out)
+}
+
+// testEvent 用样例原因或字段行测试内部事件规则的过滤与排除条件。
+func (m *Module) testEvent(w http.ResponseWriter, req testRequest) {
+	if _, ok := eventSources[req.Target]; !ok && req.Target != "" {
+		httpx.Error(w, http.StatusBadRequest, "不支持的事件类型 %q", req.Target)
+		return
+	}
+	if err := checkEventRuleSize(req.Filter, req.Ignore); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "%v", err)
+		return
+	}
+	em, err := newEventMatcher(Jail{Target: req.Target, Filter: req.Filter, Ignore: req.Ignore})
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "%v", err)
+		return
+	}
+	lines := splitLines(req.Lines)
+	if len(lines) > 1000 {
+		lines = lines[:1000]
+	}
+	out := make([]TestResult, 0, len(lines))
+	for _, l := range lines {
+		out = append(out, TestResult{Line: l, Matched: em.match(parseTestEvent(l))})
 	}
 	httpx.OK(w, out)
 }

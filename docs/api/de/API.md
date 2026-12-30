@@ -219,6 +219,8 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | POST | `/api/tailscale/instances/{key}/logout` | `tailscale:write` | Tailscale-Instanz abmelden |
 | GET | `/api/tailscale/instances/{key}/serve` | `tailscale:read` | Serve-/Funnel-Regeln einer Instanz und ihren Status anzeigen |
 | PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | Serve-/Funnel-Regeln einer Instanz speichern und anwenden |
+| GET | `/api/tailscale/instances/{key}/services` | `tailscale:read` | Die von einer Instanz bereitgestellten Tailscale Services und ihren Status anzeigen |
+| PUT | `/api/tailscale/instances/{key}/services` | `tailscale:write` | Die von einer Instanz bereitgestellten Tailscale Services speichern und anwenden |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Tailscale-Programmeinstellungen lesen |
 | PUT | `/api/tailscale/settings` | Nur Anmeldesitzung | Tailscale-Programmeinstellungen speichern |
 | GET | `/api/tailscale/install` | `tailscale:read` | Installationsinfo und Fortschritt eines verwalteten Programms anzeigen |
@@ -599,6 +601,11 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | POST | `/api/webservice/geoip/upload` | `webservice:write` | GeoIP-Datenbank hochladen (multipart-Feld file, .mmdb) |
 | POST | `/api/webservice/geoip/download` | `webservice:write` | GeoIP-Datenbank (.mmdb) von einer Adresse herunterladen |
 | DELETE | `/api/webservice/geoip` | `webservice:write` | GeoIP-Datenbank entfernen |
+| GET | `/api/webservice/geoip/asn` | `webservice:read` | ASN-Datenbankstatus |
+| GET | `/api/webservice/geoip/asn/search` | `webservice:read` | Alle ASN-Nummern und Organisationen in der geladenen ASN-Datenbank durchsuchen (?q=Suchbegriff&ids=Liste&limit=50) |
+| POST | `/api/webservice/geoip/asn/upload` | `webservice:write` | ASN-Datenbank hochladen (multipart-Feld file, .mmdb) |
+| POST | `/api/webservice/geoip/asn/download` | `webservice:write` | ASN-Datenbank (.mmdb) von URL herunterladen |
+| DELETE | `/api/webservice/geoip/asn` | `webservice:write` | ASN-Datenbank entfernen |
 
 ## Einbruchschutz
 
@@ -1079,7 +1086,7 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | PUT | `/api/notify/settings` | `notify:write` | Benachrichtigungseinstellungen speichern |
 | GET | `/api/notify/event-types` | `notify:read` | Abonnierbare Ereignistypen |
 | GET | `/api/notify/history` | `notify:read` | Letzte Zustellungsprotokolle |
-| POST | `/api/notify/channels/{key}/test` | `notify:write` | Testbenachrichtigung an einen Kanal senden |
+| POST | `/api/notify/channels/{key}/test` | Nur Anmeldesitzung | Testbenachrichtigung an einen Kanal senden |
 | POST | `/api/notify/channels/test-webhook` | Nur Anmeldesitzung | Sendet eine Testbenachrichtigung mit der (ggf. noch nicht gespeicherten) Webhook-Kanalkonfiguration; liefert Variablenwerte, die erzeugte Anfrage und die Antwort |
 | GET | `/api/notify/pending` | `notify:read` | Ausstehende Benachrichtigungen |
 | DELETE | `/api/notify/pending` | `notify:write` | Ausstehende Benachrichtigungen löschen |
@@ -1289,6 +1296,7 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | GET | `/api/system/settings` | Nur Anmeldesitzung | Globale Einstellungen lesen |
 | PUT | `/api/system/settings` | Nur Anmeldesitzung | Globale Einstellungen speichern |
 | GET | `/api/system/settings/secrets` | Nur Anmeldesitzung | Client Secrets der Drittanbieter-Anmeldung im Klartext anzeigen |
+| POST | `/api/system/settings/syslog-test` | Nur Anmeldesitzung | Syslog-Testprotokoll senden |
 | GET | `/api/system/info` | `status:read` | Systeminformationen anzeigen |
 | GET | `/api/system/storage` | `system:read` | Speicherbelegung anzeigen |
 | GET | `/api/system/nettraffic` | `status:read` | Verkehrsstatistik der Netzwerkschnittstellen abfragen |
@@ -2052,6 +2060,13 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | `clients` | Map von `frp.ClientStatus` |
 | `servers` | Map von `frp.ServerSummary` |
 
+### geoip.ASNResult
+
+| Feld | Typ |
+| --- | --- |
+| `number` | integer |
+| `org` | string |
+
 ### geoip.Info
 
 | Feld | Typ |
@@ -2115,6 +2130,7 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | `key` | string |
 | `maxRetry` | integer |
 | `name` | string |
+| `observe` | boolean |
 | `preset` | string |
 | `remark` | string |
 | `source` | string |
@@ -2197,6 +2213,7 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | `ignore` | string |
 | `lines` | string |
 | `source` | string |
+| `target` | string |
 
 ### hooktest.Result
 
@@ -3081,6 +3098,7 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | `acceptRoutes` | boolean |
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Array von string |
+| `advertiseTags` | Array von string |
 | `authKey` | string |
 | `autoFirewall` | boolean |
 | `daemonEnv` | string |
@@ -3096,7 +3114,9 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
+| `retiredServices` | Array von string |
 | `serves` | Array von `tailscale.ServeRule` |
+| `services` | Array von `tailscale.Service` |
 | `socket` | string |
 | `socks5` | string |
 | `stateDir` | string |
@@ -3119,6 +3139,7 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | `relay` | string |
 | `routes` | Array von string |
 | `rxBytes` | integer |
+| `tags` | Array von string |
 | `txBytes` | integer |
 
 ### tailscale.ServeApplied
@@ -3171,6 +3192,61 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | `error` | string |
 | `rules` | Array von `tailscale.ServeRuleView` |
 | `running` | boolean |
+
+### tailscale.Service
+
+| Feld | Typ |
+| --- | --- |
+| `enable` | boolean |
+| `endpoints` | Array von `tailscale.ServiceEndpoint` |
+| `id` | string |
+| `name` | string |
+| `remark` | string |
+
+### tailscale.ServiceEndpoint
+
+| Feld | Typ |
+| --- | --- |
+| `port` | integer |
+| `proto` | string |
+| `proxyProtocol` | integer |
+| `target` | string |
+
+### tailscale.ServiceEndpointView
+
+| Feld | Typ |
+| --- | --- |
+| `active` | boolean |
+| `port` | integer |
+| `proto` | string |
+| `proxyProtocol` | integer |
+| `target` | string |
+| `url` | string |
+
+### tailscale.ServiceView
+
+| Feld | Typ |
+| --- | --- |
+| `enable` | boolean |
+| `endpoints` | Array von `tailscale.ServiceEndpointView` |
+| `error` | string |
+| `id` | string |
+| `ips` | Array von string |
+| `name` | string |
+| `remark` | string |
+| `state` | string |
+
+### tailscale.ServicesView
+
+| Feld | Typ |
+| --- | --- |
+| `busy` | boolean |
+| `error` | string |
+| `foreign` | Array von string |
+| `httpsReady` | boolean |
+| `running` | boolean |
+| `services` | Array von `tailscale.ServiceView` |
+| `tagged` | boolean |
 
 ### tailscale.Settings
 
@@ -3628,6 +3704,16 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | `loginUrl` | string |
 | `url` | string |
 
+### webservice.HeaderCheckRule
+
+| Feld | Typ |
+| --- | --- |
+| `exemptMethods` | Array von string |
+| `exemptPaths` | Array von string |
+| `methods` | Array von string |
+| `path` | string |
+| `requiredHeaders` | Array von string |
+
 ### webservice.HealthCheck
 
 | Feld | Typ |
@@ -3736,11 +3822,24 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 
 | Feld | Typ |
 | --- | --- |
+| `action` | string |
+| `cleanUrls` | boolean |
+| `contentType` | string |
 | `deny` | string |
+| `keepPath` | boolean |
+| `listDir` | boolean |
+| `notFoundPage` | string |
+| `panel` | string |
 | `prefix` | string |
+| `redirectCode` | integer |
+| `redirectTo` | string |
 | `requestHeaders` | Array von string |
+| `root` | string |
+| `spaFallback` | boolean |
+| `statusCode` | integer |
 | `stripPrefix` | boolean |
 | `targets` | Array von string |
+| `text` | string |
 | `upstreamH2c` | boolean |
 
 ### webservice.LoginPage
@@ -3959,6 +4058,17 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | `s5xx` | integer |
 | `t` | integer |
 
+### webservice.PreFilter
+
+| Feld | Typ |
+| --- | --- |
+| `action` | string |
+| `denyPaths` | Array von string |
+| `denySubstrings` | Array von string |
+| `denyUserAgents` | Array von string |
+| `enable` | boolean |
+| `headerRules` | Array von `webservice.HeaderCheckRule` |
+
 ### webservice.Rate
 
 | Feld | Typ |
@@ -3975,6 +4085,20 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | `burst` | integer |
 | `enable` | boolean |
 | `maxConns` | integer |
+| `rate` | number |
+| `rules` | Array von `webservice.RateLimitRule` |
+| `rulesOff` | boolean |
+| `siteOff` | boolean |
+
+### webservice.RateLimitRule
+
+| Feld | Typ |
+| --- | --- |
+| `burst` | integer |
+| `keyBy` | string |
+| `maxConns` | integer |
+| `methods` | Array von string |
+| `path` | string |
 | `rate` | number |
 
 ### webservice.RatePoint
@@ -4134,6 +4258,8 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | --- | --- |
 | `accessLog` | boolean |
 | `adminPass` | boolean |
+| `asnMode` | string |
+| `asns` | Array von integer |
 | `authOptional` | boolean |
 | `basicAuth` | boolean |
 | `cache` | `webservice.CacheConfig` |
@@ -4177,6 +4303,7 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | `oauthUsers` | Array von string |
 | `panel` | string |
 | `passAuthCookies` | boolean |
+| `preFilter` | `webservice.PreFilter` |
 | `rateLimit` | `webservice.RateLimit` |
 | `redirectCode` | integer |
 | `redirectTo` | string |
@@ -4395,6 +4522,19 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | `sites` | Array von `webservice.TopoSite` |
 | `tls` | boolean |
 
+### webservice.TopoPath
+
+| Feld | Typ |
+| --- | --- |
+| `active` | integer |
+| `bytes` | integer |
+| `id` | string |
+| `kind` | string |
+| `prefix` | string |
+| `rate` | `webservice.Rate` |
+| `requests` | integer |
+| `target` | string |
+
 ### webservice.TopoSite
 
 | Feld | Typ |
@@ -4412,6 +4552,7 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | `id` | string |
 | `key` | string |
 | `name` | string |
+| `paths` | Array von `webservice.TopoPath` |
 | `rate` | `webservice.Rate` |
 | `requests` | integer |
 | `running` | boolean |
@@ -4520,6 +4661,14 @@ Wildcard-Schreibweise: `*:read` bedeutet Lesezugriff auf alle Module, `*:write` 
 | `selfServicePassword` | boolean |
 | `sites` | Array von `webservice.UserSite` |
 | `ssoDomains` | Array von string |
+
+### webservice.asnSearchResult
+
+| Feld | Typ |
+| --- | --- |
+| `items` | Array von `geoip.ASNResult` |
+| `loaded` | boolean |
+| `total` | integer |
 
 ### webservice.banRequest
 

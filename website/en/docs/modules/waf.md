@@ -25,7 +25,7 @@ Before deleting or disabling a WAF instance, the confirmation dialog lists the s
 
 ## Regex pre-filter
 
-Each instance has a "Regex pre-filter" switch, on by default (instances that existed before the upgrade count as on). When on, the WAF first uses literal keywords from the rules to skip regular expressions that cannot match, cutting detection CPU by about 16%. Known: at the default protection level (paranoia level 1) one sample of CRS regression test 942220 #2 is missed. Turn the switch off to restore full detection.
+Each instance has a "Regex pre-filter" switch, on by default (instances that existed before the upgrade count as on). When on, the WAF first uses literal keywords from the rules to skip regular expressions that cannot match, cutting detection CPU by about 16%.
 
 ## Admin UI requests
 
@@ -46,6 +46,8 @@ The rule groups of an instance load from top to bottom; use the move up and move
 - Runtime allow or exclusion rules (`allow`, `ctl:ruleRemoveById`, `ctl:ruleRemoveTargetById`, etc.) must sit above the OWASP CRS group, or CRS may block the request first;
 - Configuration-time directives such as `SecRuleRemoveById` and `SecRuleUpdateTargetById` only affect rules that are already loaded, so they must sit below the CRS group; above it they have no effect.
 
+In custom rules, `REQUEST_URI` is the address after one round of percent-decoding, so `/%61dmin` matches as `/admin`. To match the encoded text itself (such as `%2e%2e`), use `REQUEST_URI_RAW`.
+
 ## Sites that take large uploads
 
 By default the WAF inspects request bodies of up to 12.5 MB and rejects larger requests (413), so cloud drives, WebDAV and file managers cannot upload big files. Adjust this in the instance's "Request body inspection":
@@ -58,6 +60,8 @@ By default the WAF inspects request bodies of up to 12.5 MB and rejects larger r
 We recommend a separate instance for cloud drive and WebDAV sites: turn on "WebDAV and upload compatible" and choose "Inspect the first part only", add the upload endpoints to the skipped paths if needed, and let other sites keep the defaults.
 
 curl, rclone and similar clients send an `Expect: 100-continue` header when uploading larger content, which CRS 4 blocks by default. All Gately instances allow this header (Gately handles 100-continue itself), so no extra setting is needed.
+
+Each request may carry up to 5000 arguments (query parameters, form fields, or values in JSON and XML) and 1000 uploaded files; beyond that the WAF answers 400. If an endpoint such as a bulk import needs more, add a custom SecLang rule group containing `SecArgumentsLimit 10000` (`SecUploadFileLimit` for the number of files), or add its path to the paths that skip body inspection. Inspection time grows with the number of arguments, so raise the limit only as far as you need.
 
 ## Using SafeLine
 

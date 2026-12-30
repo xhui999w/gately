@@ -20,7 +20,7 @@ A última etapa mostra o endereço clicável e o que fazer quando o domínio ain
 
 - O listener é encontrado pela porta do endereço (porta principal ou porta HTTP extra). Se nada nesta máquina escuta essa porta, é exibido um aviso; para requisições que chegam por redirecionamento de portas, roteamento por protocolo ou frp, use «Listener» para avaliar diretamente um listener específico. Um listener desativado ou que falhou ao iniciar aparece com o motivo.
 - As etapas são explicadas em ordem: o certificado escolhido no handshake HTTPS (o handshake falha quando nenhum certificado cobre o domínio), se uma requisição em texto simples é redirecionada para HTTPS, o site e a regra de domínio correspondentes (exata, curinga ou entregue ao site padrão), encerramento da conexão, controle de acesso, WAF, autenticação, reescritas do tipo redirecionamento, regras de caminho, distribuição por usuário, reescrita de caminho, backends por caminho e o backend final, o destino do redirecionamento ou o código de status do texto fixo. O destino do redirecionamento é gerado pela mesma função usada em tempo de execução.
-- Bloqueios, listas de IP, admissão por batida, filtro de países, limite de taxa, WAF, autenticação e distribuição por usuário dependem do endereço do visitante, do estado de login e de contadores em tempo real, e são marcados como «Decidido em tempo de execução». Ao preencher «IP do visitante», bloqueios, listas de IP, admissão por batida e filtro de países indicam permitir ou negar para esse endereço e o estado atual, enquanto limite de taxa, WAF e autenticação continuam decididos em tempo de execução.
+- Bloqueios, listas de IP, admissão por batida, filtro de países, filtro ASN, pré-filtro de requisições, limite de taxa, WAF, autenticação e distribuição por usuário dependem do endereço do visitante, do estado de login e de contadores em tempo real, e são marcados como «Decidido em tempo de execução». Ao preencher «IP do visitante», bloqueios, listas de IP, admissão por batida, filtro de países e filtro ASN indicam permitir ou negar para esse endereço e o estado atual, enquanto limite de taxa, WAF e autenticação continuam decididos em tempo de execução.
 - Enquanto a janela está aberta, ela reverifica periodicamente, e o resultado é atualizado com um aviso quando a configuração do serviço web muda.
 
 O teste apenas lê o estado em execução: não grava configuração, não conta nas estatísticas e não envia requisição ao backend, e contas somente leitura também podem usá-lo. O endpoint é `GET /api/webservice/route-match?url=&method=&listener=&ip=`.
@@ -461,7 +461,7 @@ A lista de bloqueio é compartilhada com a [Prevenção de intrusão](/pt-BR/doc
 
 ### Filtro de países por GeoIP
 
-O "Filtro de países" de um site tem três modos: desativado, permitir apenas e negar. Informe códigos de país ISO de duas letras separados por vírgula, como `CN, HK, US`. Pelo menos um país é obrigatório quando ativado.
+O "Filtro de países" de um site tem três modos: desativado, permitir apenas e negar. Você pode pesquisar e selecionar vários países pelo código ISO de duas letras ou pelo nome, ou usar grupos rápidos de região (China continental, Grande China, Sudeste Asiático). Pelo menos um país é obrigatório quando ativado.
 
 - A filtragem depende de um banco de dados GeoIP, que você precisa importar antes em "Configurações globais → Banco de dados GeoIP": envie um arquivo `.mmdb` (um `.mmdb.gz` ou o arquivo `.tar.gz` da MaxMind também servem) ou informe uma URL de download (o "Proxy de download" usa por padrão o proxy global de atualização e conecta direto enquanto nenhum estiver definido). MaxMind GeoLite2, DB-IP e outros bancos de países ou cidades são compatíveis; o limite de envio é 257 MB, e o banco descompactado pode ter até 256 MB;
 - Quando nenhum banco de dados está carregado, a filtragem não tem efeito (todos os visitantes passam) e a interface mostra um aviso;
@@ -477,28 +477,55 @@ As configurações avançadas do listener também têm um filtro de países. Ele
 - Entradas que podem receber HTTP sem criptografia (listener HTTP, porta HTTP extra, HTTP sem criptografia na mesma porta) respondem primeiro às validações ACME HTTP-01 em andamento e depois aplicam o filtro;
 - Conexões bloqueadas só são registradas em nível debug e contadas em `gately_listener_requests_total{action="country_blocked"}`; o teste de rota mostra esta etapa. Endereços banidos descartados pelo firewall do sistema e a detecção de varredura no kernel continuam agindo antes.
 
+#### Filtro de ASN (sistema autônomo / nuvem e operadoras)
+
+O "Filtro de ASN" de um site também oferece três modos — desativado, permitir apenas e negar — para bloquear ou permitir o tráfego pelo número de sistema autônomo (provedores de nuvem, data centers ou operadoras):
+
+- A filtragem usa um banco ASN separado importado em "Configurações globais → Banco de dados ASN" (compatível com MaxMind `GeoLite2-ASN.mmdb` e `DB-IP ASN Lite`; aceita envio de `.mmdb`, `.mmdb.gz`, `.tar.gz` ou URL de download com os mesmos limites de tamanho do banco de países);
+- Após a importação, o seletor permite pesquisar todas as entradas do banco pelo número AS (como `15169` ou `AS15169`) ou nome da organização, digitar números manualmente ou escolher provedores comuns; pelo menos um ASN é obrigatório quando ativado;
+- Quando nenhum banco ASN está carregado, o filtro não tem efeito (todos os visitantes passam) e a interface exibe um aviso; endereços de rede privada e `100.64.0.0/10` são sempre permitidos; no modo "Negar", endereços ausentes do banco são permitidos.
+
 ### Localização de IP {#ip-geo}
 
 Com um banco GeoIP importado, a interface de administração mostra a localização dos endereços IP onde quer que os liste: auditoria de visitantes, principais IPs de origem nas estatísticas do site, conexões ativas, listas de bloqueio (inclusive na proteção contra intrusão), logs dos módulos, IPs ativos na topologia de rede (ocultos enquanto o mascaramento está ativo), auditoria de operações e endereços liberados por port knocking.
 
 - Um banco de países mostra só o país; um banco de cidades (como DB-IP City Lite ou MaxMind GeoLite2-City) mostra também a região e a cidade. Os nomes seguem o idioma da interface e, quando o banco não o tem, usam o inglês. O banco de cidades da DB-IP só tem nomes em inglês; na interface em chinês, províncias e cidades (e distritos e ruas comuns) da China continental, Hong Kong, Macau e Taiwan aparecem em chinês por meio de uma tabela embutida, e nomes fora dela ficam em inglês;
+- Com um banco ASN importado, os rótulos de localização de IP também mostram o número AS e o nome da organização, podendo exibir a atribuição ASN mesmo sem banco de países ou cidades. Os logs de acesso do site gravam os campos estruturados compactos `country` e `asn` (omitidos para endereços LAN ou não listados) que podem ser filtrados nos detalhes do log;
 - Endereços privados e locais aparecem como «LAN» sem precisar de banco; nos logs não são marcados;
 - As consultas usam apenas o banco importado nesta máquina; os endereços dos visitantes não são enviados a terceiros;
 - Desative em "Configurações globais → Mostrar localização de IP"; a opção vale só para este navegador;
 - Região e cidade vêm de bancos de endereços públicos. Endereços IPv6 e de redes móveis costumam aparecer no local de registro da operadora, então use-os como referência.
 
+### Pré-filtro de requisições {#pre-filter}
+
+Ative **Pré-filtro de requisições** (`preFilter`) na aba **Segurança** do editor do site para bloquear sondas de scanners e requisições sem cabeçalhos obrigatórios por padrões literais **após o filtro de país e antes do limite de taxa e do WAF**, sem custo de regex (continua ativo mesmo em builds `-tags no_waf`). Desligar a chave preserva as regras em rascunho.
+
+| Campo | Descrição |
+| --- | --- |
+| `denyPaths` | Prefixos de caminho bloqueados sem distinção de maiúsculas (`/` proibido), como `/.env`, `/.git/`, `/wp-login.php` |
+| `denySubstrings` | Trechos literais proibidos na URI bruta e query string (sem distinção de maiúsculas), como `..;`, `%2eenv`, `169.254.169.254` |
+| `denyUserAgents` | Palavras-chave proibidas no `User-Agent` (sem distinção de maiúsculas), como `sqlmap`, `nikto`, `nuclei` |
+| `headerRules` | Regras de cabeçalhos obrigatórios por limite de segmento e método HTTP (`path`, `requiredHeaders`, opcional `methods`, `exemptPaths`, `exemptMethods`) |
+| `action` | Resposta ao bloquear: vazio segue a recusa do site, ou `403`, `404`, `close` (fecha a conexão, registrado como 444) |
+
+- **Normalização contra desvios ("amplo ao bloquear, estrito ao isentar")**: os caminhos passam tanto pela limpeza padrão (`.`, `..`, `/` repetidas) quanto pela limpeza compatível com Tomcat/Windows (`\` para `/` e remoção de parâmetros `;`). `denyPaths` e `headerRules.path` bloqueiam se o caminho bruto, qualquer normalização ou a forma em minúsculas corresponder, barrando `/public/../.env`, `/.env;jsessionid=1`, `/api;v=1/ping` e `/API/ping`. Já `exemptPaths` exige que ambas as normalizações coincidam sem `;` nem `\`, impedindo desvios como `/api/public/..;/secret`.
+- **Métricas e integração**: os bloqueios têm motivo próprio, `preFilter`, nas estatísticas do site, na topologia, nos logs de acesso e nas métricas do Prometheus. Um caminho proibido, trecho de URI ou User-Agent publica o evento `waf.blocked` com `ip`, `host`, `path` e `reason` (ex.: `path:/.env`, `uri:..;`, `ua:sqlmap`), que pode ser usado diretamente na predefinição de bloqueio do WAF da [Prevenção de intrusão](/pt-BR/docs/modules/guard) e nas notificações, ou refinado com `reason=ua:sqlmap`. Um cabeçalho obrigatório ausente costuma ser um cliente ainda não configurado: a requisição é recusada e contada, sem evento, e o visitante nunca é banido por isso.
+- **Requisições dispensadas dos cabeçalhos obrigatórios**: as CORS preflight do navegador (`OPTIONS` com `Origin` e `Access-Control-Request-Method`) e, se o site usar o recurso, a página de login do Gately, os endereços do protocolo OIDC e a página de liberação por knock. Caminhos, trechos de URI e User-Agents proibidos continuam valendo.
+- Cabeçalhos podem ser forjados por scripts; use para conter scanners genéricos, não como substituto da autenticação.
+
 ## Backends por caminho
 
-Para um site de proxy reverso ou de arquivos estáticos, envie as requisições sob um prefixo de caminho para outros backends, como o `location /api/ { proxy_pass ...; }` do nginx. Adicione-os em "Backends por caminho", na página "Básico" do editor do site.
+Envie para outros backends as requisições de um site sob um prefixo de caminho, como o `location /api/ { proxy_pass ...; }` do nginx. Adicione-os em "Backends por caminho", na página "Básico" do editor do site. Todos os tipos de site oferecem suporte, exceto o que fecha a conexão.
 
 | Campo | Descrição |
 | --- | --- |
 | `prefix` | Um prefixo de caminho como `/api/`. A correspondência respeita os limites de segmento de caminho: `/api` e `/api/` correspondem ambos a `/api` e `/api/x`, mas não a `/apix` |
-| `targets` | Os backends deste caminho, escritos como os backends do site. Em um site de proxy reverso, quando vazio, os backends do site são usados e apenas os cabeçalhos abaixo são adicionados; em um site de arquivos estáticos é obrigatório |
+| `targets` | Os backends deste caminho, escritos como os backends do site. Em um site de proxy reverso, quando vazio, os backends do site são usados e apenas os cabeçalhos abaixo são adicionados; nos demais tipos de site é obrigatório |
 | `requestHeaders` | Cabeçalhos de requisição adicionados para este caminho, um `Key: Value` por linha. São aplicados depois dos cabeçalhos do site, e um cabeçalho com o mesmo nome substitui o do site |
 | `stripPrefix` | Quando ativo, o prefixo do caminho é removido antes de encaminhar: `/api/zyqd/abc` chega ao backend como `/abc`, igual ao nginx `proxy_pass http://backend/;`. O caminho do endereço do backend é colocado antes do caminho restante; a query é mantida. Desativado por padrão |
 | `upstreamH2c` | Define se este caminho conecta aos backends http:// por HTTP/2 em texto claro (h2c): sem definir segue a configuração do site, `true` liga e `false` desliga. Quando um domínio serve páginas web e gRPC (como o NetBird), deixe a configuração do site desligada e use `true` apenas nos caminhos gRPC. Um caminho que segue o backend do site e só muda o h2c abre conexões próprias com o mesmo backend |
 | `deny` | Recusa este caminho: `404` e `403` retornam a página de erro correspondente e `close` encerra a conexão sem resposta; sem definir, encaminha ao backend. Quando definido, os backends, cabeçalhos de solicitação e demais campos deste caminho não têm efeito e são limpos ao salvar |
+| `action` | O próprio Gately trata este caminho sem contatar um backend: `panel` mostra um painel de navegação, `redirect` redireciona, `static` serve arquivos e `text` retorna texto fixo. Se omitido, encaminha ao backend. As configurações de cada ação (`panel`, `redirectTo`, `redirectCode`, `keepPath`, `root`, `text` etc.) são as mesmas do tipo de site de mesmo nome; backends, cabeçalhos e campos semelhantes não têm efeito |
 
 - O prefixo mais longo vence. Por padrão o caminho é repassado sem alteração; com `stripPrefix` o prefixo é removido antes (o caminho é normalizado para `//`, `.` e `..` antes de remover o prefixo, então segmentos com ponto não escapam do prefixo);
 - Ao importar nginx, um `proxy_pass` com URI como `location /api/ { proxy_pass http://backend/; }` vira uma regra com `stripPrefix` ativo; se o URI for igual ao prefixo ou não existir, o caminho é repassado sem alteração;
@@ -508,6 +535,15 @@ Para um site de proxy reverso ou de arquivos estáticos, envie as requisições 
 **Bloquear um caminho.** Para não expor um caminho como `/login`, adicione uma regra de caminho com o prefixo `/login` e escolha como ação “Retornar página de erro 404”, “Retornar página de erro 403” ou “Encerrar a conexão”. As solicitações correspondentes não contatam nenhum backend, não afetam a integridade dele e não são contadas como varredura 404 pela proteção contra intrusões (são informadas como 403; regras de caminhos isca sem filtro de código de status ainda as contam). O 404 segue as [configurações de página de erro](#error-pages) do site. A regra vale para todos os visitantes e o prefixo mais longo vence: é possível bloquear `/admin` e dar um backend próprio a `/admin/public`. Em sites com autenticação, visitantes não autenticados veem primeiro a página de login. Os prefixos diferenciam maiúsculas de minúsculas. Quando um aplicativo de página única muda para `/login` dentro do navegador, nenhuma solicitação chega ao servidor; bloqueie também a API de login que ele chama.
 
 **Backends por caminho em um site de arquivos estáticos.** Para publicar um frontend Vue ou React com nginx, é comum usar `location / { root ...; try_files $uri $uri/ /index.html; }` para o diretório de build e alguns `location /prod-api/ { proxy_pass ...; }` para as APIs. No Gately, crie um site de arquivos estáticos com o resultado do build (como `dist`) como diretório, ative o "Fallback para aplicativo de página única" e adicione um backend para cada prefixo de API em "Backends por caminho": requisições sob um prefixo vão para o backend dele e os demais caminhos servem os arquivos estáticos. As opções de backend da página "Básico" e o balanceamento de carga, os tempos limite do backend e as verificações de saúde da página "Proxy e desempenho" passam a valer para esses backends; respostas SSE (`text/event-stream`) são repassadas evento a evento, então nada como `proxy_buffering off` é necessário. O teste de rota, a topologia de rede e a verificação do site também listam esses backends. Importar uma configuração nginx com essa estrutura gera um site de arquivos estáticos com backends por caminho, e `proxy_connect_timeout` e `proxy_read_timeout` do nível server também são importados.
+
+**Um painel de navegação e vários aplicativos em um só domínio.** Com o Tailscale Funnel, por exemplo, só há um nome de host disponível. Crie um site do tipo Painel de navegação: a raiz mostra o painel. Depois adicione uma regra por aplicativo em "Backends por caminho", como `/calibre` com o seu backend. A autenticação, o controle de acesso e o WAF do site valem para o painel e todos os caminhos. O aplicativo precisa funcionar em um subcaminho; caso contrário, os endereços de suas páginas que começam com `/` chegam ao site do painel.
+
+**Caminhos tratados pelo próprio Gately.** A ação também pode ser Painel de navegação, Redirecionamento, Arquivos estáticos ou Texto fixo. Por exemplo, um site de proxy reverso pode mostrar um painel em `/nav` e servir um diretório em `/files`:
+
+- Arquivos estáticos: o prefixo de caminho corresponde ao diretório; com o prefixo `/files`, `/files/a.txt` lê `a.txt` nele, e `/files` redireciona para `/files/`;
+- Redirecionamento: leva ao endereço informado. "Manter caminho e query" acrescenta o caminho solicitado e, com "Remover antes o prefixo de caminho", `/blog/post` leva a `https://blog.example.com/post`;
+- Painel de navegação: a imagem de fundo, os ícones da tela inicial e o endereço de retorno após o login ficam sob esse caminho;
+- Esses caminhos passam primeiro pela autenticação e pelas regras de acesso do site, os usuários distribuídos para o próprio backend veem o mesmo conteúdo, e ele nunca entra no cache de respostas.
 
 ## Distribuir por usuário {#user-routes}
 
@@ -637,7 +673,22 @@ Limitação de taxa por token bucket para cada IP de cliente. Campos:
 | `burst` | Capacidade de rajada. Quando `rate` está definido e `burst` é 0, o padrão é `rate` arredondado para baixo mais 1 |
 | `maxConns` | Máximo de requisições simultâneas por IP; 0 significa ilimitado |
 
-Quando a limitação de taxa está ativada, pelo menos um entre `rate` e `maxConns` deve ser definido.
+Quando a limitação de taxa está ativada, pelo menos uma das partes deve estar ligada: o padrão do site inteiro (com `rate` ou `maxConns` definido) ou as regras por caminho abaixo.
+
+### Limitação de taxa por caminho
+
+Marque **Regras por caminho** na limitação de taxa, na aba de autenticação e segurança do editor do site, para dar limites próprios a endpoints como login ou captcha (`rules`, até 200). Ela é ligada separadamente do **Padrão do site inteiro**: com apenas **Regras por caminho** marcado, os demais caminhos não são limitados. A parte desligada mantém as configurações, mas não tem efeito (`siteOff`, `rulesOff`).
+
+| Campo | Descrição |
+| --- | --- |
+| `path` | Sem `*`, corresponde por prefixo de segmentos (`/api` corresponde a `/api/x`, não a `/apix`); com `*`, compara o caminho inteiro e `*` pode abranger `/`. Não diferencia maiúsculas; variantes com `;parâmetros` ou barras invertidas também correspondem |
+| `methods` | Métodos HTTP limitados; vazio significa todos |
+| `keyBy` | Critério de contagem: `ip` (padrão, /64 no IPv6), `subnet` (IPv4 /24, IPv6 /48), `global` (todos os visitantes compartilham uma cota), `header:nome`, `cookie:nome` |
+| `rate`, `burst`, `maxConns` | Como acima, contados separadamente conforme o critério; pelo menos um entre `rate` e `maxConns` deve ser definido |
+
+- Todas as regras correspondentes são verificadas e exceder qualquer uma retorna 429. A ordem de escrita não importa: primeiro é verificada a cota de cada visitante, depois as de sub-rede e global, de modo que uma origem acima do próprio limite não esgota a cota compartilhada.
+- Contra scanners que trocam de IP o tempo todo, defina uma regra `ip` e uma `global` para o mesmo caminho; o modelo de proteção de login faz exatamente isso. Quando a cota global se esgota, visitantes comuns também recebem 429, então deixe uma folga.
+- Os valores de cabeçalho e cookie são escolhidos pelo visitante e cada novo valor recebe uma nova cota; combine-os com uma regra `ip` ou `global`. Se o valor faltar ou passar de 128 bytes, o IP do cliente é usado.
 
 ### Cache de respostas em memória
 
@@ -766,7 +817,7 @@ Para um listener em execução, clique em "Estatísticas" na linha de um site pa
 - Distribuição de códigos de status (2xx / 3xx / 4xx / 5xx) e tráfego acumulado de respostas;
 - Top 10 de IPs de origem e top 10 de países (as estatísticas de países exigem um banco de dados GeoIP importado);
 - Sites de proxy reverso mostram o estado de saúde, o peso, a marca de backup, o número atual de conexões e o número de requisições encaminhadas de cada backend, incluindo os backends por caminho e por usuário (marcados com o caminho ou os usuários);
-- Quando houve requisições bloqueadas, os totais por motivo: banidos, lista de IPs, filtro de país, limite de taxa e WAF (falhas de login não contam).
+- Quando houve requisições bloqueadas, os totais por motivo: banidos, lista de IPs, filtro de país, filtro ASN, pré-filtro de requisições, limite de taxa e WAF (falhas de login não contam).
 
 As estatísticas ficam em memória e voltam a contar do zero depois de uma reinicialização ou de uma alteração nas configurações do próprio listener. Editar um site mantém os contadores dele. Os rankings acompanham no máximo 5000 origens distintas.
 
@@ -808,7 +859,7 @@ Contas e tokens somente leitura podem ver a lista; encerrar e bloquear exigem pe
 
 A aba **Topologia**, no topo da página **Web → Serviços Web** da barra lateral (`#/web/topology`), abre a visualização de topologia; o botão **Topologia** no cabeçalho da página Serviços web também a abre. Ela mostra Internet → Gately → listeners → sites / ações do listener → backends / destinos, atualiza a cada 2 segundos, pausa enquanto a página está em segundo plano, e a tela segue o modo claro ou escuro do tema atual:
 
-- **Nós**: listeners mostram o endereço e o estado de execução, em vermelho quando falharam ao iniciar; sites mostram como correspondem (exato, curinga, qualquer domínio, site padrão), o QPS e as requisições em andamento; sites de proxy reverso se abrem em todos os seus backends, incluindo os backends por caminho e por usuário (marcados com o caminho ou os usuários), com backends indisponíveis em vermelho; sites de redirecionamento, arquivos estáticos, texto fixo e fechar conexão levam cada um a um nó de destino. Um site padrão que fecha conexões, requisições HTTP sem criptografia redirecionadas em uma porta HTTPS (301 / 308) e o 404 retornado quando nenhum site corresponde e nenhum site padrão está ativado são comportamento esperado e aparecem em cinza. Listeners e sites desativados também aparecem, mostrados como parados.
+- **Nós**: listeners mostram o endereço e o estado de execução, em vermelho quando falharam ao iniciar; sites mostram como correspondem (exato, curinga, qualquer domínio, site padrão), o QPS e as requisições em andamento; sites de proxy reverso se abrem em todos os seus backends, incluindo os backends por caminho e por usuário (marcados com o caminho ou os usuários), com backends indisponíveis em vermelho; sites de redirecionamento, arquivos estáticos, texto fixo e fechar conexão levam cada um a um nó de destino. Um site padrão que fecha conexões, requisições HTTP sem criptografia redirecionadas em uma porta HTTPS (301 / 308) e o 404 retornado quando nenhum site corresponde e nenhum site padrão está ativado são comportamento esperado e aparecem em cinza. Listeners e sites desativados também aparecem, mostrados como parados. Cada caminho tratado pelo próprio Gately (painel de navegação, redirecionamento, arquivos estáticos, texto fixo ou caminho recusado) tem um nó próprio, marcado com o caminho e o destino.
 - **Ligações**: a espessura cresce com o QPS, e ligações com tráfego mostram uma animação de fluxo. Com mais de 120 ligações só o caminho destacado é animado, e nada é animado quando o sistema pede movimento reduzido.
 - **Destaque**: passar o mouse sobre um nó ou clicar nele destaca todo o seu caminho, subindo até a Internet e descendo até os backends, mostra QPS e tráfego nas ligações desse caminho e esmaece o restante; clique em uma área vazia para redefinir.
 - **Painel de detalhes**: para o nó selecionado, o QPS e o tráfego de upload e download (média dos últimos 10 segundos por padrão; **Período de média** no topo do painel muda para os últimos 1, 5, 10, 30 ou 60 segundos e é lembrado por dispositivo, enquanto a reprodução usa sempre 10 segundos), as requisições em andamento, o total de requisições, os erros de backend, as requisições bloqueadas por motivo, a distribuição de códigos de status, as curvas por segundo de requisições e tráfego de upload e download dos últimos 60 segundos e os IPs ativos que passaram por ele. O ⓘ ao lado de cada métrica explica como ela é medida. Para um site, o painel também abre as janelas de estatísticas, conexões, log de acesso e edição; para um backend, abre o log de acesso e o editor do site correspondente, e os listeners podem ser editados diretamente. Upload e download são contados do ponto de vista do próprio Gately: upload são os dados que o Gately envia (respostas aos visitantes) e download os que ele recebe (corpos de requisição e o que os visitantes enviam após atualização para WebSocket ou outro protocolo); num nó de backend, upload e download são os corpos de requisição enviados ao backend e os corpos de resposta que ele retorna.
@@ -858,7 +909,7 @@ curl -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/webservice/m
 | `gately_site_active_requests` | gauge | Requisições em andamento |
 | `gately_site_response_bytes_total` | counter | Bytes de resposta acumulados |
 | `gately_site_responses_total` | counter | Respostas contadas por classe de status (label `class`: `2xx` a `5xx`) |
-| `gately_site_blocked_total` | counter | Requisições bloqueadas por motivo (label `reason`: `ban` banidos, `ip` lista de IPs, `country` filtro de país, `rateLimit` limite de taxa, `waf`) |
+| `gately_site_blocked_total` | counter | Requisições bloqueadas por motivo (label `reason`: `ban` banidos, `ip` lista de IPs, `country` filtro de país, `asn` filtro ASN, `preFilter` pré-filtro de requisições, `rateLimit` limite de taxa, `waf`) |
 | `gately_upstream_up` | gauge | Se um backend está saudável: 1 saudável, 0 indisponível (com a label `upstream`) |
 | `gately_upstream_requests_total` | counter | Requisições encaminhadas a um backend (com a label `upstream`) |
 | `gately_upstream_response_bytes_total` | counter | Bytes do corpo de resposta devolvidos por um backend, sem os dados após upgrade para WebSocket (com a label `upstream`) |

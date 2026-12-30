@@ -18,7 +18,6 @@ import (
 	"sync/atomic"
 	"unicode"
 
-	coreruleset "github.com/corazawaf/coraza-coreruleset/v4"
 	"github.com/corazawaf/coraza/v3"
 	txhttp "github.com/corazawaf/coraza/v3/http"
 	"github.com/corazawaf/coraza/v3/types"
@@ -57,6 +56,15 @@ const (
 const (
 	defaultBodyLimitBytes = 13107200
 	maxBodyLimitMB        = 1024
+)
+
+// 参数个数与上传文件个数的上限。Coraza 3.9 起超过上限的请求按请求体解析失败拦截（400），之前是超出部分不检查、照常放行；
+// 引擎默认的 1000 个参数、100 个文件会误拦批量接口提交的较大 JSON 与整个文件夹的上传，这里放宽。
+// 检查耗时与参数个数成正比（5000 个约 0.8 秒 CPU），再放宽容易被用来消耗 CPU；
+// 个别站点需要更多时，可在自定义规则组里写同名指令覆盖。
+const (
+	argumentsLimit  = 5000
+	uploadFileLimit = 1000
 )
 
 // CRS 4 默认的受限请求头（REQUEST-901 中 tx.restricted_headers_basic 的默认值）。
@@ -106,7 +114,7 @@ type Instance struct {
 	// WebDAV 为 true 时放行 WebDAV 与上传用到的方法、请求头与任意内容类型，供网盘、WebDAV 等站点使用
 	WebDAV bool `json:"webdav"`
 	// RegexPrefilter 控制是否启用 Coraza 的正则预过滤（SecRxPreFilter）：先用字面量快速排除不可能命中的正则，
-	// 可降低约 16% 的检测 CPU。nil（存量配置）视为开启；已知默认防护等级下 CRS 回归用例 942220 #2 的一条样例会漏判，关闭可恢复完整检测
+	// 可降低约 16% 的检测 CPU。nil（存量配置）视为开启
 	RegexPrefilter *bool `json:"regexPrefilter"`
 	// SafeLine 为接入雷池检测引擎的设置，可与规则组同时使用：先经雷池检测，再经规则组检查
 	SafeLine SafeLine `json:"safeline"`
@@ -119,7 +127,7 @@ type fileConfig struct {
 
 // CRSFiles 返回内置 CRS 的规则文件列表。
 func CRSFiles() []string {
-	entries, _ := fs.ReadDir(coreruleset.FS, "@owasp_crs")
+	entries, _ := fs.ReadDir(crsFS, crsDir)
 	var out []string
 	for _, e := range entries {
 		if strings.HasSuffix(e.Name(), ".conf") {
@@ -163,6 +171,22 @@ func (in *Instance) fillDefaults() {
 
 // Validate 校验实例并补全默认值。
 func (in *Instance) Validate() error {
+	if err := in.validate(); err != nil {
+		return err
+	}
+	return in.tryCompile()
+}
+
+// tryCompile 试编译一次，尽早发现自定义规则的语法错误。编译会执行规则里的指令（如打开 SecAuditLog 指定的文件），
+// 因此经接口提交的实例要先通过 authorizeFileDirectives。
+func (in *Instance) tryCompile() error {
+	if _, err := compile(*in, nil); err != nil {
+		return fmt.Errorf("规则编译失败: %w", err)
+	}
+	return nil
+}
+
+func (in *Instance) validate() error {
 	in.fillDefaults()
 	if err := crud.NormalizeGroup(&in.Group); err != nil {
 		return err
@@ -217,14 +241,7 @@ func (in *Instance) Validate() error {
 		return err
 	}
 	_, err := in.directives()
-	if err != nil {
-		return err
-	}
-	// 试编译一次，尽早发现自定义规则的语法错误
-	if _, err := compile(*in, nil); err != nil {
-		return fmt.Errorf("规则编译失败: %w", err)
-	}
-	return nil
+	return err
 }
 
 // hasRuleSets 判断实例是否有启用的规则组。
@@ -262,6 +279,14 @@ func (in *Instance) prefilterOn() bool {
 	return in.RegexPrefilter == nil || *in.RegexPrefilter
 }
 
+// correlationRulesFile 是 CRS 的汇总报告规则文件。
+const correlationRulesFile = "RESPONSE-980-CORRELATION.conf"
+
+// quietCorrelation 关掉 980170 的命中日志。它在请求结束后汇总各项异常分，不参与拦截；
+// Coraza 3.9 起各阶段的规则默认都写日志，保留它会让每个命中规则的请求多记一条、命中次数多算一次。
+// 只改日志动作、不移除规则，用户自定义规则里引用它的指令仍然有效。
+const quietCorrelation = "SecRuleUpdateActionById 980170 \"nolog\"\n"
+
 // directives 生成实例的 SecLang 指令。
 func (in *Instance) directives() (string, error) {
 	var b strings.Builder
@@ -269,7 +294,7 @@ func (in *Instance) directives() (string, error) {
 	if in.prefilterOn() {
 		b.WriteString("SecRxPreFilter On\n")
 	}
-	b.WriteString("Include @coraza.conf-recommended\n")
+	b.WriteString("Include " + corazaConfigFile + "\n")
 	if in.Mode == ModeDetect {
 		b.WriteString("SecRuleEngine DetectionOnly\n")
 	} else {
@@ -288,14 +313,17 @@ func (in *Instance) directives() (string, error) {
 	} else {
 		b.WriteString("SecRequestBodyLimitAction Reject\n")
 	}
+	fmt.Fprintf(&b, "SecArgumentsLimit %d\nSecUploadFileLimit %d\n", argumentsLimit, uploadFileLimit)
 	// WebDAV 兼容模式：PUT 与 application/octet-stream 的请求体是文件内容，按表单参数解析只会产生误报，不再检查
 	if in.WebDAV {
 		fmt.Fprintf(&b, "SecRule REQUEST_METHOD \"@streq PUT\" \"id:%d,phase:1,pass,t:none,nolog,ctl:requestBodyAccess=Off\"\n", webdavRuleBaseID)
 		fmt.Fprintf(&b, "SecRule REQUEST_HEADERS:Content-Type \"@beginsWith application/octet-stream\" \"id:%d,phase:1,pass,t:none,nolog,ctl:requestBodyAccess=Off\"\n", webdavRuleBaseID+1)
 	}
 	// 按路径关闭请求体检查：在阶段 1 用 ctl 关掉请求体访问，Coraza 便不再缓冲和检查请求体
+	// 含 .. 的路径（/api/upload/../login）实际指向别处，照常检查；ctl 写在链的最后一条，两个条件都满足才执行
 	for i, p := range splitLines(in.SkipBodyPaths) {
-		fmt.Fprintf(&b, "SecRule REQUEST_FILENAME \"@beginsWith %s\" \"id:%d,phase:1,pass,t:none,nolog,ctl:requestBodyAccess=Off\"\n", p, skipBodyRuleBaseID+i)
+		fmt.Fprintf(&b, "SecRule REQUEST_FILENAME \"@beginsWith %s\" \"id:%d,phase:1,pass,t:none,nolog,chain\"\n", p, skipBodyRuleBaseID+i)
+		b.WriteString("SecRule REQUEST_FILENAME \"!@rx (?i)(?:[/\\x5c]|%2f|%5c)(?:\\.|%2e){2}\" \"t:none,ctl:requestBodyAccess=Off\"\n")
 	}
 	hasCRS := false
 	for _, rs := range in.RuleSets {
@@ -304,7 +332,7 @@ func (in *Instance) directives() (string, error) {
 		}
 	}
 	if hasCRS {
-		b.WriteString("Include @crs-setup.conf.example\n")
+		b.WriteString("Include " + crsSetupFile + "\n")
 		fmt.Fprintf(&b, "SecAction \"id:900000,phase:1,pass,t:none,nolog,setvar:tx.blocking_paranoia_level=%d\"\n", in.Paranoia)
 		fmt.Fprintf(&b, "SecAction \"id:900110,phase:1,pass,t:none,nolog,setvar:tx.inbound_anomaly_score_threshold=%d,setvar:tx.outbound_anomaly_score_threshold=%d\"\n",
 			in.InboundThreshold, in.OutboundThreshold)
@@ -320,9 +348,12 @@ func (in *Instance) directives() (string, error) {
 	include := func(f string) {
 		if !included[f] {
 			included[f] = true
-			b.WriteString("Include @owasp_crs/" + f + "\n")
+			b.WriteString("Include " + crsDir + "/" + f + "\n")
 			if f == lfiRulesFile {
 				b.WriteString(jsonNamesLFIExclusion)
+			}
+			if f == correlationRulesFile {
+				b.WriteString(quietCorrelation)
 			}
 		}
 	}
@@ -684,10 +715,13 @@ func (m *Module) Routes(r module.Router) {
 		Key:      func(in *Instance) *string { return &in.Key },
 		Enabled:  func(in *Instance) *bool { return &in.Enable },
 		Group:    func(in *Instance) *string { return &in.Group },
-		Validate: func(in *Instance) error { return in.Validate() },
-		View:     m.viewLocked,
-		Changed:  m.buildLocked,
-		Removed:  m.buildLocked,
+		Validate: func(in *Instance) error { return in.validate() },
+		// 先确认允许使用读写文件的指令，再试编译：编译本身就会创建或打开这些文件
+		Authorize: authorizeFileDirectives,
+		Check:     func(in *Instance) error { return in.tryCompile() },
+		View:      m.viewLocked,
+		Changed:   m.buildLocked,
+		Removed:   m.buildLocked,
 	}
 	insts.Register(r, "/instances")
 	// 测试雷池检测引擎：心跳确认连接，再送检示例攻击确认能识别
@@ -709,7 +743,7 @@ func (m *Module) Routes(r module.Router) {
 	})
 	r.HandleFunc("GET /crs/{file}", func(w http.ResponseWriter, req *http.Request) {
 		name := path.Base(req.PathValue("file"))
-		data, err := fs.ReadFile(coreruleset.FS, "@owasp_crs/"+name)
+		data, err := fs.ReadFile(crsFS, crsDir+"/"+name)
 		if err != nil {
 			httpx.Error(w, http.StatusNotFound, "规则文件不存在")
 			return

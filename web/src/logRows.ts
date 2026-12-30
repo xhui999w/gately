@@ -5,6 +5,7 @@ import type { LogEntry } from './api'
 export type Part = { text: string; hit: boolean }
 
 export interface Row extends LogEntry {
+  // 行内时间，始终带日期：日志不连续或全部在同一天（没有分隔行）时也能看出是哪天
   timeText: string
   parts: Part[]
   // 消息中没有出现、可用于筛选的字段标签
@@ -23,10 +24,10 @@ export interface Row extends LogEntry {
 export const LONG_CHARS = 400
 export const LONG_LINES = 4
 
-// 可显示为标签、可点击筛选的字段；deny 为访问被拦截的原因，admin 为后台用户
+// 可显示为标签、可点击筛选的字段；国家与 ASN 已由行尾的归属地标签显示，只在日志详情里提供筛选；deny 为访问被拦截的原因，admin 为后台用户
 export const TAG_KEYS = ['ip', 'host', 'site', 'status', 'rule', 'user', 'deny', 'admin', 'dur', 'rid', 'stage', 'result', 'target', 'reason']
 // 有界面文案的字段名
-export const FIELD_KEYS = ['ip', 'host', 'site', 'status', 'method', 'path', 'rule', 'user', 'deny', 'admin', 'dur', 'upstream', 'rid', 'listener', 'obj', 'stage', 'result', 'target', 'reason', 'tool']
+export const FIELD_KEYS = ['ip', 'country', 'asn', 'host', 'site', 'status', 'method', 'path', 'rule', 'user', 'deny', 'admin', 'dur', 'upstream', 'rid', 'listener', 'obj', 'stage', 'result', 'target', 'reason', 'tool']
 
 // highlightTerms 拆分关键词，逐字符照搬后端 logbuf.ParseKeywords，保证高亮的词与实际过滤的词一致：
 // 空格、制表符与全角空格分隔；双引号开始短语（可以出现在词中间），再遇到双引号时结束当前词，未闭合时到末尾为止；
@@ -151,7 +152,7 @@ export function dayKey(d: Date): string {
 export interface TimeOptions {
   // 显示毫秒
   ms?: boolean
-  // 显示日期：默认只显示时分秒，日期由按日分隔行给出
+  // 显示日期：默认只显示时分秒
   date?: boolean
   locale?: string
 }
@@ -185,6 +186,12 @@ export function fullTime(iso: string): string {
   return `${formatTime(iso, { ms: true, date: true })} ${sign}${p(off / 60)}:${p(off % 60)}`
 }
 
+// rangeText 返回合并组的起止时间；首尾在同一天时结尾省略日期
+export function rangeText(first: Row, last: Row): string {
+  const sameDay = first.day !== '' && first.day === last.day
+  return `${first.timeText} – ${sameDay ? last.timeText.slice(last.day.length + 1) : last.timeText}`
+}
+
 export interface RowOptions {
   terms: string[]
   ms?: boolean
@@ -201,7 +208,7 @@ export function toRow(e: LogEntry, re: RegExp | null, opt: { ms?: boolean } = {}
   return {
     ...e,
     message: msg,
-    timeText: formatTime(e.time, { ms: opt.ms }),
+    timeText: formatTime(e.time, { ms: opt.ms, date: true }),
     parts: splitParts(msg, re),
     extra,
     long: isLong(msg),

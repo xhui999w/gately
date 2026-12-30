@@ -279,35 +279,41 @@
             <el-form-item :label="t('web.accessLog')"><el-switch v-model="site.accessLog" /></el-form-item>
             <el-form-item :label="t('common.enable')"><el-switch v-model="site.enable" /></el-form-item>
             <!-- 分路径后端是少数站点才用的设置，收在「高级设置」里；已配置时打开编辑框自动展开。
-                 静态文件站点用它把接口路径转给后端、其余路径返回前端文件（#216） -->
+                 静态文件站点用它把接口路径转给后端、其余路径返回前端文件（#216）；
+                 导航面板站点用它把各应用挂在自己的路径下（#237） -->
             <template v-if="siteHasLocations(site.type)">
               <AdvancedToggle v-model="siteBasicAdv" :count="siteBasicAdvCount(site)" />
               <el-form-item v-show="siteBasicAdv" :label="t('web.locations')">
                 <div class="locations">
                   <div v-for="(loc, i) in site.locations" :key="locKey(loc)" class="location">
                     <div class="location-row">
-                      <el-input v-model="loc.prefix" class="mono location-prefix" :class="{ 'is-deny': loc.deny }" :placeholder="loc.deny ? '/login' : '/api/'" />
+                      <el-input v-model="loc.prefix" class="mono location-prefix" :class="{ 'is-deny': locationMode(loc) }" :placeholder="loc.deny ? '/login' : loc.action ? '/files/' : '/api/'" />
                       <ListInput
-                        v-if="!loc.deny"
+                        v-if="!locationMode(loc)"
                         v-model="loc.targets"
                         :split="splitCsv"
                         separator=", "
                         class="mono location-targets"
-                        :placeholder="site.type === 'static' ? t('web.locationTargetsRequiredPlaceholder') : t('web.locationTargetsPlaceholder')"
+                        :placeholder="site.type === 'proxy' ? t('web.locationTargetsPlaceholder') : t('web.locationTargetsRequiredPlaceholder')"
                       />
                       <el-button text type="danger" :icon="Trash2" @click="site.locations.splice(i, 1)" />
                     </div>
-                    <!-- 处理方式：转发到后端，或直接拒绝（错误页 / 断开连接），拒绝时后端相关选项不适用（#222） -->
+                    <!-- 处理方式：转发到后端、由 Gately 直接输出内容（#237），或直接拒绝（错误页 / 断开连接，#222）；后两类不用后端相关选项 -->
                     <div class="location-h2c">
                       <span class="location-h2c-label">{{ t('web.locationAction') }}</span>
-                      <el-select :model-value="loc.deny ?? ''" size="small" class="location-h2c-select" data-test="loc-deny" @update:model-value="setLocationDeny(loc, $event as string)">
+                      <el-select :model-value="locationMode(loc)" :empty-values="[null, undefined]" size="small" class="location-h2c-select" data-test="loc-deny" @update:model-value="setLocationMode(loc, $event as string)">
                         <el-option value="" :label="t('web.locationActionProxy')" />
+                        <el-option value="panel" :label="t('web.typePanel')" />
+                        <el-option value="redirect" :label="t('web.typeRedirect')" />
+                        <el-option value="static" :label="t('web.typeStatic')" />
+                        <el-option value="text" :label="t('web.typeText')" />
                         <el-option value="404" :label="t('web.locationDeny404')" />
                         <el-option value="403" :label="t('web.locationDeny403')" />
                         <el-option value="close" :label="t('web.locationDenyClose')" />
                       </el-select>
                     </div>
-                    <template v-if="!loc.deny">
+                    <LocationContent v-if="loc.action" :loc="loc" :panels="panelOptions" />
+                    <template v-if="!locationMode(loc)">
                       <!-- 去掉路径前缀：/api/users 发往后端为 /users，相当于 nginx 的 proxy_pass 带 URI（#86） -->
                       <el-checkbox v-model="loc.stripPrefix" class="location-strip">{{ t('web.locationStrip') }}</el-checkbox>
                       <!-- 该路径的 http:// 后端是否按明文 HTTP/2（h2c）连接：沿用站点或单独指定，用于 gRPC 与网页共用一个域名（NetBird） -->
@@ -324,14 +330,15 @@
                     </template>
                   </div>
                   <el-button size="small" :icon="Plus" @click="site.locations.push({ prefix: '', targets: [], stripPrefix: false, requestHeaders: [] })">{{ t('web.addLocation') }}</el-button>
-                  <div class="form-help">{{ site.type === 'static' ? t('web.locationsStaticHelp') : t('web.locationsHelp') }}</div>
+                  <div class="form-help">{{ site.type === 'proxy' ? t('web.locationsHelp') : site.type === 'static' ? t('web.locationsStaticHelp') : t('web.locationsContentHelp') }}</div>
+                  <div class="form-help">{{ t('web.locationContentHelp') }}</div>
                   <div class="form-help">{{ t('web.locationActionHelp') }}</div>
                   <div class="form-help">{{ t('web.locationStripHelp') }}</div>
                   <div class="form-help">{{ t('web.locationH2cHelp') }}</div>
                 </div>
               </el-form-item>
-              <!-- 静态文件站点的后端连接选项紧跟分路径后端，作用于分路径与按用户分流的后端 -->
-              <ProxyOptions v-if="staticHasLocations(site)" v-show="siteBasicAdv" v-model:site="site" :auth-on="localAuthOn" />
+              <!-- 非反向代理站点的后端连接选项紧跟分路径后端，作用于分路径与按用户分流的后端 -->
+              <ProxyOptions v-if="contentHasBackends(site)" v-show="siteBasicAdv" v-model:site="site" :auth-on="localAuthOn" />
             </template>
           </el-tab-pane>
           <!-- 断开连接的站点不经过认证、访问控制、流量与请求头处理，只保留基本设置 -->
@@ -396,7 +403,7 @@
                   <div v-if="site.type !== 'proxy'" class="form-help" data-test="user-routes-default">{{ t('web.userRoutesDefaultHelp', { type: typeText(site.type) }) }}</div>
                 </div>
               </el-form-item>
-              <ProxyOptions v-if="site.type !== 'proxy' && hasBackends && !staticHasLocations(site)" v-model:site="site" :auth-on="localAuthOn" />
+              <ProxyOptions v-if="site.type !== 'proxy' && hasBackends && !contentHasBackends(site)" v-model:site="site" :auth-on="localAuthOn" />
               <!-- 身份请求头：每行把一项身份信息写入一个请求头；邮箱、显示名、分组只有共享用户或转发认证才有 -->
               <!-- 身份信息只写给反向代理的后端：非反向代理站点要有按用户分流规则才显示 -->
               <el-form-item v-if="hasBackends" :label="t('web.identityHeaders')" data-test="identity-headers">
@@ -445,12 +452,15 @@
             <!-- 敲门准入与登录后放行：敲门模块未启用且站点没有设置时不显示 -->
             <SiteKnock v-if="knockAvailable || site.knock || site.knockGrant.rule" v-model:site="site" :listener="siteAccessListener" :is-default="siteIsDefault" />
             <SiteAccess v-model:site="site" :tls="siteTls" :port="sitePort" :ip-lists="ipLists" />
+            <SitePreFilter v-model:site="site" />
             <el-form-item v-if="wafAvailable" :label="t('web.wafInstance')">
               <el-select v-model="site.waf" clearable value-on-clear="" :placeholder="t('web.wafNone')" class="w-260">
                 <el-option v-for="w in wafInstances" :key="w.key" :label="w.name" :value="w.key" />
                 <el-option v-if="site.waf && !wafInstances.some((w) => w.key === site.waf)" :label="site.waf + t('web.wafMissingSuffix')" :value="site.waf" />
               </el-select>
             </el-form-item>
+            <!-- 限流与 IP 访问控制、WAF 归入同一安全视图，支持整站与按路径独立开关 -->
+            <SiteRateLimit v-model:site="site" />
             <!-- 不常用的访问控制与认证细节收在「高级设置」里；有改动时打开编辑框自动展开 -->
             <AdvancedToggle v-model="siteSecAdv" :count="siteSecurityAdvCount(site, forwardAuthOn)" />
             <div v-show="siteSecAdv">
@@ -588,6 +598,8 @@ import NginxImport from '../components/NginxImport.vue'
 import QuickSite from '../components/QuickSite.vue'
 import RouteMatch from '../components/RouteMatch.vue'
 import SiteTraffic, { type CacheTarget } from '../components/SiteTraffic.vue'
+import SiteRateLimit from '../components/SiteRateLimit.vue'
+import SitePreFilter from '../components/SitePreFilter.vue'
 import SiteStats from '../components/SiteStats.vue'
 import SiteDiagnose from '../components/SiteDiagnose.vue'
 import SiteConns from '../components/SiteConns.vue'
@@ -610,6 +622,7 @@ import { h2cMode, setH2cMode } from '../locationH2c'
 import ListInput from '../components/ListInput.vue'
 import HeaderEditor from '../components/HeaderEditor.vue'
 import ContentTypeInput from '../components/ContentTypeInput.vue'
+import LocationContent from '../components/LocationContent.vue'
 import ProxyOptions from '../components/ProxyOptions.vue'
 import ErrorPagePicker from '../components/ErrorPagePicker.vue'
 import SiteFiles from '../components/SiteFiles.vue'
@@ -638,8 +651,9 @@ import {
   siteTypeText,
   splitCsv,
   statKey,
-  setLocationDeny,
-  staticHasLocations,
+  locationMode,
+  setLocationMode,
+  contentHasBackends,
   type IdentityField,
   type Listener,
   type ListenerView,

@@ -1595,6 +1595,17 @@
         },
         "type": "object"
       },
+      "geoip.ASNResult": {
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "org": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "geoip.Info": {
         "properties": {
           "buildTime": {
@@ -1750,6 +1761,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "observe": {
+            "type": "boolean"
           },
           "preset": {
             "type": "string"
@@ -1924,6 +1938,9 @@
             "type": "string"
           },
           "source": {
+            "type": "string"
+          },
+          "target": {
             "type": "string"
           }
         },
@@ -4126,6 +4143,12 @@
             },
             "type": "array"
           },
+          "advertiseTags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "authKey": {
             "type": "string"
           },
@@ -4171,9 +4194,21 @@
           "remark": {
             "type": "string"
           },
+          "retiredServices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "serves": {
             "items": {
               "$ref": "#/components/schemas/tailscale.ServeRule"
+            },
+            "type": "array"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.Service"
             },
             "type": "array"
           },
@@ -4239,6 +4274,12 @@
           },
           "rxBytes": {
             "type": "integer"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "txBytes": {
             "type": "integer"
@@ -4360,6 +4401,136 @@
             "type": "array"
           },
           "running": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.Service": {
+        "properties": {
+          "enable": {
+            "type": "boolean"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.ServiceEndpoint"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServiceEndpoint": {
+        "properties": {
+          "port": {
+            "type": "integer"
+          },
+          "proto": {
+            "type": "string"
+          },
+          "proxyProtocol": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServiceEndpointView": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "port": {
+            "type": "integer"
+          },
+          "proto": {
+            "type": "string"
+          },
+          "proxyProtocol": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServiceView": {
+        "properties": {
+          "enable": {
+            "type": "boolean"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.ServiceEndpointView"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ips": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.ServicesView": {
+        "properties": {
+          "busy": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          },
+          "foreign": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "httpsReady": {
+            "type": "boolean"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.ServiceView"
+            },
+            "type": "array"
+          },
+          "tagged": {
             "type": "boolean"
           }
         },
@@ -5398,6 +5569,38 @@
         },
         "type": "object"
       },
+      "webservice.HeaderCheckRule": {
+        "properties": {
+          "exemptMethods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "exemptPaths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "methods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
+          },
+          "requiredHeaders": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "webservice.HealthCheck": {
         "properties": {
           "enable": {
@@ -5683,10 +5886,37 @@
       },
       "webservice.Location": {
         "properties": {
+          "action": {
+            "type": "string"
+          },
+          "cleanUrls": {
+            "type": "boolean"
+          },
+          "contentType": {
+            "type": "string"
+          },
           "deny": {
             "type": "string"
           },
+          "keepPath": {
+            "type": "boolean"
+          },
+          "listDir": {
+            "type": "boolean"
+          },
+          "notFoundPage": {
+            "type": "string"
+          },
+          "panel": {
+            "type": "string"
+          },
           "prefix": {
+            "type": "string"
+          },
+          "redirectCode": {
+            "type": "integer"
+          },
+          "redirectTo": {
             "type": "string"
           },
           "requestHeaders": {
@@ -5694,6 +5924,15 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "root": {
+            "type": "string"
+          },
+          "spaFallback": {
+            "type": "boolean"
+          },
+          "statusCode": {
+            "type": "integer"
           },
           "stripPrefix": {
             "type": "boolean"
@@ -5703,6 +5942,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "text": {
+            "type": "string"
           },
           "upstreamH2c": {
             "type": "boolean"
@@ -6229,6 +6471,41 @@
         },
         "type": "object"
       },
+      "webservice.PreFilter": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "denyPaths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "denySubstrings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "denyUserAgents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "enable": {
+            "type": "boolean"
+          },
+          "headerRules": {
+            "items": {
+              "$ref": "#/components/schemas/webservice.HeaderCheckRule"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "webservice.Rate": {
         "properties": {
           "bps": {
@@ -6256,6 +6533,44 @@
           },
           "maxConns": {
             "type": "integer"
+          },
+          "rate": {
+            "type": "number"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/webservice.RateLimitRule"
+            },
+            "type": "array"
+          },
+          "rulesOff": {
+            "type": "boolean"
+          },
+          "siteOff": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "webservice.RateLimitRule": {
+        "properties": {
+          "burst": {
+            "type": "integer"
+          },
+          "keyBy": {
+            "type": "string"
+          },
+          "maxConns": {
+            "type": "integer"
+          },
+          "methods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
           },
           "rate": {
             "type": "number"
@@ -6638,6 +6953,15 @@
           "adminPass": {
             "type": "boolean"
           },
+          "asnMode": {
+            "type": "string"
+          },
+          "asns": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
           "authOptional": {
             "type": "boolean"
           },
@@ -6796,6 +7120,9 @@
           },
           "passAuthCookies": {
             "type": "boolean"
+          },
+          "preFilter": {
+            "$ref": "#/components/schemas/webservice.PreFilter"
           },
           "rateLimit": {
             "$ref": "#/components/schemas/webservice.RateLimit"
@@ -7348,6 +7675,35 @@
         },
         "type": "object"
       },
+      "webservice.TopoPath": {
+        "properties": {
+          "active": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "rate": {
+            "$ref": "#/components/schemas/webservice.Rate"
+          },
+          "requests": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "webservice.TopoSite": {
         "properties": {
           "accessLog": {
@@ -7397,6 +7753,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/webservice.TopoPath"
+            },
+            "type": "array"
           },
           "rate": {
             "$ref": "#/components/schemas/webservice.Rate"
@@ -7693,6 +8055,23 @@
               "type": "string"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "webservice.asnSearchResult": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/geoip.ASNResult"
+            },
+            "type": "array"
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer"
           }
         },
         "type": "object"
@@ -19109,7 +19488,7 @@
     },
     "/api/docker/containers/upgrade-batch": {
       "post": {
-        "description": "必要な権限: `docker:write`。",
+        "description": "イメージは並行して取得し（数はモジュール設定 `pullConcurrency`、既定 3）、旧コンテナの停止・再作成・起動は送信順に 1 つずつ行います。Gately 自身のコンテナは最後です。タスク ID を返し、進捗は `GET /api/docker/tasks/{id}` の `items` で確認できます。\n\n必要な権限: `docker:write`。",
         "requestBody": {
           "content": {
             "application/json": {
@@ -22484,7 +22863,7 @@
     },
     "/api/docker/settings": {
       "get": {
-        "description": "`host`、`mirrors`、`registries`、`proxy`、`autoCheckHours` を含みます。`proxy` はモジュール単位のネットワークプロキシです。空欄は使用しない、`direct` は直接接続、`update` はグローバルの更新プロキシを使用、または `http://`、`https://`、`socks5://` のアドレスを指定します。 設定すると、取得とアップグレードでは Gately がプロキシ経由でイメージをダウンロードしてデーモンに取り込みます（タグ付きの参照のみ）。更新確認はプロキシ経由で照会し、イメージはダウンロードしません。\n\n必要な権限: `docker:read`。",
+        "description": "`host`、`mirrors`、`registries`、`proxy`、`autoCheckHours` を含みます。`proxy` はモジュール単位のネットワークプロキシです。空欄は使用しない、`direct` は直接接続、`update` はグローバルの更新プロキシを使用、または `http://`、`https://`、`socks5://` のアドレスを指定します。 設定すると、取得とアップグレードでは Gately がプロキシ経由でイメージをダウンロードしてデーモンに取り込みます（タグ付きの参照のみ）。更新確認はプロキシ経由で照会し、イメージはダウンロードしません。`pullConcurrency` は一括アップグレードで同時に取得するイメージ数で、1～10、既定は 3 です。\n\n必要な権限: `docker:read`。",
         "responses": {
           "200": {
             "description": "成功"
@@ -22754,7 +23133,7 @@
     },
     "/api/docker/tasks/{id}": {
       "get": {
-        "description": "必要な権限: `docker:read`。",
+        "description": "一括アップグレードのタスクには `items` が含まれ、各項目が 1 つのコンテナに対応します。`state` は pending、running、done、failed、skipped、running 中の `phase` は pulling（イメージ取得）、pulled（切り替え待ち）、switching（再作成）で、`downloaded` と `total` はダウンロード済みと判明している合計のバイト数です。`newId` は再作成後のコンテナ ID、`details` はそのコンテナの処理記録です。\n\n必要な権限: `docker:read`。",
         "parameters": [
           {
             "in": "path",
@@ -32658,7 +33037,7 @@
     },
     "/api/geoip/lookup": {
       "get": {
-        "description": "Web サービスでインポートした GeoIP データベースで照会します。`ip` はアドレス（繰り返し指定またはカンマ区切り、1 回最大 200 個。ポートやプレフィックス長を含めてもよく、その中のアドレスで照会）、`lang` は UI の言語（`zh-CN`、`en` など）で、地域と都市名の言語を決め、データベースにその言語がなければ英語を使います。`loaded`（データベースをインポート済みか）、`city`（都市別データベースか）と `items` を返します。`items` は照会時のアドレスをキーとし、`country`（国コード。プライベートとローカルのアドレスは `LAN`）、`region`（州・省などの第一級行政区）、`city`（都市）を含みます。国別データベースでは `country` のみで、データベースにないアドレスは含まれません。ログイン済みのすべての ID と API トークンが呼び出せます。\n\n有効な API トークンであれば、特定の権限なしでアクセスできます。",
+        "description": "Web サービスにインポートされた GeoIP および ASN データベースでアドレスを検索します。`ip` はアドレス（繰り返しまたはカンマ区切り、1 回最大 200 件。ポートやプレフィックス長付きも可）、`lang` は表示言語（`zh-CN` や `en` など）で地域・都市名の言語を選び、なければ英語を使います。`loaded`（GeoIP DB の有無）、`city`（都市 DB かどうか）、`asnLoaded`（ASN DB の有無）と、指定アドレスをキーとする `items`（`country`、内部アドレスは `LAN`、`region`、`city`、`asn`、`asnOrg`）を返します。国 DB のみなら `country` のみ、ASN DB のみの場合は `asn`/`asnOrg` のみ返り、未登録アドレスは含まれません。すべてのログイン済み ID と API トークンから呼び出せます。\n\n有効な API トークンであれば、特定の権限なしでアクセスできます。",
         "responses": {
           "200": {
             "description": "成功"
@@ -33300,7 +33679,7 @@
     },
     "/api/guard/jails/test": {
       "post": {
-        "description": "リクエストボディの `source` はルールのソースです。空の場合はログルールとして解析し、`filter` は正規表現、`lines` はログ行で、各行が一致したかと抽出したアドレスを返します。`web` の場合は `filter`、`ignore` をパスルールとして解析し、`lines` はリクエストパスです。`tls` の場合は `filter` がハンドシェイク失敗の種類（1 行に 1 つ：eof、reset、timeout、protocol、negotiation、nocert、alert、other）、`lines` がハンドシェイク失敗の理由（ログの「TLS ハンドシェイク失敗」以降の部分）で、各行の種類 `kind` と選択した種類に含まれるかを返します。\n\n必要な権限: `guard:write`。",
+        "description": "リクエストボディの `source` はルール種別です。空欄はログルールとして `filter`（正規表現）と `lines`（ログ行）を検証し一致結果と抽出 IP を返します。`event` は `filter`・`ignore` に 1 行 1 つのキーワードまたは `field=keyword`（`filter` は空欄可）、`target` はイベントの種類（フィールド名の確認に使用、省略可）、`lines` にイベント理由または `field=value` サンプルを取ります。`web` は `filter`・`ignore` をパスルール、`lines` をリクエストパスとして検証します。`tls` は `filter` にハンドシェイク失敗種別（1 行 1 つ: eof, reset, timeout, protocol, negotiation, nocert, alert, other）、`lines` に失敗理由を取り、種別 `kind` と一致結果を返します。\n\n必要な権限: `guard:write`。",
         "requestBody": {
           "content": {
             "application/json": {
@@ -38169,7 +38548,7 @@
     },
     "/api/logs/storage": {
       "get": {
-        "description": "ディスクへの保存有無、ログディレクトリとそのパーティションの容量（空きが 1/20 または 200 MB 未満のとき `lowDisk` が true）、設定のレベル、メモリ内の件数とファイル上限、アクセスログのアーカイブ方針、および読み取り権限のある各モジュールについて、メモリ内の件数と容量、実際に有効な最低レベル、ログファイル（現在、履歴 .1、アーカイブ）のサイズと開始時刻、最古と最新の記録の時刻、直近の書き込み失敗の原因（その後に書き込みが成功していない場合のみ）、一時デバッグの期限を返します。ファイル情報を読み取るため、必要なときに呼び出してください。\n\n必要な権限: `logs:read`。",
+        "description": "ディスクへの保存有無、ログディレクトリとそのパーティションの容量（空きが 1/20 または 200 MB 未満のとき `lowDisk` が true）、設定のレベル、メモリ内の件数とファイル上限、アクセスログのアーカイブ方針、および読み取り権限のある各モジュールについて、メモリ内の件数と容量、実際に有効な最低レベル、ログファイル（現在、履歴 .1、アーカイブ）のサイズと開始時刻、最古と最新の記録の時刻、直近の書き込み失敗の原因（その後に書き込みが成功していない場合のみ）、一時デバッグの期限を返します。ファイル情報を読み取るため、必要なときに呼び出してください。`syslog` は syslog サーバーへの転送状態（送信済み `sent`、送信待ち `pending`、破棄 `dropped` の件数、直近の送信と失敗の時刻および理由）で、システムログの読み取り権限が必要です。\n\n必要な権限: `logs:read`。",
         "responses": {
           "200": {
             "description": "成功"
@@ -42755,7 +43134,7 @@
     },
     "/api/notify/channels/{key}/test": {
       "post": {
-        "description": "必要な権限: `notify:write`。",
+        "description": "**ログインセッションでのみ利用できます。API トークンではこのエンドポイントにアクセスできません。**",
         "parameters": [
           {
             "in": "path",
@@ -42801,17 +43180,12 @@
             "description": "トークンに必要な権限がありません"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
         "summary": "チャネルにテスト通知を送信",
         "tags": [
           "通知センター"
         ],
-        "x-required-scope": "notify:write",
-        "x-token-allowed": true
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
       }
     },
     "/api/notify/event-types": {
@@ -61942,7 +62316,7 @@
         "x-token-allowed": false
       },
       "put": {
-        "description": "`disabledModules` は無効にする機能モジュール ID のリストです。他のモジュールが依存するモジュールは無効にできず、変更は再起動後に反映されます。カスタムビルドに含まれていないモジュールのスイッチは、保存時にそのまま保持されます。`gatewaySSO` は fnOS のログイン状態での自動ログインを有効にし、fnOS パッケージでのみ機能します。`totpTrustDays` は信頼済みデバイスで 2 段階認証コードを省略できる日数です（0〜365、デフォルト 7、0 は毎回要求）。省略すると変更しません。`denyMode`、`denyStatus`、`denyPage` は読み取り API の説明を参照してください。\n\n**ログインセッションでのみ利用できます。API トークンではこのエンドポイントにアクセスできません。**",
+        "description": "`disabledModules` は無効にする機能モジュール ID のリストです。他のモジュールが依存するモジュールは無効にできず、変更は再起動後に反映されます。カスタムビルドに含まれていないモジュールのスイッチは、保存時にそのまま保持されます。`gatewaySSO` は fnOS のログイン状態での自動ログインを有効にし、fnOS パッケージでのみ機能します。`totpTrustDays` は信頼済みデバイスで 2 段階認証コードを省略できる日数です（0〜365、デフォルト 7、0 は毎回要求）。省略すると変更しません。`denyMode`、`denyStatus`、`denyPage` は読み取り API の説明を参照してください。`syslog` は実行ログの転送設定です：`enabled`、`server`（ホスト名または IP、ポート指定可、既定 514）、`protocol`（udp、tcp）、`format`（rfc5424、rfc3164）、`facility`（user、daemon、local0~local7）、`level`（最低レベル、空はすべて）。保存するとすぐに有効になり、ログのファイル保存の有無には影響されません。\n\n**ログインセッションでのみ利用できます。API トークンではこのエンドポイントにアクセスできません。**",
         "requestBody": {
           "content": {
             "application/json": {
@@ -62044,6 +62418,61 @@
           }
         },
         "summary": "サードパーティログインの Client Secret を平文で表示",
+        "tags": [
+          "システム"
+        ],
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
+      }
+    },
+    "/api/system/settings/syslog-test": {
+      "post": {
+        "description": "ログインセッションのみ利用できます。リクエストボディは `syslog` 設定（未保存でも可）で、その設定でテストログを 1 件送信します。失敗時は 502 と理由を返します。UDP には受信確認がないため、成功は送信済みであることだけを示します。\n\n**ログインセッションでのみ利用できます。API トークンではこのエンドポイントにアクセスできません。**",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "リクエストパラメーターが不正です"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "トークンが無効、期限切れ、または未ログインです"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "トークンに必要な権限がありません"
+          }
+        },
+        "summary": "syslog テストログを送信",
         "tags": [
           "システム"
         ],
@@ -62779,7 +63208,7 @@
         "x-token-allowed": true
       },
       "post": {
-        "description": "各インスタンスは独立した tailscaled を実行し、それぞれ別の tailnet に参加できます。リクエストボディのフィールド：`name` 名前（重複不可）、`enable` 有効にするか、`manageDaemon` が true なら Gately が tailscaled を実行し、false ならシステム既存の tailscaled に接続します（`tailscale up` のみ実行）。`userspace` が true ならユーザースペースネットワーク（`--tun=userspace-networking`）、false ならカーネル TUN を使用します。この 2 つには既定値がなく、省略すると false になるため明示的に指定してください。`stateDir` は状態ディレクトリで、空なら設定ディレクトリ下の `tailscale/\u003cインスタンス key\u003e` です。既存の状態ディレクトリを指定すると、ノード ID をそのまま使え再登録は不要です。`socket` は制御ソケットで、管理時に空なら状態ディレクトリ内の `tailscaled.sock` です。`authKey`、`hostname`、`loginServer`、`advertiseRoutes`、`advertiseExitNode`、`acceptRoutes`、`acceptDns`、`extraUpArgs` は `tailscale up` のオプションに対応します。`port` は WireGuard の UDP ポート（0 は自動）、`socks5` はユーザースペースネットワークでの SOCKS5 待ち受けアドレスで、`daemonExtraArgs`、`daemonEnv`（1 行に 1 つの `KEY=VALUE`）は tailscaled に渡されます。同時に有効にできるカーネルモード（管理対象かつユーザースペースでない）インスタンスは 1 つまでです。制御ソケット、状態ディレクトリ、0 以外のポートは 2 つのインスタンスで共有できず、競合時は 400 を返します。`legacyStateDir` はサーバーが管理し、旧バージョンの単一インスタンス設定から移行したインスタンスを示します。`stateDir` が空のときは `\u003c設定ディレクトリ\u003e/tailscale` を使用します。\n\n必要な権限: `tailscale:write`。",
+        "description": "各インスタンスは独立した tailscaled を実行し、それぞれ別の tailnet に参加できます。リクエストボディのフィールド：`name` 名前（重複不可）、`enable` 有効にするか、`manageDaemon` が true なら Gately が tailscaled を実行し、false ならシステム既存の tailscaled に接続します（`tailscale up` のみ実行）。`userspace` が true ならユーザースペースネットワーク（`--tun=userspace-networking`）、false ならカーネル TUN を使用します。この 2 つには既定値がなく、省略すると false になるため明示的に指定してください。`stateDir` は状態ディレクトリで、空なら設定ディレクトリ下の `tailscale/\u003cインスタンス key\u003e` です。既存の状態ディレクトリを指定すると、ノード ID をそのまま使え再登録は不要です。`socket` は制御ソケットで、管理時に空なら状態ディレクトリ内の `tailscaled.sock` です。`authKey`、`hostname`、`loginServer`、`advertiseRoutes`、`advertiseExitNode`、`advertiseTags`、`acceptRoutes`、`acceptDns`、`extraUpArgs` は `tailscale up` のオプションに対応します。`port` は WireGuard の UDP ポート（0 は自動）、`socks5` はユーザースペースネットワークでの SOCKS5 待ち受けアドレスで、`daemonExtraArgs`、`daemonEnv`（1 行に 1 つの `KEY=VALUE`）は tailscaled に渡されます。同時に有効にできるカーネルモード（管理対象かつユーザースペースでない）インスタンスは 1 つまでです。制御ソケット、状態ディレクトリ、0 以外のポートは 2 つのインスタンスで共有できず、競合時は 400 を返します。`legacyStateDir` はサーバーが管理し、旧バージョンの単一インスタンス設定から移行したインスタンスを示します。`stateDir` が空のときは `\u003c設定ディレクトリ\u003e/tailscale` を使用します。\n\n必要な権限: `tailscale:write`。",
         "requestBody": {
           "content": {
             "application/json": {
@@ -63704,6 +64133,157 @@
           }
         ],
         "summary": "インスタンスの Serve / Funnel ルールを保存して適用",
+        "tags": [
+          "Tailscale ネットワーク"
+        ],
+        "x-required-scope": "tailscale:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/tailscale/instances/{key}/services": {
+      "get": {
+        "description": "必要な権限: `tailscale:read`。",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "リクエストパラメーターが不正です"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "トークンが無効、期限切れ、または未ログインです"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "トークンに必要な権限がありません"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "インスタンスが公開する Tailscale Services と状態を表示",
+        "tags": [
+          "Tailscale ネットワーク"
+        ],
+        "x-required-scope": "tailscale:read",
+        "x-token-allowed": true
+      },
+      "put": {
+        "description": "必要な権限: `tailscale:write`。",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "services": {
+                    "items": {
+                      "$ref": "#/components/schemas/tailscale.Service"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "リクエストパラメーターが不正です"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "トークンが無効、期限切れ、または未ログインです"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "トークンに必要な権限がありません"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "インスタンスが公開する Tailscale Services を保存して適用",
         "tags": [
           "Tailscale ネットワーク"
         ],
@@ -71798,6 +72378,289 @@
           "Web サービス"
         ],
         "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn": {
+      "delete": {
+        "description": "必要な権限: `webservice:write`。",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/geoip.Info"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "リクエストパラメーターが不正です"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "トークンが無効、期限切れ、または未ログインです"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "トークンに必要な権限がありません"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "ASN データベースを削除",
+        "tags": [
+          "Web サービス"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      },
+      "get": {
+        "description": "必要な権限: `webservice:read`。",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/geoip.Info"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "リクエストパラメーターが不正です"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "トークンが無効、期限切れ、または未ログインです"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "トークンに必要な権限がありません"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "ASN データベースの状態",
+        "tags": [
+          "Web サービス"
+        ],
+        "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn/download": {
+      "post": {
+        "description": "必要な権限: `webservice:write`。",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/webservice.geoipDownload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "リクエストパラメーターが不正です"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "トークンが無効、期限切れ、または未ログインです"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "トークンに必要な権限がありません"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "URL から ASN データベース（.mmdb）をダウンロード",
+        "tags": [
+          "Web サービス"
+        ],
+        "x-required-scope": "webservice:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn/search": {
+      "get": {
+        "description": "必要な権限: `webservice:read`。",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/webservice.asnSearchResult"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "リクエストパラメーターが不正です"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "トークンが無効、期限切れ、または未ログインです"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "トークンに必要な権限がありません"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "読み込み済み ASN データベースの全番号と組織名を検索（?q=キーワード\u0026ids=一覧\u0026limit=50）",
+        "tags": [
+          "Web サービス"
+        ],
+        "x-required-scope": "webservice:read",
+        "x-token-allowed": true
+      }
+    },
+    "/api/webservice/geoip/asn/upload": {
+      "post": {
+        "description": "必要な権限: `webservice:write`。",
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "リクエストパラメーターが不正です"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "トークンが無効、期限切れ、または未ログインです"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "トークンに必要な権限がありません"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "ASN データベースをアップロード（multipart フィールド file、.mmdb）",
+        "tags": [
+          "Web サービス"
+        ],
+        "x-required-scope": "webservice:write",
         "x-token-allowed": true
       }
     },

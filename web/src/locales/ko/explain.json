@@ -41,6 +41,10 @@
       "allow": "나열된 국가만 허용",
       "deny": "나열된 국가 거부"
     },
+    "asnMode": {
+      "allow": "나열된 ASN만 허용",
+      "deny": "나열된 ASN 거부"
+    },
     "authMode": {
       "basic": "기본 인증",
       "web": "웹 로그인 인증",
@@ -90,6 +94,8 @@
       "ipAccess": "IP 접근 제어 ({modeText}) {where}",
       "knock": "노크 허용: 규칙 {rule}",
       "country": "국가 필터 ({modeText}): {countries}",
+      "asn": "ASN 필터 ({modeText}): {asns}",
+      "preFilter": "요청 사전 필터: 경로, URI 문자열, User-Agent, 필수 헤더 확인",
       "rateLimit": "속도 제한: 요청 수 카운트로 판단",
       "waf": "WAF 검사: 인스턴스 {instance}",
       "corsPreflight": "CORS 프리플라이트 요청, 사이트가 응답",
@@ -104,6 +110,7 @@
       "rewrite": "경로 재작성 {pattern}: {from}이(가) {to}(으)로 변경",
       "location": "경로별 백엔드 {prefix}{stripText}에 일치, 백엔드 {targets}",
       "locationDeny": "경로 규칙 {prefix}에 일치, 접근을 거부하고 {status} 반환",
+      "locationContent": "경로 규칙 {prefix}에 일치, Gately가 직접 처리",
       "maintenance": "유지 보수 계획에 따라 유지 보수 페이지를 표시합니다",
       "locationClose": "경로 규칙 {prefix}에 일치, 연결을 끊음",
       "upstream": "{targets}(으)로 리버스 프록시 ({policyText})",

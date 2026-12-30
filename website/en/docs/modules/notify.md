@@ -201,7 +201,7 @@ When creating a rule, click a template to prefill the events, level and silence 
 | `ssl.expiring` | Certificate: expiring soon | Warning | Less than 7 days of validity left; each certificate is reminded at most once every 24 hours |
 | `ssl.renew_failed` | Certificate: renewal failed | Error | Certificate issuance or renewal failed |
 | `ssl.deploy_failed` | Certificate: deployment failed | Error | Deploying a certificate to one of its targets (directory, SSH or local command) failed; Gately retries later |
-| `waf.blocked` | WAF: request blocked | Warning | The WAF blocked a request, with the fields `ip`, `host` and `path` |
+| `waf.blocked` | WAF: request blocked | Warning | The WAF blocked a request, with the fields `ip`, `host` and `path`; also published when a site's request pre-filter matches a probe, with an extra `reason` |
 | `upstream.down` | Reverse proxy: upstream down | Error | A backend of a Web service was judged unavailable |
 | `upstream.up` | Reverse proxy: upstream recovered | Info | An unavailable backend recovered |
 | `docker.exited` | Docker: container exited | Warning or Error | A container exited with a non-zero exit code (warning), or was killed for running out of memory (error) |
@@ -233,6 +233,6 @@ When creating a rule, click a template to prefill the events, level and silence 
 
 The "Test" button on a channel card sends a message titled "Test notification" directly to that channel. It bypasses rules and works even if the channel is not enabled. On success, "Test notification sent" is shown; on failure, the specific error is shown. Test results also appear in "Recent deliveries", with "Test" in the rule column.
 
-The matching API is `POST /api/notify/channels/{key}/test`, which can be called with the `notify:write` scope of an [API token](/en/docs/reference/api).
+The matching API is `POST /api/notify/channels/{key}/test`. It requires a signed-in session: it sends a request to whatever address the channel contains, so API tokens cannot call it.
 
 The webhook channel's edit dialog also has **Send test**: it sends a test notification with what is filled in now (no need to save first), and the result window lists the values of `{title}` and the other variables, the request actually sent and the response, and points out variable names in the template that don't exist; this test is not added to recent deliveries. The endpoint is `POST /api/notify/channels/test-webhook` (login sessions only; API tokens get 403).

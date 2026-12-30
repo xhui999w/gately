@@ -37,11 +37,66 @@
       </el-radio-group>
     </el-form-item>
     <el-form-item v-if="site.countryMode" :label="t('siteAccess.countryCodes')">
-      <ListInput v-model="site.countries" :split="splitCommasOrSpaces" separator=", " class="mono" :placeholder="t('siteAccess.countryCodesPlaceholder')" />
-      <div class="form-help">
-        {{ t('siteAccess.lanAlwaysAllowed') }}
-        <span v-if="geoLoaded">{{ t('siteAccess.geoLoaded') }}</span>
-        <span v-else class="warn">{{ t('siteAccess.geoMissing') }}</span>
+      <div class="rows">
+        <el-select
+          v-model="selectedCountries"
+          multiple
+          filterable
+          default-first-option
+          fit-input-width
+          :filter-method="(q: string) => (countryQuery = q)"
+          :reserve-keyword="false"
+          :placeholder="t('siteAccess.countrySelectPlaceholder')"
+          class="w-full"
+          data-test="country-select"
+        >
+          <template #label="{ value }">{{ countryLabel(String(value), locale) }}</template>
+          <el-option v-for="o in countryOpts" :key="o.value" :label="o.label" :value="o.value" />
+        </el-select>
+        <div class="preset-row">
+          <el-button v-for="g in COUNTRY_QUICK_GROUPS" :key="g.id" size="small" plain @click="applyCountryGroup(g.codes)">
+            {{ t(`siteAccess.countryGroup.${g.id}`) }}
+          </el-button>
+          <el-button v-if="selectedCountries.length" size="small" text @click="selectedCountries = []">{{ t('siteAccess.clearAll') }}</el-button>
+        </div>
+        <div class="form-help">
+          {{ t('siteAccess.lanAlwaysAllowed') }}
+          <span v-if="geoLoaded">{{ t('siteAccess.geoLoaded') }}</span>
+          <span v-else class="warn">{{ t('siteAccess.geoMissing') }}</span>
+        </div>
+      </div>
+    </el-form-item>
+
+    <el-form-item :label="t('siteAccess.asnFilter')">
+      <el-radio-group v-model="site.asnMode" data-test="asn-mode">
+        <el-radio-button value="">{{ t('siteAccess.countryOff') }}</el-radio-button>
+        <el-radio-button value="allow">{{ t('siteAccess.countryAllow') }}</el-radio-button>
+        <el-radio-button value="deny">{{ t('siteAccess.countryDeny') }}</el-radio-button>
+      </el-radio-group>
+    </el-form-item>
+    <el-form-item v-if="site.asnMode" :label="t('siteAccess.asnList')">
+      <div class="rows">
+        <el-select
+          v-model="selectedASNs"
+          multiple
+          filterable
+          remote
+          :remote-method="searchASNs"
+          default-first-option
+          fit-input-width
+          :reserve-keyword="false"
+          :placeholder="t('siteAccess.asnSelectPlaceholder')"
+          class="w-full"
+          data-test="asn-select"
+        >
+          <template #label="{ value }">{{ asnText(String(value), asnOrgs) }}</template>
+          <el-option v-for="a in asnOpts" :key="a.value" :label="a.label" :value="a.value" />
+        </el-select>
+        <div class="form-help">
+          {{ t('siteAccess.lanAlwaysAllowed') }}
+          <span v-if="asnLoaded">{{ t('siteAccess.asnLoaded') }}</span>
+          <span v-else-if="asnChecked" class="warn">{{ t('siteAccess.asnMissing') }}</span>
+        </div>
       </div>
     </el-form-item>
 
@@ -63,13 +118,14 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Copy, Plus, Trash2 } from 'lucide-vue-next'
 import { api } from '../api'
 import { copyText } from '../composables/useClipboard'
 import { splitCommasOrSpaces } from '../composables/useListText'
 import { firstHost } from '../siteUrl'
+import { asnOptions, asnText, COMMON_ASN_PRESETS, COUNTRY_QUICK_GROUPS, countryLabel, countryOptions, parseASNList, parseCountryList, type ASNItem } from '../geoPresets'
 import ListInput from './ListInput.vue'
 
 export interface PathRule {
@@ -97,14 +153,103 @@ export interface AccessFields {
   authOptional: boolean
   countryMode: string
   countries: string[] | null
+  asnMode?: string
+  asns?: number[] | null
   rules: PathRule[]
   shareLinks: ShareLink[]
 }
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const props = withDefaults(defineProps<{ tls: boolean; port: number; ipLists?: { key: string; name: string }[] }>(), { ipLists: () => [] })
 const site = defineModel<AccessFields>('site', { required: true })
 const geoLoaded = ref(true)
+const asnLoaded = ref(false)
+// asnChecked 为是否已查到数据库状态，查到前不提示「尚未导入」
+const asnChecked = ref(false)
+// asnQuery 为 ASN 多选框的关键词，asnFound 为它在已导入数据库中的检索结果，asnOrgs 为已查到的组织名（按编号索引）
+const asnQuery = ref('')
+const asnFound = ref<ASNItem[]>([])
+const asnOrgs = ref<Record<string, string>>({})
+let asnSearchTimer: ReturnType<typeof setTimeout> | undefined
+// asnSearchSeq 用于丢弃过期的检索结果：输入变化后，先发出的请求可能后返回
+let asnSearchSeq = 0
+
+// 一个选项可能是「CN,HK」这样的合并选项，写回时拆开并去重
+const selectedCountries = computed({
+  get: () => (site.value.countries ?? []).map((c) => c.trim().toUpperCase()).filter(Boolean),
+  set: (vals: string[]) => {
+    site.value.countries = [...new Set(vals.flatMap((v) => parseCountryList(v) ?? []))]
+  },
+})
+const countryQuery = ref('')
+const countryOpts = computed(() => countryOptions(countryQuery.value, selectedCountries.value, locale.value))
+
+function applyCountryGroup(codes: string[]) {
+  selectedCountries.value = [...selectedCountries.value, ...codes]
+}
+
+const selectedASNs = computed({
+  get: () => (site.value.asns ?? []).map((n) => String(n)),
+  set: (vals: string[]) => {
+    site.value.asns = [...new Set(vals.flatMap((v) => parseASNList(v) ?? []))]
+  },
+})
+const asnOpts = computed(() => asnOptions(asnQuery.value, asnFound.value, selectedASNs.value, asnOrgs.value))
+
+interface ASNSearchResp {
+  loaded: boolean
+  total: number
+  items: ASNItem[]
+}
+
+function rememberOrgs(items: ASNItem[]) {
+  asnOrgs.value = { ...asnOrgs.value, ...Object.fromEntries(items.filter((it) => it.org).map((it) => [String(it.number), it.org])) }
+}
+
+// resolveASNs 查询还不知道组织名的编号（一次最多 200 个，与接口上限一致），失败时只显示编号
+async function resolveASNs(ids: string[]) {
+  const missing = ids.filter((id) => !asnOrgs.value[id]).slice(0, 200)
+  if (!asnLoaded.value || missing.length === 0) {
+    return
+  }
+  try {
+    rememberOrgs((await api.get<ASNSearchResp>(`/api/webservice/geoip/asn/search?ids=${missing.join(',')}`)).items)
+  } catch {
+    // 组织名只用于展示
+  }
+}
+
+// searchASNs 先按输入立即给出本地匹配的选项，再用数据库检索结果补充
+function searchASNs(query: string) {
+  clearTimeout(asnSearchTimer)
+  const seq = ++asnSearchSeq
+  const q = query.trim()
+  asnQuery.value = q
+  asnFound.value = []
+  if (!asnLoaded.value || !q) {
+    return
+  }
+  asnSearchTimer = setTimeout(async () => {
+    try {
+      const { items } = await api.get<ASNSearchResp>(`/api/webservice/geoip/asn/search?q=${encodeURIComponent(q)}&limit=50`)
+      if (seq === asnSearchSeq) {
+        asnFound.value = items
+        rememberOrgs(items)
+      }
+    } catch {
+      // 检索失败时仍可输入编号
+    }
+  }, 150)
+}
+
+onBeforeUnmount(() => clearTimeout(asnSearchTimer))
+
+// 只在启用 ASN 过滤时查询组织名：后端首次检索要为整个数据库建索引，没用到时不触发
+watch([selectedASNs, () => site.value.asnMode, asnLoaded], ([ids, mode, loaded]) => {
+  if (mode && loaded) {
+    void resolveASNs([...ids, ...COMMON_ASN_PRESETS.map((p) => String(p.number))])
+  }
+})
 
 onMounted(async () => {
   try {
@@ -112,6 +257,12 @@ onMounted(async () => {
   } catch {
     geoLoaded.value = false
   }
+  try {
+    asnLoaded.value = (await api.get<{ loaded: boolean }>('/api/webservice/geoip/asn')).loaded
+  } catch {
+    asnLoaded.value = false
+  }
+  asnChecked.value = true
 })
 
 function addLink() {
@@ -169,5 +320,14 @@ function copyLink(l: ShareLink) {
 }
 .warn {
   color: var(--el-color-warning);
+}
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--g-space-2);
+  align-items: center;
+}
+.w-full {
+  width: 100%;
 }
 </style>

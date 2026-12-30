@@ -41,6 +41,10 @@
       "allow": "allow only the listed countries",
       "deny": "reject the listed countries"
     },
+    "asnMode": {
+      "allow": "allow only the listed ASNs",
+      "deny": "reject the listed ASNs"
+    },
     "authMode": {
       "basic": "basic authentication",
       "web": "web sign-in authentication",
@@ -90,6 +94,8 @@
       "ipAccess": "IP access control ({modeText}) {where}",
       "knock": "Knock admission: rule {rule}",
       "country": "Country filter ({modeText}): {countries}",
+      "asn": "ASN filter ({modeText}): {asns}",
+      "preFilter": "Request pre-filter: checks the path, URI tokens, User-Agent and required headers",
       "rateLimit": "Rate limit: decided by request counters",
       "waf": "WAF check: instance {instance}",
       "corsPreflight": "CORS preflight request, answered by the site",
@@ -104,6 +110,7 @@
       "rewrite": "Path rewrite {pattern}: {from} becomes {to}",
       "location": "Matches path backend {prefix}{stripText}, backend {targets}",
       "locationDeny": "Matches path rule {prefix}: access denied, returns {status}",
+      "locationContent": "Matches path rule {prefix}, handled by Gately itself",
       "maintenance": "A maintenance plan requires the maintenance page",
       "locationClose": "Matches path rule {prefix}: connection closed",
       "upstream": "Reverse proxy to {targets} ({policyText})",

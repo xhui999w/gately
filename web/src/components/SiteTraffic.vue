@@ -143,23 +143,6 @@
       <span class="inline-help">{{ t('siteTraffic.compressHelp') }}</span>
     </el-form-item>
 
-    <el-form-item :label="t('siteTraffic.rateLimit')">
-      <el-switch v-model="site.rateLimit.enable" />
-      <span class="inline-help">{{ t('siteTraffic.perClientIp') }}</span>
-    </el-form-item>
-    <template v-if="site.rateLimit.enable">
-      <el-form-item :label="t('siteTraffic.requestRate')">
-        <el-input-number v-model="site.rateLimit.rate" :min="0" :step="1" :precision="1" />
-        <span class="inline-help">{{ t('siteTraffic.perSecond') }}</span>
-        <el-input-number v-model="site.rateLimit.burst" :min="0" class="gap" />
-        <span class="inline-help">{{ t('siteTraffic.burst') }}</span>
-      </el-form-item>
-      <el-form-item :label="t('siteTraffic.maxConns')">
-        <el-input-number v-model="site.rateLimit.maxConns" :min="0" />
-        <span class="inline-help">{{ t('siteTraffic.maxConnsHelp') }}</span>
-      </el-form-item>
-    </template>
-
     <el-form-item :label="t('siteTraffic.rewrite')">
       <div class="rows">
         <div v-for="(r, i) in site.rewrites" :key="i" class="row">
@@ -217,7 +200,6 @@ export interface TrafficFields {
   // 对访客的读写空闲超时（秒），0 为默认值
   clientTimeouts: ClientTimeouts
   compress: boolean
-  rateLimit: { enable: boolean; rate: number; burst: number; maxConns: number }
   cache: CacheSettings
   rewrites: Rewrite[]
 }

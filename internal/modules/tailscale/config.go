@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/wangwanjie/gately/internal/crud"
@@ -42,8 +43,10 @@ type Options struct {
 	// AdvertiseRoutes 是向 tailnet 发布的子网路由（CIDR）
 	AdvertiseRoutes   []string `json:"advertiseRoutes"`
 	AdvertiseExitNode bool     `json:"advertiseExitNode"`
-	AcceptRoutes      bool     `json:"acceptRoutes"`
-	AcceptDNS         bool     `json:"acceptDns"`
+	// AdvertiseTags 是节点申请的标签，形如 tag:server；发布 Tailscale Services 的节点必须使用标签身份
+	AdvertiseTags []string `json:"advertiseTags"`
+	AcceptRoutes  bool     `json:"acceptRoutes"`
+	AcceptDNS     bool     `json:"acceptDns"`
 	// ExtraUpArgs 追加到 tailscale up 之后，以空白分隔
 	ExtraUpArgs string `json:"extraUpArgs"`
 	// Port 为 tailscaled 的 WireGuard UDP 监听端口，0 表示由 tailscaled 自行选择；固定后便于在防火墙放行直连
@@ -68,7 +71,12 @@ type Instance struct {
 	// Serves 是 Serve / Funnel 规则：把节点的 HTTPS 端口反向代理到本机或内网服务，可选对公网开放。
 	// 通过 /instances/{key}/serve 维护，修改实例时沿用原有规则
 	Serves []ServeRule `json:"serves"`
-	Remark string      `json:"remark"`
+	// Services 是由本节点发布的 Tailscale Services：每个应用在 tailnet 内有独立的名称。
+	// 通过 /instances/{key}/services 维护，修改实例时沿用原有的
+	Services []Service `json:"services"`
+	// RetiredServices 是已停用或删除、但还没有从 tailscaled 撤销的 Service 名称，撤销成功后移除。由服务端维护
+	RetiredServices []string `json:"retiredServices,omitempty"`
+	Remark          string   `json:"remark"`
 	// LegacyStateDir 表示实例由 0.6.4 及更早版本的单实例配置迁移而来：stateDir 留空时沿用升级前的默认目录
 	// <配置目录>/tailscale，节点身份不变。由服务端维护，修改时保留原值，复制时清除
 	LegacyStateDir bool `json:"legacyStateDir,omitempty"`
@@ -155,6 +163,11 @@ func (in *Instance) Validate() error {
 		return err
 	}
 	in.Serves = serves
+	if in.Services, err = validateServices(in.Services); err != nil {
+		return err
+	}
+	// 该字段会用于拼接命令参数，只保留有效的名称
+	in.RetiredServices = slices.DeleteFunc(in.RetiredServices, func(n string) bool { return !serviceNameRe.MatchString(n) })
 	return in.Options.Validate()
 }
 
@@ -213,7 +226,35 @@ func (s *Options) Validate() error {
 		routes = append(routes, p.Masked().String())
 	}
 	s.AdvertiseRoutes = routes
+	tags, err := normalizeTags(s.AdvertiseTags)
+	if err != nil {
+		return err
+	}
+	s.AdvertiseTags = tags
 	return nil
+}
+
+// tagRe 是 Tailscale 标签的格式：字母开头，只含字母、数字与连字符。
+var tagRe = regexp.MustCompile(`^tag:[a-zA-Z][a-zA-Z0-9-]*$`)
+
+// normalizeTags 规范化标签列表：补上省略的 tag: 前缀，去掉空项与重复项。
+func normalizeTags(list []string) ([]string, error) {
+	var out []string
+	for _, tag := range list {
+		if tag = strings.TrimSpace(tag); tag == "" {
+			continue
+		}
+		if !strings.HasPrefix(tag, "tag:") {
+			tag = "tag:" + tag
+		}
+		if !tagRe.MatchString(tag) {
+			return nil, fmt.Errorf("标签 %q 格式应为 tag:名称，名称以字母开头，只能包含字母、数字和连字符", tag)
+		}
+		if !slices.Contains(out, tag) {
+			out = append(out, tag)
+		}
+	}
+	return out, nil
 }
 
 // defaultStateDir 返回 stateDir 留空时使用的状态目录：迁移自旧版单实例配置的实例为 <配置目录>/tailscale，
@@ -344,6 +385,9 @@ func (s *Options) UpArgs() []string {
 	}
 	if s.AdvertiseExitNode {
 		args = append(args, "--advertise-exit-node")
+	}
+	if len(s.AdvertiseTags) > 0 {
+		args = append(args, "--advertise-tags="+strings.Join(s.AdvertiseTags, ","))
 	}
 	return append(args, strings.Fields(s.ExtraUpArgs)...)
 }

@@ -101,8 +101,8 @@
   "home": {
     "pill": "Kostenlos und Open Source · Apache-2.0",
     "announce": {
-      "text": "v0.8.1 veröffentlicht: Länderfilter am Listener, Backends pro Pfad für statische Websites, wiederverwendbare DNS-Zugangsdaten →",
-      "link": "/de/news/v0.8.1"
+      "text": "v0.8.2 veröffentlicht: Wartungspläne, Status mehrerer Instanzen, Docker-Updateprüfung ohne Downloads →",
+      "link": "/de/news/v0.8.2"
     },
     "titleLine1": "Ein Eingang für Ihre selbst gehosteten Dienste",
     "titleLine2": "Reverse Proxy, HTTPS, DDNS, NAT-Traversal, WAF und Sperren in einer Binärdatei",
@@ -188,7 +188,7 @@
       },
       {
         "title": "Web-Dienste",
-        "text": "Reverse Proxy pro Domain, Weiterleitungen und statische Dateien; HTTPS, HTTP/3, WebSocket und PROXY-Protokoll; gewichtete Multi-Backend-Strategien, Health-Checks, Kompression, Ratenbegrenzung und Antwort-Caching; ersetzt nginx: Backends pro Pfad, Forward-Auth sowie gemeinsame Benutzer mit TOTP und Single Sign-on sowie ein integrierter OIDC-Identitätsanbieter."
+        "text": "Reverse Proxy pro Domain, Weiterleitungen und statische Dateien; HTTPS, HTTP/3, WebSocket und PROXY-Protokoll; gewichtete Multi-Backend-Strategien, Health-Checks, Kompression, site-weite und pfadbezogene Ratenbegrenzung und Antwort-Caching; ersetzt nginx: Backends pro Pfad, Forward-Auth sowie gemeinsame Benutzer mit TOTP und Single Sign-on sowie ein integrierter OIDC-Identitätsanbieter."
       },
       {
         "title": "WAF-Firewall",
@@ -220,7 +220,7 @@
       },
       {
         "title": "Zugriffskontrolle",
-        "text": "Pfadregeln pro Site, temporäre Freigabelinks, automatische Sperren bei wiederholten Anmeldefehlern, GeoIP-Länderfilter sowie IP-Allow- und Blocklisten; fwknop-kompatibles Port-Knocking (SPA), das SSH und andere Ports erst nach einem gültigen Knock freigibt."
+        "text": "Pfadregeln pro Site, temporäre Freigabelinks, automatische Sperren bei wiederholten Anmeldefehlern, GeoIP-Länderfilter, ASN-Filter, Anfrage-Vorfilter sowie IP-Allow- und Blocklisten; fwknop-kompatibles Port-Knocking (SPA), das SSH und andere Ports erst nach einem gültigen Knock freigibt."
       },
       {
         "title": "Zugriffsstatistik & Monitoring",

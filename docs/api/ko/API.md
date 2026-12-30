@@ -219,6 +219,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/tailscale/instances/{key}/logout` | `tailscale:write` | Tailscale 인스턴스 로그아웃 |
 | GET | `/api/tailscale/instances/{key}/serve` | `tailscale:read` | 인스턴스의 Serve / Funnel 규칙과 적용 상태 보기 |
 | PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | 인스턴스의 Serve / Funnel 규칙을 저장하고 적용 |
+| GET | `/api/tailscale/instances/{key}/services` | `tailscale:read` | 인스턴스가 게시하는 Tailscale Services와 상태 보기 |
+| PUT | `/api/tailscale/instances/{key}/services` | `tailscale:write` | 인스턴스가 게시하는 Tailscale Services 저장 및 적용 |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Tailscale 프로그램 설정 읽기 |
 | PUT | `/api/tailscale/settings` | 로그인 세션 전용 | Tailscale 프로그램 설정 저장 |
 | GET | `/api/tailscale/install` | `tailscale:read` | 관리 프로그램의 설치 정보와 진행 상태 보기 |
@@ -599,6 +601,11 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | POST | `/api/webservice/geoip/upload` | `webservice:write` | GeoIP 데이터베이스 업로드 (multipart 필드 file, .mmdb) |
 | POST | `/api/webservice/geoip/download` | `webservice:write` | 주소에서 GeoIP 데이터베이스(.mmdb) 다운로드 |
 | DELETE | `/api/webservice/geoip` | `webservice:write` | GeoIP 데이터베이스 제거 |
+| GET | `/api/webservice/geoip/asn` | `webservice:read` | ASN 데이터베이스 상태 |
+| GET | `/api/webservice/geoip/asn/search` | `webservice:read` | 로드된 ASN 데이터베이스의 모든 번호와 조직 검색 (?q=키워드&ids=목록&limit=50) |
+| POST | `/api/webservice/geoip/asn/upload` | `webservice:write` | ASN 데이터베이스 업로드 (multipart 필드 file, .mmdb) |
+| POST | `/api/webservice/geoip/asn/download` | `webservice:write` | URL에서 ASN 데이터베이스(.mmdb) 다운로드 |
+| DELETE | `/api/webservice/geoip/asn` | `webservice:write` | ASN 데이터베이스 제거 |
 
 ## 침입 방지
 
@@ -1079,7 +1086,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | PUT | `/api/notify/settings` | `notify:write` | 알림 설정 저장 |
 | GET | `/api/notify/event-types` | `notify:read` | 구독 가능한 이벤트 유형 |
 | GET | `/api/notify/history` | `notify:read` | 최근 전달 기록 |
-| POST | `/api/notify/channels/{key}/test` | `notify:write` | 채널로 테스트 알림 전송 |
+| POST | `/api/notify/channels/{key}/test` | 로그인 세션 전용 | 채널로 테스트 알림 전송 |
 | POST | `/api/notify/channels/test-webhook` | 로그인 세션 전용 | (저장 전이어도 되는) Webhook 채널 설정으로 테스트 알림을 한 번 보내고 변수 값, 렌더링된 요청과 응답을 반환 |
 | GET | `/api/notify/pending` | `notify:read` | 재전송 대기 알림 |
 | DELETE | `/api/notify/pending` | `notify:write` | 재전송 대기 알림 비우기 |
@@ -1289,6 +1296,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | GET | `/api/system/settings` | 로그인 세션 전용 | 전역 설정 읽기 |
 | PUT | `/api/system/settings` | 로그인 세션 전용 | 전역 설정 저장 |
 | GET | `/api/system/settings/secrets` | 로그인 세션 전용 | 서드파티 로그인 Client Secret 평문 보기 |
+| POST | `/api/system/settings/syslog-test` | 로그인 세션 전용 | syslog 테스트 로그 전송 |
 | GET | `/api/system/info` | `status:read` | 시스템 정보 보기 |
 | GET | `/api/system/storage` | `system:read` | 저장소 사용량 보기 |
 | GET | `/api/system/nettraffic` | `status:read` | NIC 트래픽 통계 조회 |
@@ -2052,6 +2060,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `clients` | Map of `frp.ClientStatus` |
 | `servers` | Map of `frp.ServerSummary` |
 
+### geoip.ASNResult
+
+| 필드 | 타입 |
+| --- | --- |
+| `number` | integer |
+| `org` | string |
+
 ### geoip.Info
 
 | 필드 | 타입 |
@@ -2115,6 +2130,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `key` | string |
 | `maxRetry` | integer |
 | `name` | string |
+| `observe` | boolean |
 | `preset` | string |
 | `remark` | string |
 | `source` | string |
@@ -2197,6 +2213,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `ignore` | string |
 | `lines` | string |
 | `source` | string |
+| `target` | string |
 
 ### hooktest.Result
 
@@ -3081,6 +3098,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `acceptRoutes` | boolean |
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Array of string |
+| `advertiseTags` | Array of string |
 | `authKey` | string |
 | `autoFirewall` | boolean |
 | `daemonEnv` | string |
@@ -3096,7 +3114,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
+| `retiredServices` | Array of string |
 | `serves` | Array of `tailscale.ServeRule` |
+| `services` | Array of `tailscale.Service` |
 | `socket` | string |
 | `socks5` | string |
 | `stateDir` | string |
@@ -3119,6 +3139,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `relay` | string |
 | `routes` | Array of string |
 | `rxBytes` | integer |
+| `tags` | Array of string |
 | `txBytes` | integer |
 
 ### tailscale.ServeApplied
@@ -3171,6 +3192,61 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `error` | string |
 | `rules` | Array of `tailscale.ServeRuleView` |
 | `running` | boolean |
+
+### tailscale.Service
+
+| 필드 | 타입 |
+| --- | --- |
+| `enable` | boolean |
+| `endpoints` | Array of `tailscale.ServiceEndpoint` |
+| `id` | string |
+| `name` | string |
+| `remark` | string |
+
+### tailscale.ServiceEndpoint
+
+| 필드 | 타입 |
+| --- | --- |
+| `port` | integer |
+| `proto` | string |
+| `proxyProtocol` | integer |
+| `target` | string |
+
+### tailscale.ServiceEndpointView
+
+| 필드 | 타입 |
+| --- | --- |
+| `active` | boolean |
+| `port` | integer |
+| `proto` | string |
+| `proxyProtocol` | integer |
+| `target` | string |
+| `url` | string |
+
+### tailscale.ServiceView
+
+| 필드 | 타입 |
+| --- | --- |
+| `enable` | boolean |
+| `endpoints` | Array of `tailscale.ServiceEndpointView` |
+| `error` | string |
+| `id` | string |
+| `ips` | Array of string |
+| `name` | string |
+| `remark` | string |
+| `state` | string |
+
+### tailscale.ServicesView
+
+| 필드 | 타입 |
+| --- | --- |
+| `busy` | boolean |
+| `error` | string |
+| `foreign` | Array of string |
+| `httpsReady` | boolean |
+| `running` | boolean |
+| `services` | Array of `tailscale.ServiceView` |
+| `tagged` | boolean |
 
 ### tailscale.Settings
 
@@ -3628,6 +3704,16 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `loginUrl` | string |
 | `url` | string |
 
+### webservice.HeaderCheckRule
+
+| 필드 | 타입 |
+| --- | --- |
+| `exemptMethods` | Array of string |
+| `exemptPaths` | Array of string |
+| `methods` | Array of string |
+| `path` | string |
+| `requiredHeaders` | Array of string |
+
 ### webservice.HealthCheck
 
 | 필드 | 타입 |
@@ -3736,11 +3822,24 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 필드 | 타입 |
 | --- | --- |
+| `action` | string |
+| `cleanUrls` | boolean |
+| `contentType` | string |
 | `deny` | string |
+| `keepPath` | boolean |
+| `listDir` | boolean |
+| `notFoundPage` | string |
+| `panel` | string |
 | `prefix` | string |
+| `redirectCode` | integer |
+| `redirectTo` | string |
 | `requestHeaders` | Array of string |
+| `root` | string |
+| `spaFallback` | boolean |
+| `statusCode` | integer |
 | `stripPrefix` | boolean |
 | `targets` | Array of string |
+| `text` | string |
 | `upstreamH2c` | boolean |
 
 ### webservice.LoginPage
@@ -3959,6 +4058,17 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `s5xx` | integer |
 | `t` | integer |
 
+### webservice.PreFilter
+
+| 필드 | 타입 |
+| --- | --- |
+| `action` | string |
+| `denyPaths` | Array of string |
+| `denySubstrings` | Array of string |
+| `denyUserAgents` | Array of string |
+| `enable` | boolean |
+| `headerRules` | Array of `webservice.HeaderCheckRule` |
+
 ### webservice.Rate
 
 | 필드 | 타입 |
@@ -3975,6 +4085,20 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `burst` | integer |
 | `enable` | boolean |
 | `maxConns` | integer |
+| `rate` | number |
+| `rules` | Array of `webservice.RateLimitRule` |
+| `rulesOff` | boolean |
+| `siteOff` | boolean |
+
+### webservice.RateLimitRule
+
+| 필드 | 타입 |
+| --- | --- |
+| `burst` | integer |
+| `keyBy` | string |
+| `maxConns` | integer |
+| `methods` | Array of string |
+| `path` | string |
 | `rate` | number |
 
 ### webservice.RatePoint
@@ -4134,6 +4258,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | --- | --- |
 | `accessLog` | boolean |
 | `adminPass` | boolean |
+| `asnMode` | string |
+| `asns` | Array of integer |
 | `authOptional` | boolean |
 | `basicAuth` | boolean |
 | `cache` | `webservice.CacheConfig` |
@@ -4177,6 +4303,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `oauthUsers` | Array of string |
 | `panel` | string |
 | `passAuthCookies` | boolean |
+| `preFilter` | `webservice.PreFilter` |
 | `rateLimit` | `webservice.RateLimit` |
 | `redirectCode` | integer |
 | `redirectTo` | string |
@@ -4395,6 +4522,19 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `sites` | Array of `webservice.TopoSite` |
 | `tls` | boolean |
 
+### webservice.TopoPath
+
+| 필드 | 타입 |
+| --- | --- |
+| `active` | integer |
+| `bytes` | integer |
+| `id` | string |
+| `kind` | string |
+| `prefix` | string |
+| `rate` | `webservice.Rate` |
+| `requests` | integer |
+| `target` | string |
+
 ### webservice.TopoSite
 
 | 필드 | 타입 |
@@ -4412,6 +4552,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `id` | string |
 | `key` | string |
 | `name` | string |
+| `paths` | Array of `webservice.TopoPath` |
 | `rate` | `webservice.Rate` |
 | `requests` | integer |
 | `running` | boolean |
@@ -4520,6 +4661,14 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `selfServicePassword` | boolean |
 | `sites` | Array of `webservice.UserSite` |
 | `ssoDomains` | Array of string |
+
+### webservice.asnSearchResult
+
+| 필드 | 타입 |
+| --- | --- |
+| `items` | Array of `geoip.ASNResult` |
+| `loaded` | boolean |
+| `total` | integer |
 
 ### webservice.banRequest
 

@@ -25,7 +25,7 @@ Antes de eliminar o desactivar una instancia de WAF, el cuadro de confirmación 
 
 ## Prefiltro de expresiones regulares
 
-Cada instancia tiene un interruptor «Prefiltro de expresiones regulares», activado por defecto (las instancias existentes antes de la actualización cuentan como activadas). Al activarlo, el WAF descarta primero, con palabras clave literales de las reglas, las expresiones que no pueden coincidir, y reduce la CPU de detección en torno a un 16 %. Se sabe que con el nivel de protección por defecto (nivel de paranoia 1) una muestra de la prueba de regresión CRS 942220 #2 no se detecta. Desactive el interruptor para recuperar la detección completa.
+Cada instancia tiene un interruptor «Prefiltro de expresiones regulares», activado por defecto (las instancias existentes antes de la actualización cuentan como activadas). Al activarlo, el WAF descarta primero, con palabras clave literales de las reglas, las expresiones que no pueden coincidir, y reduce la CPU de detección en torno a un 16 %.
 
 ## Solicitudes del panel de administración
 
@@ -46,6 +46,8 @@ Los grupos de reglas de una instancia se cargan de arriba abajo; usa los botones
 - Las reglas de permiso o exclusión en tiempo de ejecución (`allow`, `ctl:ruleRemoveById`, `ctl:ruleRemoveTargetById`, etc.) deben ir encima del grupo OWASP CRS, o CRS puede bloquear la solicitud antes;
 - Las directivas de configuración como `SecRuleRemoveById` y `SecRuleUpdateTargetById` solo afectan a reglas ya cargadas, así que deben ir debajo del grupo CRS; encima no tienen efecto.
 
+En las reglas personalizadas, `REQUEST_URI` es la dirección tras una decodificación de porcentajes, por lo que `/%61dmin` se compara como `/admin`. Para comparar el texto codificado (como `%2e%2e`), use `REQUEST_URI_RAW`.
+
 ## Sitios con subidas de archivos grandes
 
 Por defecto, el WAF solo inspecciona cuerpos de solicitud de hasta 12,5 MB y rechaza las solicitudes mayores (413), por lo que las nubes personales, WebDAV y los gestores de archivos no pueden recibir archivos grandes. Puedes ajustarlo en la sección «Inspección del cuerpo de la solicitud» de la instancia:
@@ -58,6 +60,8 @@ Por defecto, el WAF solo inspecciona cuerpos de solicitud de hasta 12,5 MB y rec
 Se recomienda crear una instancia aparte para las nubes personales y los sitios WebDAV: activa «Compatible con WebDAV y subidas» y elige «Inspeccionar solo la primera parte»; si hace falta, añade las rutas de subida a las rutas sin inspección. Los demás sitios siguen con los ajustes predeterminados.
 
 curl, rclone y otros clientes envían la cabecera `Expect: 100-continue` al subir contenido de cierto tamaño, y CRS 4 la bloquea por defecto. Todas las instancias de Gately permiten esa cabecera (Gately gestiona el 100-continue por su cuenta), así que no hace falta configurar nada.
+
+Cada petición admite hasta 5000 argumentos (parámetros de consulta, campos de formulario o valores en JSON y XML) y 1000 archivos subidos; si se superan, el WAF responde 400. Si una interfaz como una importación masiva necesita más, añada un grupo de reglas SecLang personalizado con `SecArgumentsLimit 10000` (`SecUploadFileLimit` para el número de archivos) o añada su ruta a las rutas cuyo cuerpo no se inspecciona. El tiempo de inspección crece con el número de argumentos, así que aumente el límite solo lo necesario.
 
 ## Usar SafeLine
 

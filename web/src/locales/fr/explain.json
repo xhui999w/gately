@@ -41,6 +41,10 @@
       "allow": "autoriser uniquement les pays listés",
       "deny": "refuser les pays listés"
     },
+    "asnMode": {
+      "allow": "autoriser uniquement les ASN listés",
+      "deny": "refuser les ASN listés"
+    },
     "authMode": {
       "basic": "Auth Basic",
       "web": "Auth Web (page de connexion)",
@@ -90,6 +94,8 @@
       "ipAccess": "Contrôle d'accès par IP ({modeText}) {where}",
       "knock": "Admission par frappe : règle {rule}",
       "country": "Filtre par pays ({modeText}) : {countries}",
+      "asn": "Filtre ASN ({modeText}) : {asns}",
+      "preFilter": "Pré-filtre de requêtes : vérifie le chemin, les motifs d'URI, le User-Agent et les en-têtes requis",
       "rateLimit": "Limitation de débit : décidée d'après le compteur de requêtes",
       "waf": "Contrôle WAF : instance {instance}",
       "corsPreflight": "Requête de pré-vérification CORS, traitée directement par le site",
@@ -104,6 +110,7 @@
       "rewrite": "Réécriture de chemin {pattern} : {from} devient {to}",
       "location": "Correspond au chemin {prefix}{stripText}, backend {targets}",
       "locationDeny": "Correspond à la règle de chemin {prefix} : accès refusé, renvoie {status}",
+      "locationContent": "Correspond à la règle de chemin {prefix}, traitée par Gately lui-même",
       "maintenance": "Un plan de maintenance impose la page de maintenance",
       "locationClose": "Correspond à la règle de chemin {prefix} : connexion coupée",
       "upstream": "Proxy inverse vers {targets} ({policyText})",

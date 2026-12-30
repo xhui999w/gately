@@ -25,7 +25,7 @@ Vor dem Löschen oder Deaktivieren einer WAF-Instanz listet der Bestätigungsdia
 
 ## Regex-Vorfilter
 
-Jede Instanz hat einen Schalter „Regex-Vorfilter“, standardmäßig an (vor dem Upgrade vorhandene Instanzen gelten als eingeschaltet). Eingeschaltet schließt die WAF Reguläre Ausdrücke, die nicht passen können, vorab über Literal-Schlüsselwörter der Regeln aus und senkt die Erkennungs-CPU um etwa 16 %. Bekannt: Bei der Standard-Schutzstufe (Paranoia-Level 1) wird ein Beispiel des CRS-Regressionstests 942220 #2 nicht erkannt. Für die vollständige Erkennung den Schalter ausschalten.
+Jede Instanz hat einen Schalter „Regex-Vorfilter“, standardmäßig an (vor dem Upgrade vorhandene Instanzen gelten als eingeschaltet). Eingeschaltet schließt die WAF Reguläre Ausdrücke, die nicht passen können, vorab über Literal-Schlüsselwörter der Regeln aus und senkt die Erkennungs-CPU um etwa 16 %.
 
 ## Anfragen der Verwaltungsoberfläche
 
@@ -46,6 +46,8 @@ Die Regelgruppen einer Instanz werden von oben nach unten geladen; mit den Schal
 - Laufzeit-Freigaben oder -Ausnahmen (`allow`, `ctl:ruleRemoveById`, `ctl:ruleRemoveTargetById` usw.) müssen über der OWASP-CRS-Gruppe stehen, sonst kann CRS die Anfrage vorher sperren;
 - Konfigurationsdirektiven wie `SecRuleRemoveById` und `SecRuleUpdateTargetById` wirken nur auf bereits geladene Regeln und müssen daher unter der CRS-Gruppe stehen; darüber bleiben sie wirkungslos.
 
+In eigenen Regeln enthält `REQUEST_URI` die einmal prozentdekodierte Adresse, `/%61dmin` wird also als `/admin` verglichen. Um den kodierten Text selbst zu vergleichen (etwa `%2e%2e`), verwenden Sie `REQUEST_URI_RAW`.
+
 ## Sites mit großen Uploads
 
 Standardmäßig prüft die WAF Request-Bodys bis 12,5 MB; größere Anfragen werden abgelehnt (413). Cloud-Speicher, WebDAV oder Dateimanager können deshalb keine großen Dateien hochladen. In der „Prüfung des Request-Bodys“ einer Instanz lässt sich das anpassen:
@@ -58,6 +60,8 @@ Standardmäßig prüft die WAF Request-Bodys bis 12,5 MB; größere Anfragen wer
 Empfohlen ist eine eigene Instanz für Cloud-Speicher und WebDAV-Sites mit eingeschaltetem „WebDAV- und Upload-kompatibel“ und „Nur den Anfang prüfen“; bei Bedarf kommen die Upload-Endpunkte unter die ausgenommenen Pfade. Alle anderen Sites behalten die Standardeinstellungen.
 
 curl, rclone und ähnliche Clients senden beim Hochladen größerer Inhalte den Header `Expect: 100-continue`, den CRS 4 standardmäßig blockiert. Alle Gately-Instanzen lassen diesen Header zu (Gately verarbeitet 100-continue selbst), eine zusätzliche Einstellung ist nicht nötig.
+
+Pro Anfrage werden bis zu 5000 Argumente (Query-Parameter, Formularfelder oder Werte in JSON und XML) und 1000 hochgeladene Dateien geprüft; darüber antwortet die WAF mit 400. Braucht eine Schnittstelle wie ein Massenimport mehr, legen Sie eine eigene SecLang-Regelgruppe mit `SecArgumentsLimit 10000` an (`SecUploadFileLimit` für die Anzahl der Dateien) oder nehmen Sie den Pfad in die Pfade ohne Body-Prüfung auf. Die Prüfzeit wächst mit der Anzahl der Argumente, erhöhen Sie das Limit daher nur so weit wie nötig.
 
 ## SafeLine verwenden
 

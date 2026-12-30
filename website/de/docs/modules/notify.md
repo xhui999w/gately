@@ -201,7 +201,7 @@ Beim Anlegen einer Regel können Sie eine Vorlage anklicken, die Ereignisse, Stu
 | `ssl.expiring` | Zertifikat: läuft bald ab | Warnung | Weniger als 7 Tage Gültigkeit übrig; pro Zertifikat wird höchstens alle 24 Stunden erinnert |
 | `ssl.renew_failed` | Zertifikat: Erneuerung fehlgeschlagen | Fehler | Ausstellung oder Erneuerung des Zertifikats ist fehlgeschlagen |
 | `ssl.deploy_failed` | Zertifikat: Bereitstellung fehlgeschlagen | Fehler | Die Bereitstellung eines Zertifikats an eines seiner Ziele (Verzeichnis, SSH oder lokaler Befehl) ist fehlgeschlagen; Gately versucht es später erneut |
-| `waf.blocked` | WAF: Anfrage blockiert | Warnung | Die WAF hat eine Anfrage blockiert, mit den Feldern `ip`, `host` und `path` |
+| `waf.blocked` | WAF: Anfrage blockiert | Warnung | Die WAF hat eine Anfrage blockiert, mit den Feldern `ip`, `host` und `path`; wird auch gesendet, wenn der Anfrage-Vorfilter einer Website eine Probe erkennt, zusätzlich mit `reason` |
 | `upstream.down` | Reverse Proxy: Upstream ausgefallen | Fehler | Ein Backend eines Web-Dienstes wurde als nicht verfügbar eingestuft |
 | `upstream.up` | Reverse Proxy: Upstream wiederhergestellt | Info | Ein nicht verfügbares Backend ist wieder erreichbar |
 | `docker.exited` | Docker: Container beendet | Warnung oder Fehler | Ein Container wurde mit einem Exit-Code ungleich 0 beendet (Warnung) oder wegen Speichermangels beendet (Fehler) |
@@ -233,6 +233,6 @@ Beim Anlegen einer Regel können Sie eine Vorlage anklicken, die Ereignisse, Stu
 
 Die Schaltfläche „Testen“ auf der Kanalkarte sendet eine Nachricht mit dem Titel „Testbenachrichtigung“ direkt an diesen Kanal. Sie umgeht die Regeln und funktioniert auch bei einem nicht aktivierten Kanal. Bei Erfolg erscheint „Testbenachrichtigung gesendet“, bei einem Fehler der konkrete Fehler. Testergebnisse erscheinen ebenfalls in „Letzte Zustellungen“, mit „Test“ in der Regelspalte.
 
-Die zugehörige API ist `POST /api/notify/channels/{key}/test`, aufrufbar mit dem Scope `notify:write` eines [API-Tokens](/de/docs/reference/api).
+Die zugehörige API ist `POST /api/notify/channels/{key}/test`. Sie erfordert eine angemeldete Sitzung: Sie ruft die im Kanal eingetragene beliebige Adresse auf und ist deshalb mit API-Tokens nicht nutzbar.
 
 Der Bearbeitungsdialog des Webhook-Kanals hat zusätzlich **Test senden**: Er sendet mit den aktuellen Eingaben (ohne vorher zu speichern) eine Testbenachrichtigung; das Ergebnisfenster zeigt die Werte von `{title}` und den übrigen Variablen, die tatsächlich gesendete Anfrage und die Antwort und weist auf nicht vorhandene Variablennamen in der Vorlage hin. Dieser Test erscheint nicht unter den letzten Zustellungen. Der Endpunkt ist `POST /api/notify/channels/test-webhook` (nur mit Anmeldesitzung; API-Tokens erhalten 403).

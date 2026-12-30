@@ -41,6 +41,10 @@
       "allow": "nur die aufgeführten Länder zulassen",
       "deny": "die aufgeführten Länder abweisen"
     },
+    "asnMode": {
+      "allow": "nur die aufgeführten ASNs zulassen",
+      "deny": "die aufgeführten ASNs abweisen"
+    },
     "authMode": {
       "basic": "Basic-Auth",
       "web": "Web-Auth (Anmeldeseite)",
@@ -90,6 +94,8 @@
       "ipAccess": "IP-Zugriffskontrolle ({modeText}) {where}",
       "knock": "Zugang per Klopfen: Regel {rule}",
       "country": "Länderfilter ({modeText}): {countries}",
+      "asn": "ASN-Filter ({modeText}): {asns}",
+      "preFilter": "Anfrage-Vorfilter: prüft Pfad, URI-Muster, User-Agent und Pflicht-Header",
       "rateLimit": "Ratenbegrenzung: entschieden anhand der Anfragezähler",
       "waf": "WAF-Prüfung: Instanz {instance}",
       "corsPreflight": "CORS-Preflight-Anfrage, von der Website beantwortet",
@@ -104,6 +110,7 @@
       "rewrite": "Pfad-Rewrite {pattern}: {from} wird zu {to}",
       "location": "Passt auf Backend pro Pfad {prefix}{stripText}, Backend {targets}",
       "locationDeny": "Passt auf Pfadregel {prefix}: Zugriff verweigert, liefert {status}",
+      "locationContent": "Passt auf Pfadregel {prefix}, von Gately selbst verarbeitet",
       "maintenance": "Ein Wartungsplan verlangt die Wartungsseite",
       "locationClose": "Passt auf Pfadregel {prefix}: Verbindung wird geschlossen",
       "upstream": "Reverse-Proxy zu {targets} ({policyText})",

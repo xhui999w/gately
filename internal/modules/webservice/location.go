@@ -10,13 +10,14 @@ import (
 )
 
 // Location 把站点下某个路径前缀的请求分到另一组后端，相当于 nginx 的 location /api/ { proxy_pass ...; }。
-// 适用于反向代理站点与静态文件站点：静态文件站点用它把接口路径转给后端、其余路径返回前端文件（issue #216，
-// 相当于 location / { root ...; try_files ...; } 加若干 location /api/ { proxy_pass ...; }）。
+// 适用于断开连接以外的全部站点类型：站点类型决定其余路径的处理方式，例如静态文件站点把接口路径转给后端、其余路径返回前端文件
+// （issue #216，相当于 location / { root ...; try_files ...; } 加若干 location /api/ { proxy_pass ...; }），
+// 导航面板站点在根路径显示面板、各应用挂在自己的路径下（issue #237）。
 // 默认路径原样转发；StripPrefix 开启时去掉前缀再转发（nginx 的 proxy_pass 带 URI 的写法）。其余反向代理设置（Host、转发头、TLS 校验等）沿用站点。
 type Location struct {
 	// Prefix 为路径前缀，按路径段边界匹配：/api 与 /api/ 都匹配 /api 及 /api/x，不匹配 /apix
 	Prefix string `json:"prefix"`
-	// Targets 为该路径的后端，格式同站点后端；反向代理站点留空时沿用站点后端，只追加请求头；静态文件站点必须填写
+	// Targets 为该路径的后端，格式同站点后端；反向代理站点留空时沿用站点后端，只追加请求头；其他类型的站点没有后端可沿用，必须填写
 	Targets []string `json:"targets"`
 	// StripPrefix 开启时转发前去掉路径前缀：/api/zyqd/abc 发往后端为 /abc，后端地址自带的路径会接在前面
 	StripPrefix bool `json:"stripPrefix"`
@@ -28,6 +29,31 @@ type Location struct {
 	// Deny 非空时拒绝该路径的请求，不连接任何后端：404 或 403 返回对应状态码的错误页（404 使用站点的错误页设置），
 	// close 不返回响应直接断开连接。设置后其余字段不生效，保存时清空
 	Deny string `json:"deny,omitempty"`
+	LocationContent
+}
+
+// LocationContent 为分路径规则由 Gately 直接输出的内容（issue #237），各字段的含义与同类型站点的同名设置相同，
+// 站点的认证、访问控制、响应头与错误页设置照常生效。
+type LocationContent struct {
+	// Action 为该路径的处理方式：空为转发到后端，panel、redirect、static、text 与同名的站点类型一致；
+	// 设置后 targets、requestHeaders、upstreamH2c 与其他处理方式的字段不生效，保存时清空
+	Action string `json:"action,omitempty"`
+	// Panel 为导航面板的 key，面板显示在路径前缀处
+	Panel string `json:"panel,omitempty"`
+	// RedirectTo、RedirectCode、KeepPath 为重定向设置；KeepPath 开启时可用 stripPrefix 先去掉路径前缀再拼接
+	RedirectTo   string `json:"redirectTo,omitempty"`
+	RedirectCode int    `json:"redirectCode,omitempty"`
+	KeepPath     bool   `json:"keepPath,omitempty"`
+	// Root 为静态文件目录，请求路径去掉前缀后在其中查找：/files/a.txt 对应 <root>/a.txt（相当于 nginx 的 alias）
+	Root         string `json:"root,omitempty"`
+	ListDir      bool   `json:"listDir,omitempty"`
+	CleanURLs    bool   `json:"cleanUrls,omitempty"`
+	SPAFallback  bool   `json:"spaFallback,omitempty"`
+	NotFoundPage string `json:"notFoundPage,omitempty"`
+	// Text、ContentType、StatusCode 为固定文本设置
+	Text        string `json:"text,omitempty"`
+	ContentType string `json:"contentType,omitempty"`
+	StatusCode  int    `json:"statusCode,omitempty"`
 }
 
 // 分路径规则拒绝访问的方式（Location.Deny）。
@@ -51,6 +77,8 @@ func denyStatus(deny string) int {
 // locationHandler 是编译后的分路径规则。
 type locationHandler struct {
 	prefix string
+	// folded 为按不区分大小写的文件系统规范化后的前缀，只在站点直接提供文件时填写（见 siteHandler.servesFiles）
+	folded string
 	// stripPrefix 为转发前是否去掉前缀，按用户分流为沿用站点后端的路径重建处理器时需要
 	stripPrefix bool
 	// headers 为该路径追加的请求头，按用户分流时为沿用站点后端的路径重建处理器
@@ -62,8 +90,21 @@ type locationHandler struct {
 	// h2c 为该路径对 h2c 的覆盖（nil 沿用站点），按用户分流重建沿用站点后端的路径时需要
 	h2c *bool
 	// deny 为拒绝方式，非空时 handler 直接拒绝请求
-	deny    string
+	deny string
+	// action 为直接输出内容的处理方式（见 LocationContent.Action），panel 为其中导航面板的 key
+	action, panel string
+	// stats 为由 Gately 直接处理（拒绝或输出内容）的请求的统计，转发到后端的路径统计在后端上，此处为 nil
+	stats   *upstreamStats
 	handler http.Handler
+}
+
+// base 返回去掉末尾斜杠的规范化前缀，前缀为 / 时为空，用于拼接该路径下的地址。
+func (l *locationHandler) base() string {
+	return locationBase(l.prefix)
+}
+
+func locationBase(prefix string) string {
+	return strings.TrimSuffix(cleanReqPath(prefix), "/")
 }
 
 // validateLocations 校验分路径规则。
@@ -71,8 +112,8 @@ func (s *Site) validateLocations() error {
 	if len(s.Locations) == 0 {
 		return nil
 	}
-	if s.Type != TypeProxy && s.Type != TypeStatic {
-		return errors.New("分路径后端仅适用于反向代理与静态文件站点")
+	if s.Type == TypeClose {
+		return errors.New("断开连接站点不能配置分路径规则")
 	}
 	seen := map[string]bool{}
 	for i := range s.Locations {
@@ -95,6 +136,14 @@ func (s *Site) validateLocations() error {
 		default:
 			return fmt.Errorf("路径 %s 的拒绝方式 %q 无效", l.Prefix, l.Deny)
 		}
+		l.Action = strings.TrimSpace(l.Action)
+		if l.Action != "" {
+			if err := l.validateContent(s); err != nil {
+				return err
+			}
+			continue
+		}
+		l.LocationContent = LocationContent{}
 		l.Targets = cleanList(l.Targets)
 		for _, t := range l.Targets {
 			if _, err := parseUpstream(t); err != nil {
@@ -105,9 +154,9 @@ func (s *Site) validateLocations() error {
 		if err := validateHeaderLines(l.RequestHeaders); err != nil {
 			return err
 		}
-		// 静态文件站点没有站点后端可沿用，每条规则都要自带后端
-		if s.Type == TypeStatic && len(l.Targets) == 0 {
-			return fmt.Errorf("路径 %s 需要填写后端：静态文件站点没有站点后端可沿用", l.Prefix)
+		// 只有反向代理站点有后端可沿用，其他类型的站点每条规则都要自带后端
+		if s.Type != TypeProxy && len(l.Targets) == 0 {
+			return fmt.Errorf("路径 %s 需要填写后端：该类型的站点没有站点后端可沿用", l.Prefix)
 		}
 		if len(l.Targets) == 0 && len(l.RequestHeaders) == 0 && !l.StripPrefix && l.UpstreamH2C == nil {
 			return fmt.Errorf("路径 %s 需要填写后端、请求头、h2c 设置或开启去掉前缀", l.Prefix)
@@ -121,8 +170,13 @@ func (h *siteHandler) buildLocations() error {
 	for _, loc := range h.site.Locations {
 		if loc.Deny != "" {
 			// 按自带后端处理：按用户分流时原样沿用，对所有用户都拒绝
-			h.locations = append(h.locations, &locationHandler{prefix: loc.Prefix, ownTargets: true, deny: loc.Deny, handler: h.denyLocation(loc.Deny)})
+			h.locations = append(h.locations, &locationHandler{prefix: loc.Prefix, ownTargets: true, deny: loc.Deny, stats: newLocationStats(), handler: h.denyLocation(loc.Deny)})
 			h.hasDenyLocation = true
+			continue
+		}
+		if loc.Action != "" {
+			// 同样按自带后端处理：按用户分流的用户也看到同样的内容
+			h.locations = append(h.locations, &locationHandler{prefix: loc.Prefix, stripPrefix: loc.StripPrefix, ownTargets: true, action: loc.Action, panel: loc.Panel, stats: newLocationStats(), handler: h.contentLocation(loc)})
 			continue
 		}
 		s := h.site
@@ -149,6 +203,11 @@ func (h *siteHandler) buildLocations() error {
 			lh.pool = p
 		}
 		h.locations = append(h.locations, lh)
+	}
+	if h.servesFiles {
+		for _, l := range h.locations {
+			l.folded = foldFilePath(l.prefix)
+		}
 	}
 	// 最长前缀优先
 	sort.SliceStable(h.locations, func(i, j int) bool { return len(h.locations[i].prefix) > len(h.locations[j].prefix) })
@@ -180,7 +239,7 @@ func (h *siteHandler) serveDenied(w http.ResponseWriter, r *http.Request) bool {
 	if l == nil || l.deny == "" {
 		return false
 	}
-	l.handler.ServeHTTP(w, r)
+	l.serve(w, r)
 	return true
 }
 
@@ -188,7 +247,7 @@ func (h *siteHandler) serveDenied(w http.ResponseWriter, r *http.Request) bool {
 func (h *siteHandler) dispatchLocations(locs []*locationHandler, fallback http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if l := matchLocation(locs, r.URL.Path); l != nil {
-			l.handler.ServeHTTP(w, r)
+			l.serve(w, r)
 			return
 		}
 		fallback.ServeHTTP(w, r)
@@ -199,15 +258,35 @@ func (h *siteHandler) dispatchLocations(locs []*locationHandler, fallback http.H
 // 运行时分流与管理界面的请求路由试匹配共用这一个函数。
 //
 // 部分后端（如 Tomcat）忽略路径中 ; 之后的参数，或把 \ 当作 /：按这种理解会命中拒绝规则的请求同样拒绝，
-// 避免用 /admin;x 或 /x/..;/admin 绕过。
+// 避免用 /admin;x 或 /x/..;/admin 绕过。站点直接提供文件时，大小写不同的写法同理。
 func matchLocation(locs []*locationHandler, reqPath string) *locationHandler {
 	l := firstLocation(locs, cleanReqPath(reqPath))
-	if (l == nil || l.deny == "") && strings.ContainsAny(reqPath, `;\`) {
+	if l != nil && l.deny != "" {
+		return l
+	}
+	if hasLooseChars(reqPath) {
 		if d := firstLocation(locs, cleanReqPath(loosePath(reqPath))); d != nil && d.deny != "" {
 			return d
 		}
 	}
+	if len(locs) > 0 && locs[0].folded != "" {
+		p := foldFilePath(cleanReqPath(reqPath))
+		for _, f := range locs {
+			if !prefixMatch(f.folded, p) {
+				continue
+			}
+			if f.deny != "" {
+				return f
+			}
+			break
+		}
+	}
 	return l
+}
+
+// hasLooseChars 判断路径是否含有 ; 或 \，即 loosePath 可能得到不同的结果。
+func hasLooseChars(p string) bool {
+	return strings.ContainsAny(p, `;\`)
 }
 
 func firstLocation(locs []*locationHandler, p string) *locationHandler {

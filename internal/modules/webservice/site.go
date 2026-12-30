@@ -44,11 +44,15 @@ const (
 	blockRateLimit
 	// blockWAF 为 WAF 拦截
 	blockWAF
+	// blockASN 为 ASN 过滤拒绝
+	blockASN
+	// blockPreFilter 为请求快筛拒绝
+	blockPreFilter
 	blockKinds
 )
 
 // blockNames 为各拦截原因在接口与 Prometheus 指标中的名称。
-var blockNames = [blockKinds]string{"ban", "ip", "country", "rateLimit", "waf"}
+var blockNames = [blockKinds]string{"ban", "ip", "country", "rateLimit", "waf", "asn", "preFilter"}
 
 // SiteStats 是站点的请求统计。
 type SiteStats struct {
@@ -96,6 +100,10 @@ type siteHandler struct {
 	locations []*locationHandler
 	// hasDenyLocation 表示分路径规则中有拒绝访问的规则，没有时不为每个请求多做一次匹配
 	hasDenyLocation bool
+	// servesFiles 表示站点或某条分路径规则直接提供本机文件：文件系统可能不区分大小写，路径规则要按大小写变体再匹配
+	servesFiles bool
+	// hasPanelLocation、hasContentLocation 表示分路径规则中有显示导航面板、直接输出内容的规则
+	hasPanelLocation, hasContentLocation bool
 	// userRoutes 为按认证用户分流的后端，顺序与配置一致
 	userRoutes []*userRouteHandler
 	// fwd 为外部转发认证，未启用时为 nil
@@ -108,15 +116,17 @@ type siteHandler struct {
 	// shared 为同一站点表内各站点共用的连接池（按连接设置索引），构建期间有效、构建完成后清空：
 	// 很多站点反代到同一后端时只保留一份空闲连接，避免每个站点各自囤积空闲连接（1000 个站点时内存成倍增长）
 	shared  map[transportKey]*http.Transport
-	limiter *limiter
+	limiter *rateLimiter
 	cache   *respCache
 	// uncached 为启用响应缓存时缓存内层的处理器，维护计划要求一律显示维护页时直接使用；未启用缓存时为 nil
 	uncached http.Handler
 	rewrites []compiledRewrite
 	metrics  *siteMetrics
-	// rules 为预编译的路径规则（最长前缀在前），countries 为国家过滤集合
+	// rules 为预编译的路径规则（最长前缀在前），countries 与 asns 为国家与 ASN 过滤集合，preFilter 为请求快筛
 	rules     []compiledRule
 	countries map[string]bool
+	asns      map[uint32]bool
+	preFilter *compiledPreFilter
 	// listener 为所属监听的 key，deflt 表示这是监听的默认站点（处理未匹配任何站点域名的请求），供路径探测上报
 	listener string
 	deflt    bool
@@ -173,19 +183,24 @@ func setClientPort(h http.Header, ap netip.AddrPort) {
 	}
 }
 
-// reqLog 返回附带本次请求结构化字段（客户端 IP、域名、站点、方法、路径）的写入器，日志页可按这些字段过滤。
+// reqLog 返回附带本次请求结构化字段（客户端 IP、国家/ASN、域名、站点、方法、路径）的写入器，日志页可按这些字段过滤。
 func (h *siteHandler) reqLog(r *http.Request) *logbuf.Logger {
 	// 地址无效（例如经 unix socket 进入）时 String() 会得到 "invalid IP"，留空让 With 忽略该字段
-	ip := ""
+	ip, country, asn := "", "", ""
 	if a := clientAddr(r).Addr(); a.IsValid() {
 		ip = a.String()
+		var res geoip.ASNResult
+		country, res = clientGeo(r, a)
+		asn = res.Label()
 	}
 	return h.log.With(logbuf.Fields{
-		logbuf.FieldIP:     ip,
-		logbuf.FieldHost:   hostOnly(r.Host),
-		logbuf.FieldSite:   h.site.Name,
-		logbuf.FieldMethod: r.Method,
-		logbuf.FieldPath:   r.URL.Path,
+		logbuf.FieldIP:      ip,
+		logbuf.FieldCountry: country,
+		logbuf.FieldASN:     asn,
+		logbuf.FieldHost:    hostOnly(r.Host),
+		logbuf.FieldSite:    h.site.Name,
+		logbuf.FieldMethod:  r.Method,
+		logbuf.FieldPath:    r.URL.Path,
 		// 同一请求的访问日志、后端错误、WAF 命中与入侵防护记录使用同一个关联 ID
 		logbuf.FieldRID: logbuf.RIDFrom(r.Context()),
 	})
@@ -234,8 +249,8 @@ func buildSiteHandlerShared(s Site, log *logbuf.Logger, auth *authenticator, waf
 	if h.rewrites, err = compileRewrites(s.Rewrites); err != nil {
 		return nil, err
 	}
-	if s.RateLimit.Enable {
-		h.limiter = newLimiter(s.RateLimit)
+	if s.RateLimit.siteActive() || s.RateLimit.rulesActive() {
+		h.limiter = newRateLimiter(s.RateLimit)
 	}
 	if h.ipList, err = parsePrefixes(s.IPList); err != nil {
 		return nil, err
@@ -246,6 +261,7 @@ func buildSiteHandlerShared(s Site, log *logbuf.Logger, auth *authenticator, waf
 	if h.knockLAN, err = parsePrefixes(s.KnockLANCIDRs); err != nil {
 		return nil, err
 	}
+	h.servesFiles = s.Type == TypeStatic || slices.ContainsFunc(s.Locations, func(l Location) bool { return l.Deny == "" && l.Action == TypeStatic })
 	if h.rules, err = compileRules(s.Rules); err != nil {
 		return nil, err
 	}
@@ -253,6 +269,11 @@ func buildSiteHandlerShared(s Site, log *logbuf.Logger, auth *authenticator, waf
 	for _, c := range s.Countries {
 		h.countries[strings.ToUpper(c)] = true
 	}
+	h.asns = map[uint32]bool{}
+	for _, n := range s.ASNs {
+		h.asns[n] = true
+	}
+	h.preFilter = compilePreFilter(s.PreFilter)
 	if s.ForwardAuth.URL != "" {
 		h.fwd = newForwardAuther(s.ForwardAuth)
 	}
@@ -262,60 +283,21 @@ func buildSiteHandlerShared(s Site, log *logbuf.Logger, auth *authenticator, waf
 			return nil, err
 		}
 		h.handler = h.newProxy(s, h.pool, "")
-		if len(s.Locations) > 0 {
-			if err := h.buildLocations(); err != nil {
-				return nil, err
-			}
-			h.handler = h.dispatchLocations(h.locations, h.handler)
-		}
 	case TypeRedirect:
-		h.handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// 目标中的 {host}、{path}、{1}、{STUN_规则名_PORT} 等变量按本次请求替换，见 redirectvars.go
-			to, err := redirectTarget(&s, r)
-			if errors.Is(err, errBadHost) {
-				writeErrorPage(h.errPage, w, r, http.StatusBadRequest, "请求无效", "请求的域名不合法")
-				return
-			}
-			if err != nil {
-				// 引用的 STUN 规则暂无公网地址，或变量展开后缺少主机，跳到半成品地址没有意义。
-				// 原因（含规则名）只写日志，不展示给访客
-				h.reqLog(r).Warnf("重定向目标暂不可用: %v", err)
-				writeErrorPage(h.errPage, w, r, http.StatusServiceUnavailable, "重定向目标暂不可用", "跳转地址暂时无法确定，请稍后重试。")
-				return
-			}
-			applyHeaders(w.Header(), s.ResponseHeaders)
-			http.Redirect(w, r, to, s.RedirectCode)
-		})
+		h.handler = h.newRedirect(s)
 	case TypeStatic:
 		h.handler = h.newStatic(s)
-		// 分路径后端先于静态文件匹配：接口路径转给后端，其余路径（含单页应用回退）返回文件（#216）
-		if len(s.Locations) > 0 {
-			if err := h.buildLocations(); err != nil {
-				return nil, err
-			}
-			h.handler = h.dispatchLocations(h.locations, h.handler)
-		}
 	case TypePanel:
-		h.handler = h.newPanel(s)
+		h.handler = h.newPanel(s, "")
 	case TypeText:
-		escape := textEscaper(s.ContentType)
-		h.handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// 正文与响应头中的变量按本次请求展开（{host}、{1}、{path}、{ClientIP} 等），见 redirectvars.go
-			body, err := expandRequestVars(&s, r, s.Text, escape)
-			if errors.Is(err, errBadHost) {
-				writeErrorPage(h.errPage, w, r, http.StatusBadRequest, "请求无效", "请求的域名不合法")
-				return
-			}
-			if err != nil {
-				h.reqLog(r).Warnf("固定文本暂不可用: %v", err)
-				writeErrorPage(h.errPage, w, r, http.StatusServiceUnavailable, "内容暂不可用", "页面内容暂时无法确定，请稍后重试。")
-				return
-			}
-			applyHeadersVars(w.Header(), s.ResponseHeaders, &s, r)
-			w.Header().Set("Content-Type", s.ContentType)
-			w.WriteHeader(s.StatusCode)
-			_, _ = w.Write([]byte(body))
-		})
+		h.handler = h.newText(s)
+	}
+	// 分路径规则先于站点自身的处理方式匹配：命中的路径按规则处理，其余路径（含静态站点的单页应用回退）仍由站点类型决定（#216、#237）
+	if len(s.Locations) > 0 {
+		if err := h.buildLocations(); err != nil {
+			return nil, err
+		}
+		h.handler = h.dispatchLocations(h.locations, h.handler)
 	}
 	// 按用户分流：命中规则的用户反向代理到规则的后端，其余请求交给上面按站点类型建好的处理器（#79）
 	if len(s.UserRoutes) > 0 {
@@ -329,10 +311,10 @@ func buildSiteHandlerShared(s Site, log *logbuf.Logger, auth *authenticator, waf
 		h.cache = newRespCache(s.Cache)
 		h.cache.gatelyCookie = gatelyCookieMatcher(s, auth)
 		h.uncached = h.handler
-		h.handler = h.cache.wrap(h.handler)
+		h.handler = h.bypassCacheForContent(h.cache.wrap(h.handler))
 	}
-	// 重定向没有响应体，无需压缩；重定向站点配置了按用户分流时，分流到的后端响应仍可压缩
-	if s.Compress && (s.Type != TypeRedirect || len(s.UserRoutes) > 0) {
+	// 重定向没有响应体，无需压缩；重定向站点配置了按用户分流或分路径规则时，分流到的后端响应仍可压缩
+	if s.Compress && (s.Type != TypeRedirect || len(s.UserRoutes) > 0 || len(s.Locations) > 0) {
 		h.handler = httpcompress.Handler(h.handler)
 	}
 	h.robotsFile, h.faviconFile = compileSiteFiles(&s)
@@ -343,6 +325,49 @@ func buildSiteHandlerShared(s Site, log *logbuf.Logger, auth *authenticator, waf
 		h.pipeline = waf.Middleware(s.WAF, h.pipeline)
 	}
 	return h, nil
+}
+
+// newRedirect 返回重定向处理器，站点类型与分路径规则（#237）共用。
+func (h *siteHandler) newRedirect(s Site) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 目标中的 {host}、{path}、{1}、{STUN_规则名_PORT} 等变量按本次请求替换，见 redirectvars.go
+		to, err := redirectTarget(&s, r)
+		if errors.Is(err, errBadHost) {
+			writeErrorPage(h.errPage, w, r, http.StatusBadRequest, "请求无效", "请求的域名不合法")
+			return
+		}
+		if err != nil {
+			// 引用的 STUN 规则暂无公网地址，或变量展开后缺少主机，跳到半成品地址没有意义。
+			// 原因（含规则名）只写日志，不展示给访客
+			h.reqLog(r).Warnf("重定向目标暂不可用: %v", err)
+			writeErrorPage(h.errPage, w, r, http.StatusServiceUnavailable, "重定向目标暂不可用", "跳转地址暂时无法确定，请稍后重试。")
+			return
+		}
+		applyHeaders(w.Header(), s.ResponseHeaders)
+		http.Redirect(w, r, to, s.RedirectCode)
+	})
+}
+
+// newText 返回固定文本处理器，站点类型与分路径规则（#237）共用。
+func (h *siteHandler) newText(s Site) http.Handler {
+	escape := textEscaper(s.ContentType)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 正文与响应头中的变量按本次请求展开（{host}、{1}、{path}、{ClientIP} 等），见 redirectvars.go
+		body, err := expandRequestVars(&s, r, s.Text, escape)
+		if errors.Is(err, errBadHost) {
+			writeErrorPage(h.errPage, w, r, http.StatusBadRequest, "请求无效", "请求的域名不合法")
+			return
+		}
+		if err != nil {
+			h.reqLog(r).Warnf("固定文本暂不可用: %v", err)
+			writeErrorPage(h.errPage, w, r, http.StatusServiceUnavailable, "内容暂不可用", "页面内容暂时无法确定，请稍后重试。")
+			return
+		}
+		applyHeadersVars(w.Header(), s.ResponseHeaders, &s, r)
+		w.Header().Set("Content-Type", s.ContentType)
+		w.WriteHeader(s.StatusCode)
+		_, _ = w.Write([]byte(body))
+	})
 }
 
 type ctxKeyUpstream struct{}
@@ -523,6 +548,15 @@ func (h *siteHandler) inherit(old *siteHandler) {
 		for _, u := range p.ups {
 			if st := prev[key(p, u, seen)]; st != nil {
 				u.stats = st
+			}
+		}
+	}
+	// 由 Gately 直接处理的分路径规则同样沿用统计：前缀与处理方式都没变才算同一条
+	for _, l := range h.locations {
+		for _, o := range old.locations {
+			if l.stats != nil && o.stats != nil && o.prefix == l.prefix && o.deny == l.deny && o.action == l.action {
+				l.stats = o.stats
+				break
 			}
 		}
 	}
@@ -829,6 +863,10 @@ func (h *siteHandler) newProxy(s Site, p *pool, strip string) http.Handler {
 			if h.errPage.intercepts(resp) {
 				h.errPage.replace(resp)
 			}
+			// 放在自定义响应头与错误页之后：它们都可能写入 Content-Type
+			if att != nil {
+				keepMissingContentType(att.out, resp.Header)
+			}
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
@@ -884,7 +922,7 @@ func (h *siteHandler) newProxy(s Site, p *pool, strip string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		client := clientAddr(r)
 		active, _ := r.Context().Value(ctxKeyActiveReq{}).(*activeReq)
-		att := &proxyAttempt{pool: p, client: client.Addr(), clientAP: client, active: active}
+		att := &proxyAttempt{pool: p, client: client.Addr(), clientAP: client, active: active, out: w}
 		if h.errPage != nil && h.errPage.codes != nil {
 			att.visitor = r
 		}
@@ -909,6 +947,17 @@ func (h *siteHandler) newProxy(s Site, p *pool, strip string) http.Handler {
 		att.in = in
 		rp.ServeHTTP(w, in)
 	})
+}
+
+// keepMissingContentType 在后端响应没有 Content-Type 时，阻止标准库按内容猜测并补上：
+// 样式表等文本会被猜成 text/plain，浏览器在标准模式下据此拒绝使用；原样省略时由浏览器按用途识别。
+// net/http 与 quic-go 约定响应头中键存在但值为 nil 表示不猜测。反向代理复制响应头时会丢掉没有值的键，
+// 所以直接写到访客的响应头；须在收到最终响应后调用，反向代理转发 1xx 响应后会清空响应头。
+func keepMissingContentType(w http.ResponseWriter, h http.Header) {
+	if w == nil || len(h["Content-Type"]) > 0 {
+		return
+	}
+	w.Header()["Content-Type"] = nil
 }
 
 // statusClientClosed 为访客在响应前断开时记入访问日志的状态码（nginx 的 499 Client Closed Request）。
@@ -1005,16 +1054,22 @@ func applyHeaders(h http.Header, list []string) {
 // allowedIP 按访问控制模式判断客户端是否允许访问。
 // 命中的路径规则设置了 IP 模式时，以规则的名单为准。
 // 引用的订阅 IP 列表尚未下载成功时视为空列表：白名单因此拒绝访问，黑名单不额外拦截。
-func (h *siteHandler) allowedIP(a netip.Addr, rule *compiledRule) bool {
+// 路径有多种理解时（见 ruleMatch），每一种都允许才放行。
+func (h *siteHandler) allowedIP(a netip.Addr, m ruleMatch) bool {
 	// 优先拒绝名单先于白名单、黑名单判断，且不受路径规则覆盖
 	if (len(h.ipDenyList) > 0 || len(h.site.IPDenySets) > 0) && iplist.Default.Match(a, h.ipDenyList, h.site.IPDenySets) {
 		return false
 	}
-	mode, list, sets := h.site.IPMode, h.ipList, h.site.IPSets
-	if rule != nil && rule.ipMode != IPModeOff {
-		mode, list, sets = rule.ipMode, rule.ipList, rule.ipSets
+	for _, rule := range m.rules[:m.n] {
+		mode, list, sets := h.site.IPMode, h.ipList, h.site.IPSets
+		if rule != nil && rule.ipMode != IPModeOff {
+			mode, list, sets = rule.ipMode, rule.ipList, rule.ipSets
+		}
+		if !iplist.Default.Allowed(mode, a, list, sets) {
+			return false
+		}
 	}
-	return iplist.Default.Allowed(mode, a, list, sets)
+	return true
 }
 
 // statusRecorder 记录响应状态码，用于访问日志。
@@ -1081,6 +1136,10 @@ func (s *statusRecorder) Write(p []byte) (int, error) {
 	s.bytes += int64(n)
 	if s.req != nil {
 		s.req.down.Add(int64(n))
+		if st := s.req.locStats.Load(); st != nil && n > 0 {
+			st.bytes.Add(int64(n))
+			st.rate.add(time.Now().Unix(), 0, int64(n))
+		}
 	}
 	if s.rate != nil && n > 0 {
 		s.rate.add(time.Now().Unix(), 0, int64(n))
@@ -1180,6 +1239,8 @@ func (h *siteHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if strings.HasPrefix(origPath, authPath) {
 				uri = origPath
 			}
+			// 分享链接的令牌先脱敏再截断：凭它即可通过站点认证
+			uri, referer := logbuf.MaskShareToken(uri), logbuf.MaskShareToken(r.Referer())
 			// 末尾按 nginx combined 格式附上 Referer 与 User-Agent，便于区分同一出口 IP 后面的不同设备；
 			// %q 会转义换行等控制字符，防止伪造日志行；三者都由访客控制，先截断再写入
 			// 耗时与实际使用的后端写成字段，日志页据此筛选慢请求、按后端区分；后端地址只记主机与端口
@@ -1193,7 +1254,7 @@ func (h *siteHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			h.reqLog(r).With(logbuf.Fields{logbuf.FieldStatus: strconv.Itoa(rec.status), logbuf.FieldDeny: rec.deny, logbuf.FieldAdmin: adminTag(admin, rec.deny),
 				logbuf.FieldDur: strconv.FormatInt(dur.Milliseconds(), 10), logbuf.FieldUpstream: upstreamHost}).
 				Infof("%s %s %s%s %d %dms %q %q", client.Addr(), r.Method, r.Host, clip(uri, maxLogURI), rec.status, dur.Milliseconds(),
-					orDash(clip(r.Referer(), maxLogHeader)), orDash(clip(r.UserAgent(), maxLogHeader)))
+					orDash(clip(referer, maxLogHeader)), orDash(clip(r.UserAgent(), maxLogHeader)))
 		}
 		// 交给入侵防护的路径探测规则计数（444 断开连接同样经过这里）。普通站点上访问控制拒绝后断开的请求按 403 上报，
 		// 与未开启“拒绝时断开连接”时一致：它们是被名单或国家过滤挡下的访客，不是在探测不存在的路径。
@@ -1262,7 +1323,7 @@ func (h *siteHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		panic(http.ErrAbortHandler)
 	}()
 
-	release, ok := h.accessCheck(rec, r)
+	release, ok := h.accessCheck(rec, r, h.exemptReserved(r))
 	if !ok {
 		return
 	}
@@ -1307,9 +1368,10 @@ func (h *siteHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// accessCheck 执行站点的访问控制：封禁、IP 名单、国家过滤与限流。不通过时已写出 403 或 429（开启拒绝时断开连接则直接断开）并返回 false；
+// accessCheck 执行站点的访问控制：封禁、IP 名单、国家过滤、ASN 过滤、请求快筛与限流。不通过时已写出 403 或 429（开启拒绝时断开连接则直接断开）并返回 false；
 // 通过时返回的 release 需在请求结束后调用，以释放限流的并发计数。签发者域名上的 OIDC 协议路径同样经过这里。
-func (h *siteHandler) accessCheck(w http.ResponseWriter, r *http.Request) (release func(), ok bool) {
+// reserved 表示请求由 Gately 自己应答（登录页、OIDC 协议等），不校验请求快筛的必带请求头。
+func (h *siteHandler) accessCheck(w http.ResponseWriter, r *http.Request, reserved bool) (release func(), ok bool) {
 	client := clientAddr(r)
 	noop := func() {}
 	if h.auth.banned(client.Addr()) {
@@ -1330,14 +1392,28 @@ func (h *siteHandler) accessCheck(w http.ResponseWriter, r *http.Request) (relea
 		h.deny(w)
 		return noop, false
 	}
-	if !h.countryAllowed(client.Addr()) {
+	if !h.countryAllowedReq(r, client.Addr()) {
 		h.block(w, blockCountry)
-		h.reqLog(r).Warnf("拒绝 %s 访问 %s（国家过滤：%s）", client.Addr(), r.Host, geoip.Default.Country(client.Addr()))
+		code, _ := clientGeo(r, client.Addr())
+		h.reqLog(r).Warnf("拒绝 %s 访问 %s（国家过滤：%s）", client.Addr(), r.Host, code)
 		h.deny(w)
 		return noop, false
 	}
+	if !h.asnAllowedReq(r, client.Addr()) {
+		h.block(w, blockASN)
+		_, res := clientGeo(r, client.Addr())
+		h.reqLog(r).Warnf("拒绝 %s 访问 %s（ASN 过滤：%s）", client.Addr(), r.Host, res)
+		h.deny(w)
+		return noop, false
+	}
+	if h.preFilter != nil {
+		if reason, probe := h.preFilter.match(r, !reserved); reason != "" {
+			h.rejectPreFilter(w, r, reason, probe)
+			return noop, false
+		}
+	}
 	if h.limiter != nil {
-		rel, retry, ok := h.limiter.acquire(limitKeyAddr(client.Addr()))
+		rel, retry, ok := h.limiter.acquire(r, client.Addr())
 		if !ok {
 			h.block(w, blockRateLimit)
 			w.Header().Set("Retry-After", retryAfterSeconds(retry))
@@ -1466,13 +1542,13 @@ func (h *siteHandler) serveInner(rec http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-	} else if (h.usesIdentity() || h.site.Type == TypePanel) && h.fwd == nil {
+	} else if (h.usesIdentity() || h.showsPanel(r.URL.Path)) && h.fwd == nil {
 		// 无需认证的路径上，已网页登录的访客仍按身份分流，同一应用的页面不会落到不同后端；
 		// 导航面板也靠它识别已登录的访客
 		id = h.auth.sessionIdentity(r, h.site)
 		authed = len(id.names) > 0
 	}
-	if h.site.Type == TypePanel {
+	if h.showsPanel(r.URL.Path) {
 		ctx := context.WithValue(r.Context(), ctxKeyPanelAuthed{}, authed)
 		if len(id.names) > 0 {
 			ctx = context.WithValue(ctx, ctxKeyPanelUser{}, id.names[0])

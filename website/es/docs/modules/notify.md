@@ -201,7 +201,7 @@ Al crear una regla, puedes pulsar una plantilla para rellenar los eventos, el ni
 | `ssl.expiring` | Certificado: caduca pronto | Advertencia | Quedan menos de 7 días de validez; cada certificado se recuerda como máximo una vez cada 24 horas |
 | `ssl.renew_failed` | Certificado: fallo de renovación | Error | Falló la emisión o la renovación de un certificado |
 | `ssl.deploy_failed` | Certificado: fallo de despliegue | Error | Falló el despliegue de un certificado en uno de sus destinos (directorio, SSH o comando local); Gately lo reintenta más tarde |
-| `waf.blocked` | WAF: petición bloqueada | Advertencia | El WAF bloqueó una petición, con los campos `ip`, `host` y `path` |
+| `waf.blocked` | WAF: petición bloqueada | Advertencia | El WAF bloqueó una petición, con los campos `ip`, `host` y `path`; también se emite cuando el prefiltro de solicitudes de un sitio detecta un sondeo, con `reason` adicional |
 | `upstream.down` | Proxy inverso: backend caído | Error | Un backend de un servicio web se consideró no disponible |
 | `upstream.up` | Proxy inverso: backend recuperado | Info | Un backend no disponible se recuperó |
 | `docker.exited` | Docker: contenedor terminado | Advertencia o Error | Un contenedor terminó con un código de salida distinto de cero (advertencia) o fue terminado por quedarse sin memoria (error) |
@@ -233,6 +233,6 @@ Al crear una regla, puedes pulsar una plantilla para rellenar los eventos, el ni
 
 El botón «Probar» de la tarjeta de un canal envía un mensaje titulado «Notificación de prueba» directamente a ese canal. Se salta las reglas y funciona incluso si el canal no está activado. Si se completa, se muestra «Notificación de prueba enviada»; si falla, se muestra el error concreto. Los resultados de las pruebas también aparecen en «Envíos recientes», con «Prueba» en la columna de la regla.
 
-La API correspondiente es `POST /api/notify/channels/{key}/test`, a la que se puede llamar con el alcance `notify:write` de un [token de API](/es/docs/reference/api).
+La API correspondiente es `POST /api/notify/channels/{key}/test`. Requiere una sesión iniciada: envía una solicitud a cualquier dirección indicada en el canal, por lo que los tokens de API no pueden usarla.
 
 El diálogo de edición del canal webhook también tiene **Enviar prueba**: envía una notificación de prueba con lo que está rellenado ahora (sin necesidad de guardar) y la ventana de resultado muestra los valores de `{title}` y demás variables, la solicitud realmente enviada y la respuesta, y señala los nombres de variable de la plantilla que no existen; esta prueba no se añade a las entregas recientes. El endpoint es `POST /api/notify/channels/test-webhook` (solo con sesión iniciada; los tokens de API reciben 403).

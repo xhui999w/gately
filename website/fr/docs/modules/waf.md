@@ -25,7 +25,7 @@ Avant de supprimer ou de désactiver une instance WAF, la boîte de confirmation
 
 ## Préfiltre des expressions régulières
 
-Chaque instance dispose d'un interrupteur « Préfiltre des expressions régulières », activé par défaut (les instances existant avant la mise à jour comptent comme activées). Activé, le WAF écarte d'abord, grâce aux mots-clés littéraux des règles, les expressions qui ne peuvent pas correspondre, ce qui réduit d'environ 16 % le CPU de détection. Au niveau de protection par défaut (niveau de paranoïa 1), un échantillon du test de régression CRS 942220 #2 n'est pas détecté. Désactivez l'interrupteur pour retrouver la détection complète.
+Chaque instance dispose d'un interrupteur « Préfiltre des expressions régulières », activé par défaut (les instances existant avant la mise à jour comptent comme activées). Activé, le WAF écarte d'abord, grâce aux mots-clés littéraux des règles, les expressions qui ne peuvent pas correspondre, ce qui réduit d'environ 16 % le CPU de détection.
 
 ## Requêtes de l'interface d'administration
 
@@ -46,6 +46,8 @@ Les groupes de règles d'une instance se chargent de haut en bas ; les boutons m
 - Les règles d'autorisation ou d'exclusion à l'exécution (`allow`, `ctl:ruleRemoveById`, `ctl:ruleRemoveTargetById`, etc.) doivent être au-dessus du groupe OWASP CRS, sinon CRS peut bloquer la requête avant ;
 - Les directives de configuration comme `SecRuleRemoveById` et `SecRuleUpdateTargetById` n'agissent que sur les règles déjà chargées : placez-les sous le groupe CRS, au-dessus elles sont sans effet.
 
+Dans les règles personnalisées, `REQUEST_URI` contient l'adresse après un décodage pourcent : `/%61dmin` est donc comparé comme `/admin`. Pour comparer le texte encodé lui-même (par exemple `%2e%2e`), utilisez `REQUEST_URI_RAW`.
+
 ## Sites recevant de gros fichiers
 
 Par défaut, le WAF n'inspecte que les corps de requête jusqu'à 12,5 Mo et rejette les requêtes plus volumineuses (413) : les clouds personnels, WebDAV ou gestionnaires de fichiers ne peuvent alors pas recevoir de gros fichiers. Réglez-le dans « Inspection du corps de requête » de l'instance :
@@ -58,6 +60,8 @@ Par défaut, le WAF n'inspecte que les corps de requête jusqu'à 12,5 Mo et rej
 Pour les clouds personnels et les sites WebDAV, créez de préférence une instance dédiée : activez « Compatible WebDAV et envois », choisissez « Inspecter uniquement le début » et, si nécessaire, ajoutez les points d'envoi aux chemins sans inspection ; les autres sites gardent les réglages par défaut.
 
 curl, rclone et d'autres clients envoient l'en-tête `Expect: 100-continue` pour les envois volumineux, en-tête que CRS 4 bloque par défaut. Toutes les instances de Gately autorisent cet en-tête (Gately gère lui-même le 100-continue) : aucun réglage supplémentaire n'est nécessaire.
+
+Chaque requête peut contenir jusqu'à 5000 arguments (paramètres d'URL, champs de formulaire ou valeurs JSON et XML) et 1000 fichiers envoyés ; au-delà, le WAF répond 400. Si une interface comme un import en masse en demande davantage, ajoutez un groupe de règles SecLang personnalisé contenant `SecArgumentsLimit 10000` (`SecUploadFileLimit` pour le nombre de fichiers), ou ajoutez son chemin aux chemins dont le corps n'est pas inspecté. Le temps d'inspection croît avec le nombre d'arguments : n'augmentez la limite que selon vos besoins.
 
 ## Utiliser SafeLine
 

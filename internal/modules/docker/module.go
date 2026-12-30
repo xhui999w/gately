@@ -35,6 +35,22 @@ type Settings struct {
 	Proxy string `json:"proxy"`
 	// AutoCheckHours 大于 0 时按该间隔自动检查容器镜像更新
 	AutoCheckHours int `json:"autoCheckHours"`
+	// PullConcurrency 是批量升级时同时拉取的镜像数量，1 到 10；0（旧配置没有该字段）按默认值 3
+	PullConcurrency int `json:"pullConcurrency"`
+}
+
+// 批量升级同时拉取镜像数量的默认值与上限。
+const (
+	defaultPullConcurrency = 3
+	maxPullConcurrency     = 10
+)
+
+// pullConcurrency 返回实际生效的同时拉取数量。
+func (s Settings) pullConcurrency() int {
+	if s.PullConcurrency <= 0 {
+		return defaultPullConcurrency
+	}
+	return min(s.PullConcurrency, maxPullConcurrency)
 }
 
 // Registry 是一个镜像仓库的登录信息。
@@ -237,12 +253,34 @@ func (m *Module) upgrade(ctx context.Context, c *Client, id string) (string, err
 	if err != nil {
 		return "", err
 	}
-	name = trimSlash(name)
-	log := m.logs.Logger(name)
-	log.Infof("开始升级，拉取 %s", ref)
-	if err := m.pullImageWithMirrors(ctx, c, ref, func(line string) { log.Infof("%s", line) }); err != nil {
-		return "", fmt.Errorf("拉取镜像失败: %w", err)
+	log := m.logs.Logger(trimSlash(name))
+	if err := m.pullForUpgrade(ctx, c, ref, log, pullReporter{}); err != nil {
+		return "", err
 	}
+	return m.switchContainer(ctx, c, id, log)
+}
+
+// pullForUpgrade 是升级的第一步：拉取镜像，不影响运行中的容器。
+func (m *Module) pullForUpgrade(ctx context.Context, c *Client, ref string, log rebuildLogger, rep pullReporter) error {
+	log.Infof("开始升级，拉取 %s", ref)
+	if err := m.pullImage(ctx, c, ref, rep.tee(log)); err != nil {
+		return fmt.Errorf("拉取镜像失败: %w", err)
+	}
+	return nil
+}
+
+// switchContainer 是升级的第二步：按原配置用已拉取的镜像重建容器。
+// 重新读取容器信息：批量升级时拉取与切换之间可能隔了几分钟，期间容器的运行状态或网络可能已在别处改动。
+func (m *Module) switchContainer(ctx context.Context, c *Client, id string, log rebuildLogger) (string, error) {
+	info, err := c.Inspect(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	_, _, name, err := containerImage(info)
+	if err != nil {
+		return "", err
+	}
+	name = trimSlash(name)
 	body, extraNets, err := recreateBody(info)
 	if err != nil {
 		return "", err

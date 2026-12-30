@@ -41,6 +41,10 @@
       "allow": "僅允許所列國家",
       "deny": "拒絕所列國家"
     },
+    "asnMode": {
+      "allow": "僅允許所列 ASN",
+      "deny": "拒絕所列 ASN"
+    },
     "authMode": {
       "basic": "基本驗證",
       "web": "網頁登入驗證",
@@ -90,6 +94,8 @@
       "ipAccess": "IP 存取控制（{modeText}）{where}",
       "knock": "敲門准入：規則 {rule}",
       "country": "國家篩選（{modeText}）：{countries}",
+      "asn": "ASN 過濾（{modeText}）：{asns}",
+      "preFilter": "請求快篩：依路徑、URI 特徵、User-Agent 與必帶請求標頭檢查",
       "rateLimit": "限流：依請求計數判斷",
       "waf": "WAF 檢查：實例 {instance}",
       "corsPreflight": "CORS 預檢請求，由站點回應",
@@ -104,6 +110,7 @@
       "rewrite": "路徑改寫 {pattern}：{from} 變為 {to}",
       "location": "符合分路徑 {prefix}{stripText}，後端 {targets}",
       "locationDeny": "符合分路徑 {prefix}，拒絕存取，傳回 {status}",
+      "locationContent": "符合分路徑 {prefix}，由 Gately 直接處理",
       "maintenance": "維護計畫要求顯示維護頁",
       "locationClose": "符合分路徑 {prefix}，直接中斷連線",
       "upstream": "反向代理到 {targets}（{policyText}）",

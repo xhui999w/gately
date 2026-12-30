@@ -85,8 +85,10 @@ type Settings struct {
 }
 
 type fileConfig struct {
-	Settings Settings `json:"settings"`
-	Jails    []Jail   `json:"jails"`
+	// EventRules 为事件规则条件的写法版本，见 eventRulesVersion；旧版本保存的配置没有该字段
+	EventRules int      `json:"eventRules"`
+	Settings   Settings `json:"settings"`
+	Jails      []Jail   `json:"jails"`
 }
 
 func defaultSettings() Settings {
@@ -336,7 +338,11 @@ func (m *Module) Init(env module.Env) error {
 	// 加载后补全留空参数的默认值；只改内存，不回写文件，下次保存时随其他改动一并写入
 	for i := range m.cfg.Jails {
 		m.cfg.Jails[i].fillDefaults()
+		if m.cfg.EventRules < eventRulesVersion && m.cfg.Jails[i].dropLegacyEventFilter() {
+			m.logs.Add(logbuf.LevelInfo, m.cfg.Jails[i].Name, "已清除旧版本中从未生效的过滤或排除规则，封禁行为不变")
+		}
 	}
+	m.cfg.EventRules = eventRulesVersion
 	s := m.cfg.Settings
 	m.settings.Store(&s)
 	m.fw = newFirewall(m.logs.Logger("防火墙"))
@@ -690,13 +696,16 @@ func (m *Module) onEvent(e events.Event) {
 	m.mu.Lock()
 	var hit []*jailRunner
 	for _, j := range m.jails {
-		// 停用的规则只是占位（m 为 nil），不参与计数
-		if j.m != nil && j.jail.Source == SourceEvent && j.jail.Target == e.Type {
+		// 停用的规则只是占位（m 为 nil），条件无效的规则没有匹配器，都不参与计数
+		if j.m != nil && j.match != nil && j.jail.Source == SourceEvent && j.jail.Target == e.Type {
 			hit = append(hit, j)
 		}
 	}
 	m.mu.Unlock()
 	for _, j := range hit {
+		if !j.match.event.match(e) {
+			continue
+		}
 		j.record(a, "", func() string { return e.Message })
 	}
 }
