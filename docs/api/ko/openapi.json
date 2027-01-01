@@ -3782,6 +3782,9 @@
           "mapping": {
             "$ref": "#/components/schemas/ssl.Mapping"
           },
+          "name": {
+            "type": "string"
+          },
           "remark": {
             "type": "string"
           },
@@ -4149,6 +4152,12 @@
             },
             "type": "array"
           },
+          "apiClientId": {
+            "type": "string"
+          },
+          "apiClientSecret": {
+            "type": "string"
+          },
           "authKey": {
             "type": "string"
           },
@@ -4160,6 +4169,12 @@
           },
           "daemonExtraArgs": {
             "type": "string"
+          },
+          "deletedServices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "enable": {
             "type": "boolean"
@@ -4184,6 +4199,12 @@
           },
           "manageDaemon": {
             "type": "boolean"
+          },
+          "managedDefinitions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/tailscale.managedDefinition"
+            },
+            "type": "object"
           },
           "name": {
             "type": "string"
@@ -4283,6 +4304,17 @@
           },
           "txBytes": {
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.PendingDefinition": {
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -4425,6 +4457,12 @@
           },
           "remark": {
             "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -4471,6 +4509,15 @@
       },
       "tailscale.ServiceView": {
         "properties": {
+          "definition": {
+            "type": "string"
+          },
+          "definitionError": {
+            "type": "string"
+          },
+          "definitionMismatch": {
+            "type": "boolean"
+          },
           "enable": {
             "type": "boolean"
           },
@@ -4482,6 +4529,12 @@
           },
           "error": {
             "type": "string"
+          },
+          "externalTags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "id": {
             "type": "string"
@@ -4500,14 +4553,26 @@
           },
           "state": {
             "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
       },
       "tailscale.ServicesView": {
         "properties": {
+          "autoDefine": {
+            "type": "boolean"
+          },
           "busy": {
             "type": "boolean"
+          },
+          "definitionError": {
+            "type": "string"
           },
           "error": {
             "type": "string"
@@ -4521,12 +4586,24 @@
           "httpsReady": {
             "type": "boolean"
           },
+          "pendingDefinitions": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.PendingDefinition"
+            },
+            "type": "array"
+          },
           "running": {
             "type": "boolean"
           },
           "services": {
             "items": {
               "$ref": "#/components/schemas/tailscale.ServiceView"
+            },
+            "type": "array"
+          },
+          "tagSuggestions": {
+            "items": {
+              "type": "string"
             },
             "type": "array"
           },
@@ -4610,6 +4687,20 @@
           },
           "version": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.managedDefinition": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -6870,6 +6961,12 @@
             },
             "type": "array"
           },
+          "logRequestHeaders": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "oauthCallbackBase": {
             "type": "string"
           },
@@ -6883,6 +6980,9 @@
             "$ref": "#/components/schemas/webservice.OIDCSettings"
           },
           "passkeyLogin": {
+            "type": "boolean"
+          },
+          "passkeyOnly": {
             "type": "boolean"
           },
           "realIPFrom": {
@@ -8006,6 +8106,9 @@
           "passkeyLogin": {
             "type": "boolean"
           },
+          "passkeyOnly": {
+            "type": "boolean"
+          },
           "selfServicePassword": {
             "type": "boolean"
           },
@@ -8039,6 +8142,9 @@
             "$ref": "#/components/schemas/webservice.OIDCSettings"
           },
           "passkeyLogin": {
+            "type": "boolean"
+          },
+          "passkeyOnly": {
             "type": "boolean"
           },
           "selfServicePassword": {
@@ -10213,7 +10319,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -10666,7 +10772,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -12398,7 +12504,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -12851,7 +12957,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -14317,7 +14423,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -14770,7 +14876,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -16170,7 +16276,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -16623,7 +16729,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -21880,7 +21986,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -22333,7 +22439,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -24962,7 +25068,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -25415,7 +25521,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -27145,7 +27251,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -27598,7 +27704,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -29502,7 +29608,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -29955,7 +30061,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -32145,7 +32251,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -32598,7 +32704,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -34268,7 +34374,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -34721,7 +34827,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -36081,7 +36187,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -36534,7 +36640,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -37782,7 +37888,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -38235,7 +38341,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -40228,7 +40334,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -40681,7 +40787,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -41300,7 +41406,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -41753,7 +41859,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -43548,7 +43654,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -44001,7 +44107,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -45609,7 +45715,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -46062,7 +46168,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -46941,7 +47047,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -47394,7 +47500,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -48680,7 +48786,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -49133,7 +49239,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -50287,7 +50393,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -50740,7 +50846,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -52224,7 +52330,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -52677,7 +52783,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -54055,7 +54161,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -54508,7 +54614,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -56188,7 +56294,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -56641,7 +56747,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -57699,7 +57805,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -58152,7 +58258,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -59268,7 +59374,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -59721,7 +59827,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -63208,7 +63314,7 @@
         "x-token-allowed": true
       },
       "post": {
-        "description": "각 인스턴스는 독립된 tailscaled를 실행하며 서로 다른 tailnet에 참여할 수 있습니다. 요청 본문 필드: `name` 이름(중복 불가), `enable` 활성화 여부, `manageDaemon`이 true이면 Gately가 tailscaled를 실행하고 false이면 시스템의 기존 tailscaled에 연결합니다(`tailscale up`만 실행). `userspace`가 true이면 사용자 공간 네트워크(`--tun=userspace-networking`), false이면 커널 TUN을 사용합니다. 이 두 항목은 기본값이 없어 생략하면 false가 되므로 명시적으로 지정하세요. `stateDir`는 상태 디렉터리로, 비우면 설정 디렉터리 아래의 `tailscale/\u003c인스턴스 key\u003e`입니다. 기존 상태 디렉터리를 지정하면 노드 ID를 그대로 유지해 다시 등록할 필요가 없습니다. `socket`은 제어 소켓으로, 관리 모드에서 비우면 상태 디렉터리의 `tailscaled.sock`입니다. `authKey`, `hostname`, `loginServer`, `advertiseRoutes`, `advertiseExitNode`, `advertiseTags`, `acceptRoutes`, `acceptDns`, `extraUpArgs`는 `tailscale up` 옵션에 대응합니다. `port`는 WireGuard UDP 포트(0은 자동), `socks5`는 사용자 공간 네트워크의 SOCKS5 수신 주소이며, `daemonExtraArgs`, `daemonEnv`(한 줄에 하나의 `KEY=VALUE`)는 tailscaled에 전달됩니다. 동시에 활성화할 수 있는 커널 모드(관리 대상이며 사용자 공간이 아님) 인스턴스는 하나뿐입니다. 제어 소켓, 상태 디렉터리, 0이 아닌 포트는 두 인스턴스가 공유할 수 없으며 충돌하면 400을 반환합니다. `legacyStateDir`는 서버가 관리하며, 이전 버전의 단일 인스턴스 설정에서 마이그레이션된 인스턴스로 `stateDir`가 비어 있으면 `\u003c설정 디렉터리\u003e/tailscale`을 사용함을 나타냅니다.\n\n필요한 권한: `tailscale:write`.",
+        "description": "각 인스턴스는 독립된 tailscaled를 실행하며 서로 다른 tailnet에 참여할 수 있습니다. 요청 본문 필드: `name` 이름(중복 불가), `enable` 활성화 여부, `manageDaemon`이 true이면 Gately가 tailscaled를 실행하고 false이면 시스템의 기존 tailscaled에 연결합니다(`tailscale up`만 실행). `userspace`가 true이면 사용자 공간 네트워크(`--tun=userspace-networking`), false이면 커널 TUN을 사용합니다. 이 두 항목은 기본값이 없어 생략하면 false가 되므로 명시적으로 지정하세요. `stateDir`는 상태 디렉터리로, 비우면 설정 디렉터리 아래의 `tailscale/\u003c인스턴스 key\u003e`입니다. 기존 상태 디렉터리를 지정하면 노드 ID를 그대로 유지해 다시 등록할 필요가 없습니다. `socket`은 제어 소켓으로, 관리 모드에서 비우면 상태 디렉터리의 `tailscaled.sock`입니다. `authKey`, `hostname`, `loginServer`, `advertiseRoutes`, `advertiseExitNode`, `advertiseTags`, `acceptRoutes`, `acceptDns`, `extraUpArgs`는 `tailscale up` 옵션에 대응합니다. `port`는 WireGuard UDP 포트(0은 자동), `socks5`는 사용자 공간 네트워크의 SOCKS5 수신 주소이며, `daemonExtraArgs`, `daemonEnv`(한 줄에 하나의 `KEY=VALUE`)는 tailscaled에 전달됩니다. 동시에 활성화할 수 있는 커널 모드(관리 대상이며 사용자 공간이 아님) 인스턴스는 하나뿐입니다. 제어 소켓, 상태 디렉터리, 0이 아닌 포트는 두 인스턴스가 공유할 수 없으며 충돌하면 400을 반환합니다. `legacyStateDir`는 서버가 관리하며, 이전 버전의 단일 인스턴스 설정에서 마이그레이션된 인스턴스로 `stateDir`가 비어 있으면 `\u003c설정 디렉터리\u003e/tailscale`을 사용함을 나타냅니다. `apiClientId`, `apiClientSecret`은 Tailscale OAuth 클라이언트 자격 증명(Services 쓰기 권한 필요)이며, 입력하면 Service 정의를 자동으로 만들고 업데이트합니다. 자체 제어 서버에서는 사용할 수 없습니다.\n\n필요한 권한: `tailscale:write`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -64291,6 +64397,226 @@
         "x-token-allowed": true
       }
     },
+    "/api/tailscale/instances/{key}/services/sync": {
+      "post": {
+        "description": "필요한 권한: `tailscale:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "요청 매개변수 오류"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰이 유효하지 않거나 만료되었거나 로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰에 필요한 권한이 없음"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "삭제에 실패한 정의의 재시도를 포함하여 Service 정의를 지금 다시 동기화합니다",
+        "tags": [
+          "Tailscale 네트워킹"
+        ],
+        "x-required-scope": "tailscale:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/tailscale/instances/{key}/services/{name}/claim": {
+      "post": {
+        "description": "필요한 권한: `tailscale:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "요청 매개변수 오류"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰이 유효하지 않거나 만료되었거나 로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰에 필요한 권한이 없음"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "같은 이름의 기존 Service 정의를 인계받습니다. 이후 이 인스턴스가 업데이트하고 Service를 삭제할 때 함께 삭제합니다",
+        "tags": [
+          "Tailscale 네트워킹"
+        ],
+        "x-required-scope": "tailscale:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/tailscale/instances/{key}/services/{name}/keep-definition": {
+      "post": {
+        "description": "필요한 권한: `tailscale:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "요청 매개변수 오류"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰이 유효하지 않거나 만료되었거나 로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "토큰에 필요한 권한이 없음"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Service 정의 삭제를 포기하고 tailnet에 유지합니다",
+        "tags": [
+          "Tailscale 네트워킹"
+        ],
+        "x-required-scope": "tailscale:write",
+        "x-token-allowed": true
+      }
+    },
     "/api/tailscale/instances/{key}/status": {
       "get": {
         "description": "`backendState`는 tailscale 백엔드 상태(Running, NeedsLogin, NeedsMachineAuth, Stopped 등)이고 `peers`는 tailnet의 다른 노드입니다. 인증 키가 없고 아직 로그인하지 않았으면 `authUrl`이 로그인 링크이며, `tailscale:write` 권한이 있는 ID에만 반환됩니다.\n\n필요한 권한: `tailscale:read`.",
@@ -64597,7 +64923,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -65050,7 +65376,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -66160,7 +66486,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -66613,7 +66939,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -66832,7 +67158,7 @@
         "x-token-allowed": true
       },
       "post": {
-        "description": "필요한 권한: `uptime:write`.",
+        "description": "로그인 세션에서만 사용할 수 있으며 API 토큰은 403을 받습니다.\n\n**로그인 세션에서만 사용할 수 있으며, API 토큰으로는 이 엔드포인트에 접근할 수 없습니다.**",
         "requestBody": {
           "content": {
             "application/json": {
@@ -66884,17 +67210,12 @@
             "description": "토큰에 필요한 권한이 없음"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
         "summary": "가용성 모니터링 대상 추가",
         "tags": [
           "가용성 모니터링"
         ],
-        "x-required-scope": "uptime:write",
-        "x-token-allowed": true
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
       }
     },
     "/api/uptime/monitors-delete": {
@@ -67198,7 +67519,7 @@
         "x-token-allowed": true
       },
       "put": {
-        "description": "필요한 권한: `uptime:write`.",
+        "description": "API 토큰은 검사 대상(`type`, `target`, `method`, `expectStatus`, `keyword`, `ignoreTLS`)을 변경할 수 없으며 변경하면 403을 반환합니다. 나머지 필드는 수정할 수 있습니다.\n\n필요한 권한: `uptime:write`.",
         "parameters": [
           {
             "in": "path",
@@ -67343,7 +67664,7 @@
     },
     "/api/uptime/monitors/{key}/copy": {
       "post": {
-        "description": "필요한 권한: `uptime:write`.",
+        "description": "로그인 세션에서만 사용할 수 있으며 API 토큰은 403을 받습니다.\n\n**로그인 세션에서만 사용할 수 있으며, API 토큰으로는 이 엔드포인트에 접근할 수 없습니다.**",
         "parameters": [
           {
             "in": "path",
@@ -67405,17 +67726,12 @@
             "description": "토큰에 필요한 권한이 없음"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
         "summary": "가용성 모니터링 대상 복제",
         "tags": [
           "가용성 모니터링"
         ],
-        "x-required-scope": "uptime:write",
-        "x-token-allowed": true
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
       }
     },
     "/api/uptime/monitors/{key}/enable": {
@@ -69392,7 +69708,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -69845,7 +70161,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -70301,7 +70617,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -70754,7 +71070,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -74573,7 +74889,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -75026,7 +75342,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -80094,7 +80410,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -80547,7 +80863,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -83830,7 +84146,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -84283,7 +84599,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -86138,7 +86454,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {
@@ -86591,7 +86907,7 @@
             }
           },
           {
-            "description": "",
+            "description": "구조화 필드 정확히 일치(형식: key:value, value가 비어 있으면 값이 있는 항목과 일치). 최대 8개까지 반복 지정 가능(예: req.x-client-id:abc)",
             "in": "query",
             "name": "field",
             "schema": {

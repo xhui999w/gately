@@ -221,6 +221,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | 인스턴스의 Serve / Funnel 규칙을 저장하고 적용 |
 | GET | `/api/tailscale/instances/{key}/services` | `tailscale:read` | 인스턴스가 게시하는 Tailscale Services와 상태 보기 |
 | PUT | `/api/tailscale/instances/{key}/services` | `tailscale:write` | 인스턴스가 게시하는 Tailscale Services 저장 및 적용 |
+| POST | `/api/tailscale/instances/{key}/services/sync` | `tailscale:write` | 삭제에 실패한 정의의 재시도를 포함하여 Service 정의를 지금 다시 동기화합니다 |
+| POST | `/api/tailscale/instances/{key}/services/{name}/claim` | `tailscale:write` | 같은 이름의 기존 Service 정의를 인계받습니다. 이후 이 인스턴스가 업데이트하고 Service를 삭제할 때 함께 삭제합니다 |
+| POST | `/api/tailscale/instances/{key}/services/{name}/keep-definition` | `tailscale:write` | Service 정의 삭제를 포기하고 tailnet에 유지합니다 |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Tailscale 프로그램 설정 읽기 |
 | PUT | `/api/tailscale/settings` | 로그인 세션 전용 | Tailscale 프로그램 설정 저장 |
 | GET | `/api/tailscale/install` | `tailscale:read` | 관리 프로그램의 설치 정보와 진행 상태 보기 |
@@ -1161,8 +1164,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | DELETE | `/api/uptime/logs/debug` | `uptime:write` | 모듈 로그의 임시 디버그 종료 |
 | DELETE | `/api/uptime/logs` | `uptime:write` | 모듈 실행 로그 비우기 |
 | GET | `/api/uptime/monitors` | `uptime:read` | 가용성 모니터링 대상 목록 조회 |
-| POST | `/api/uptime/monitors` | `uptime:write` | 가용성 모니터링 대상 추가 |
-| POST | `/api/uptime/monitors/{key}/copy` | `uptime:write` | 가용성 모니터링 대상 복제 |
+| POST | `/api/uptime/monitors` | 로그인 세션 전용 | 가용성 모니터링 대상 추가 |
+| POST | `/api/uptime/monitors/{key}/copy` | 로그인 세션 전용 | 가용성 모니터링 대상 복제 |
 | PUT | `/api/uptime/monitors/{key}` | `uptime:write` | 가용성 모니터링 대상 수정 |
 | DELETE | `/api/uptime/monitors/{key}` | `uptime:write` | 가용성 모니터링 대상 삭제 |
 | PUT | `/api/uptime/monitors/{key}/enable` | `uptime:write` | 가용성 모니터링 대상 사용 설정/해제 |
@@ -2954,6 +2957,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `keyPem` | string |
 | `keyUrl` | string |
 | `mapping` | `ssl.Mapping` |
+| `name` | string |
 | `remark` | string |
 | `source` | string |
 | `updatedAt` | 시간 (RFC 3339) |
@@ -3099,10 +3103,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Array of string |
 | `advertiseTags` | Array of string |
+| `apiClientId` | string |
+| `apiClientSecret` | string |
 | `authKey` | string |
 | `autoFirewall` | boolean |
 | `daemonEnv` | string |
 | `daemonExtraArgs` | string |
+| `deletedServices` | Array of string |
 | `enable` | boolean |
 | `extraUpArgs` | string |
 | `group` | string |
@@ -3111,6 +3118,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `legacyStateDir` | boolean |
 | `loginServer` | string |
 | `manageDaemon` | boolean |
+| `managedDefinitions` | Map of `tailscale.managedDefinition` |
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
@@ -3141,6 +3149,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `rxBytes` | integer |
 | `tags` | Array of string |
 | `txBytes` | integer |
+
+### tailscale.PendingDefinition
+
+| 필드 | 타입 |
+| --- | --- |
+| `error` | string |
+| `name` | string |
 
 ### tailscale.ServeApplied
 
@@ -3202,6 +3217,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `id` | string |
 | `name` | string |
 | `remark` | string |
+| `tags` | Array of string |
 
 ### tailscale.ServiceEndpoint
 
@@ -3227,25 +3243,34 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 필드 | 타입 |
 | --- | --- |
+| `definition` | string |
+| `definitionError` | string |
+| `definitionMismatch` | boolean |
 | `enable` | boolean |
 | `endpoints` | Array of `tailscale.ServiceEndpointView` |
 | `error` | string |
+| `externalTags` | Array of string |
 | `id` | string |
 | `ips` | Array of string |
 | `name` | string |
 | `remark` | string |
 | `state` | string |
+| `tags` | Array of string |
 
 ### tailscale.ServicesView
 
 | 필드 | 타입 |
 | --- | --- |
+| `autoDefine` | boolean |
 | `busy` | boolean |
+| `definitionError` | string |
 | `error` | string |
 | `foreign` | Array of string |
 | `httpsReady` | boolean |
+| `pendingDefinitions` | Array of `tailscale.PendingDefinition` |
 | `running` | boolean |
 | `services` | Array of `tailscale.ServiceView` |
+| `tagSuggestions` | Array of string |
 | `tagged` | boolean |
 
 ### tailscale.Settings
@@ -3281,6 +3306,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `self` | `tailscale.PeerView` |
 | `tailnet` | string |
 | `version` | string |
+
+### tailscale.managedDefinition
+
+| 필드 | 타입 |
+| --- | --- |
+| `id` | string |
+| `tags` | Array of string |
 
 ### thirdauth.Provider
 
@@ -4229,10 +4261,12 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `autoBanSeconds` | integer |
 | `enable` | boolean |
 | `lanCidrs` | Array of string |
+| `logRequestHeaders` | Array of string |
 | `oauthCallbackBase` | string |
 | `oauthProviders` | Array of `thirdauth.Provider` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `realIPFrom` | Array of string |
 | `realIPHeaders` | Array of string |
 | `realPortHeader` | string |
@@ -4646,6 +4680,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `authUsers` | Array of `webservice.AuthUser` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `selfServicePassword` | boolean |
 | `sites` | Array of `webservice.SiteSharedUsers` |
 | `ssoDomain` | string |
@@ -4658,6 +4693,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `authUsers` | Array of `webservice.AuthUser` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `selfServicePassword` | boolean |
 | `sites` | Array of `webservice.UserSite` |
 | `ssoDomains` | Array of string |

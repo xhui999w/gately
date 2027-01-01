@@ -3782,6 +3782,9 @@
           "mapping": {
             "$ref": "#/components/schemas/ssl.Mapping"
           },
+          "name": {
+            "type": "string"
+          },
           "remark": {
             "type": "string"
           },
@@ -4149,6 +4152,12 @@
             },
             "type": "array"
           },
+          "apiClientId": {
+            "type": "string"
+          },
+          "apiClientSecret": {
+            "type": "string"
+          },
           "authKey": {
             "type": "string"
           },
@@ -4160,6 +4169,12 @@
           },
           "daemonExtraArgs": {
             "type": "string"
+          },
+          "deletedServices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "enable": {
             "type": "boolean"
@@ -4184,6 +4199,12 @@
           },
           "manageDaemon": {
             "type": "boolean"
+          },
+          "managedDefinitions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/tailscale.managedDefinition"
+            },
+            "type": "object"
           },
           "name": {
             "type": "string"
@@ -4283,6 +4304,17 @@
           },
           "txBytes": {
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.PendingDefinition": {
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -4425,6 +4457,12 @@
           },
           "remark": {
             "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -4471,6 +4509,15 @@
       },
       "tailscale.ServiceView": {
         "properties": {
+          "definition": {
+            "type": "string"
+          },
+          "definitionError": {
+            "type": "string"
+          },
+          "definitionMismatch": {
+            "type": "boolean"
+          },
           "enable": {
             "type": "boolean"
           },
@@ -4482,6 +4529,12 @@
           },
           "error": {
             "type": "string"
+          },
+          "externalTags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "id": {
             "type": "string"
@@ -4500,14 +4553,26 @@
           },
           "state": {
             "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
       },
       "tailscale.ServicesView": {
         "properties": {
+          "autoDefine": {
+            "type": "boolean"
+          },
           "busy": {
             "type": "boolean"
+          },
+          "definitionError": {
+            "type": "string"
           },
           "error": {
             "type": "string"
@@ -4521,12 +4586,24 @@
           "httpsReady": {
             "type": "boolean"
           },
+          "pendingDefinitions": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.PendingDefinition"
+            },
+            "type": "array"
+          },
           "running": {
             "type": "boolean"
           },
           "services": {
             "items": {
               "$ref": "#/components/schemas/tailscale.ServiceView"
+            },
+            "type": "array"
+          },
+          "tagSuggestions": {
+            "items": {
+              "type": "string"
             },
             "type": "array"
           },
@@ -4610,6 +4687,20 @@
           },
           "version": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.managedDefinition": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -6870,6 +6961,12 @@
             },
             "type": "array"
           },
+          "logRequestHeaders": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "oauthCallbackBase": {
             "type": "string"
           },
@@ -6883,6 +6980,9 @@
             "$ref": "#/components/schemas/webservice.OIDCSettings"
           },
           "passkeyLogin": {
+            "type": "boolean"
+          },
+          "passkeyOnly": {
             "type": "boolean"
           },
           "realIPFrom": {
@@ -8006,6 +8106,9 @@
           "passkeyLogin": {
             "type": "boolean"
           },
+          "passkeyOnly": {
+            "type": "boolean"
+          },
           "selfServicePassword": {
             "type": "boolean"
           },
@@ -8039,6 +8142,9 @@
             "$ref": "#/components/schemas/webservice.OIDCSettings"
           },
           "passkeyLogin": {
+            "type": "boolean"
+          },
+          "passkeyOnly": {
             "type": "boolean"
           },
           "selfServicePassword": {
@@ -10213,7 +10319,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -10666,7 +10772,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -12398,7 +12504,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -12851,7 +12957,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -14317,7 +14423,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -14770,7 +14876,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -16170,7 +16276,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -16623,7 +16729,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -21880,7 +21986,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -22333,7 +22439,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -24962,7 +25068,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -25415,7 +25521,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -27145,7 +27251,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -27598,7 +27704,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -29502,7 +29608,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -29955,7 +30061,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -32145,7 +32251,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -32598,7 +32704,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -34268,7 +34374,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -34721,7 +34827,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -36081,7 +36187,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -36534,7 +36640,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -37782,7 +37888,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -38235,7 +38341,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -40228,7 +40334,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -40681,7 +40787,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -41300,7 +41406,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -41753,7 +41859,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -43548,7 +43654,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -44001,7 +44107,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -45609,7 +45715,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -46062,7 +46168,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -46941,7 +47047,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -47394,7 +47500,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -48680,7 +48786,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -49133,7 +49239,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -50287,7 +50393,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -50740,7 +50846,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -52224,7 +52330,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -52677,7 +52783,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -54055,7 +54161,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -54508,7 +54614,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -56188,7 +56294,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -56641,7 +56747,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -57699,7 +57805,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -58152,7 +58258,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -59268,7 +59374,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -59721,7 +59827,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -63208,7 +63314,7 @@
         "x-token-allowed": true
       },
       "post": {
-        "description": "Each instance runs its own tailscaled and can join a different tailnet. Body fields: `name` (must be unique); `enable`; `manageDaemon` true lets Gately run tailscaled, false connects to an existing system tailscaled (only `tailscale up` is run); `userspace` true uses userspace networking (`--tun=userspace-networking`), false uses kernel TUN. These two have no default and are false when omitted, so set them explicitly. `stateDir` is the state directory, empty for `tailscale/\u003cinstance key\u003e` under the config directory; point it at an existing state directory to keep the node identity without registering again. `socket` is the control socket, empty for `tailscaled.sock` in the state directory when managed. `authKey`, `hostname`, `loginServer`, `advertiseRoutes`, `advertiseExitNode`, `advertiseTags`, `acceptRoutes`, `acceptDns` and `extraUpArgs` map to `tailscale up` options; `port` is the WireGuard UDP port (0 for automatic), `socks5` the SOCKS5 listen address in userspace networking, and `daemonExtraArgs` and `daemonEnv` (one `KEY=VALUE` per line) are passed to tailscaled. At most one kernel-mode (managed, not userspace) instance can be enabled at a time; control sockets, state directories and non-zero ports cannot be shared by two instances, and conflicts return 400. `legacyStateDir` is maintained by the server and marks an instance migrated from the old single-instance configuration, which uses `\u003cconfig dir\u003e/tailscale` when `stateDir` is empty.\n\nRequired permission: `tailscale:write`.",
+        "description": "Each instance runs its own tailscaled and can join a different tailnet. Body fields: `name` (must be unique); `enable`; `manageDaemon` true lets Gately run tailscaled, false connects to an existing system tailscaled (only `tailscale up` is run); `userspace` true uses userspace networking (`--tun=userspace-networking`), false uses kernel TUN. These two have no default and are false when omitted, so set them explicitly. `stateDir` is the state directory, empty for `tailscale/\u003cinstance key\u003e` under the config directory; point it at an existing state directory to keep the node identity without registering again. `socket` is the control socket, empty for `tailscaled.sock` in the state directory when managed. `authKey`, `hostname`, `loginServer`, `advertiseRoutes`, `advertiseExitNode`, `advertiseTags`, `acceptRoutes`, `acceptDns` and `extraUpArgs` map to `tailscale up` options; `port` is the WireGuard UDP port (0 for automatic), `socks5` the SOCKS5 listen address in userspace networking, and `daemonExtraArgs` and `daemonEnv` (one `KEY=VALUE` per line) are passed to tailscaled. At most one kernel-mode (managed, not userspace) instance can be enabled at a time; control sockets, state directories and non-zero ports cannot be shared by two instances, and conflicts return 400. `legacyStateDir` is maintained by the server and marks an instance migrated from the old single-instance configuration, which uses `\u003cconfig dir\u003e/tailscale` when `stateDir` is empty. `apiClientId` and `apiClientSecret` are Tailscale OAuth client credentials (with Services write permission); when set, Service definitions are created and updated automatically. They cannot be used with a self-hosted control server.\n\nRequired permission: `tailscale:write`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -64291,6 +64397,226 @@
         "x-token-allowed": true
       }
     },
+    "/api/tailscale/instances/{key}/services/sync": {
+      "post": {
+        "description": "Required permission: `tailscale:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request parameters"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token is invalid, expired or not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token lacks the required permission"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Sync the Service definitions again now, including definitions that could not be deleted",
+        "tags": [
+          "Tailscale networking"
+        ],
+        "x-required-scope": "tailscale:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/tailscale/instances/{key}/services/{name}/claim": {
+      "post": {
+        "description": "Required permission: `tailscale:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request parameters"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token is invalid, expired or not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token lacks the required permission"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Take over an existing Service definition with the same name; the instance then updates it and deletes it together with the Service",
+        "tags": [
+          "Tailscale networking"
+        ],
+        "x-required-scope": "tailscale:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/tailscale/instances/{key}/services/{name}/keep-definition": {
+      "post": {
+        "description": "Required permission: `tailscale:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request parameters"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token is invalid, expired or not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token lacks the required permission"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Give up deleting a Service definition and keep it in the tailnet",
+        "tags": [
+          "Tailscale networking"
+        ],
+        "x-required-scope": "tailscale:write",
+        "x-token-allowed": true
+      }
+    },
     "/api/tailscale/instances/{key}/status": {
       "get": {
         "description": "`backendState` is the tailscale backend state (Running, NeedsLogin, NeedsMachineAuth, Stopped and so on); `peers` are the other nodes in the tailnet. Without an auth key and before login, `authUrl` is the login link; it is only returned to identities with `tailscale:write`.\n\nRequired permission: `tailscale:read`.",
@@ -64597,7 +64923,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -65050,7 +65376,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -66160,7 +66486,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -66613,7 +66939,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -66832,7 +67158,7 @@
         "x-token-allowed": true
       },
       "post": {
-        "description": "Required permission: `uptime:write`.",
+        "description": "Available only to signed-in sessions; API tokens get 403.\n\n**Available only to login sessions; API tokens cannot access this endpoint.**",
         "requestBody": {
           "content": {
             "application/json": {
@@ -66884,17 +67210,12 @@
             "description": "Token lacks the required permission"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
         "summary": "Create Uptime monitoring targets",
         "tags": [
           "Uptime monitoring"
         ],
-        "x-required-scope": "uptime:write",
-        "x-token-allowed": true
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
       }
     },
     "/api/uptime/monitors-delete": {
@@ -67198,7 +67519,7 @@
         "x-token-allowed": true
       },
       "put": {
-        "description": "Required permission: `uptime:write`.",
+        "description": "API tokens cannot change what is checked (`type`, `target`, `method`, `expectStatus`, `keyword`, `ignoreTLS`) and get 403 if they do; other fields can be changed.\n\nRequired permission: `uptime:write`.",
         "parameters": [
           {
             "in": "path",
@@ -67343,7 +67664,7 @@
     },
     "/api/uptime/monitors/{key}/copy": {
       "post": {
-        "description": "Required permission: `uptime:write`.",
+        "description": "Available only to signed-in sessions; API tokens get 403.\n\n**Available only to login sessions; API tokens cannot access this endpoint.**",
         "parameters": [
           {
             "in": "path",
@@ -67405,17 +67726,12 @@
             "description": "Token lacks the required permission"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
         "summary": "Duplicate Uptime monitoring targets",
         "tags": [
           "Uptime monitoring"
         ],
-        "x-required-scope": "uptime:write",
-        "x-token-allowed": true
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
       }
     },
     "/api/uptime/monitors/{key}/enable": {
@@ -69392,7 +69708,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -69845,7 +70161,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -70301,7 +70617,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -70754,7 +71070,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -74573,7 +74889,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -75026,7 +75342,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -80094,7 +80410,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -80547,7 +80863,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -83830,7 +84146,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -84283,7 +84599,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -86138,7 +86454,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -86591,7 +86907,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Exact match on structured fields in key:value format (an empty value matches any non-empty field); repeatable up to 8 items, e.g. req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {

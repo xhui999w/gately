@@ -357,6 +357,7 @@ import {
   advancedCount,
   applyFilters,
   clearChip,
+  addFieldCond,
   emptyFilters,
   filterChips,
   filterQuery as buildQuery,
@@ -373,7 +374,7 @@ import {
   type LogMoreItem,
 } from '../logFilters'
 import { appendUnique, boundaryParams, checkBoundary, emptyKind, hasOutageGap, liveStatus, makeBoundary, mergeBySeq, parseLogMeta, pruneBefore, pushPending, type Boundary, type LogMeta, type PendingState } from '../logLive'
-import { displayItems, formatTime, highlightTerms, termsRegExp, toRow, toRows, type Gap, type Marker, type Row } from '../logRows'
+import { FIELD_KEYS, displayItems, formatTime, highlightTerms, termsRegExp, toRow, toRows, type Gap, type Marker, type Row } from '../logRows'
 import { entriesText, entryLine, groupText } from '../logCopy'
 import { isReadonly, navByModule } from '../nav'
 
@@ -709,8 +710,16 @@ function chipText(c: FilterChip): string {
       return `${t('logx.detail.source')}：${c.value}`
     case 'minDur':
       return t('logx.web.slowChip', { ms: c.value })
-    default:
+    default: {
+      if (c.key.startsWith('field:')) {
+        const idx = c.value.indexOf(':')
+        const fk = idx >= 0 ? c.value.slice(0, idx) : c.value
+        const fv = idx >= 0 ? c.value.slice(idx + 1) : ''
+        const label = FIELD_KEYS.includes(fk) ? t(`logx.field.${fk}`) : fk
+        return `${label}：${fv}`
+      }
       return `${t(`logx.field.${c.key}`)}：${c.value}`
+    }
   }
 }
 
@@ -730,7 +739,7 @@ function applyDrawer() {
   void scrollToEnd(true)
 }
 
-// applyField 点击来源或字段标签时按该值过滤；没有专门过滤项的字段作为关键词追加
+// applyField 点击来源或字段标签时按该值过滤；没有专门过滤项的字段按字段值精确匹配
 function applyField(key: string, value: string) {
   if (key === 'source') {
     filters.source = value
@@ -762,8 +771,8 @@ function applyField(key: string, value: string) {
     filters.rid = value
     return
   } else {
-    const word = /\s/.test(value) ? `"${value}"` : value
-    filters.q = filters.q.trim() ? `${filters.q.trim()} ${word}` : word
+    // 自定义或未在顶部工具栏提供专用输入框的结构化字段（如 req.x-client-id），走 ?field=k:v 精确匹配，避免短值子串误命中
+    addFieldCond(filters, key, value)
     return
   }
   if (!isMobile.value) {

@@ -3782,6 +3782,9 @@
           "mapping": {
             "$ref": "#/components/schemas/ssl.Mapping"
           },
+          "name": {
+            "type": "string"
+          },
           "remark": {
             "type": "string"
           },
@@ -4149,6 +4152,12 @@
             },
             "type": "array"
           },
+          "apiClientId": {
+            "type": "string"
+          },
+          "apiClientSecret": {
+            "type": "string"
+          },
           "authKey": {
             "type": "string"
           },
@@ -4160,6 +4169,12 @@
           },
           "daemonExtraArgs": {
             "type": "string"
+          },
+          "deletedServices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "enable": {
             "type": "boolean"
@@ -4184,6 +4199,12 @@
           },
           "manageDaemon": {
             "type": "boolean"
+          },
+          "managedDefinitions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/tailscale.managedDefinition"
+            },
+            "type": "object"
           },
           "name": {
             "type": "string"
@@ -4283,6 +4304,17 @@
           },
           "txBytes": {
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.PendingDefinition": {
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -4425,6 +4457,12 @@
           },
           "remark": {
             "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -4471,6 +4509,15 @@
       },
       "tailscale.ServiceView": {
         "properties": {
+          "definition": {
+            "type": "string"
+          },
+          "definitionError": {
+            "type": "string"
+          },
+          "definitionMismatch": {
+            "type": "boolean"
+          },
           "enable": {
             "type": "boolean"
           },
@@ -4482,6 +4529,12 @@
           },
           "error": {
             "type": "string"
+          },
+          "externalTags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "id": {
             "type": "string"
@@ -4500,14 +4553,26 @@
           },
           "state": {
             "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
       },
       "tailscale.ServicesView": {
         "properties": {
+          "autoDefine": {
+            "type": "boolean"
+          },
           "busy": {
             "type": "boolean"
+          },
+          "definitionError": {
+            "type": "string"
           },
           "error": {
             "type": "string"
@@ -4521,12 +4586,24 @@
           "httpsReady": {
             "type": "boolean"
           },
+          "pendingDefinitions": {
+            "items": {
+              "$ref": "#/components/schemas/tailscale.PendingDefinition"
+            },
+            "type": "array"
+          },
           "running": {
             "type": "boolean"
           },
           "services": {
             "items": {
               "$ref": "#/components/schemas/tailscale.ServiceView"
+            },
+            "type": "array"
+          },
+          "tagSuggestions": {
+            "items": {
+              "type": "string"
             },
             "type": "array"
           },
@@ -4610,6 +4687,20 @@
           },
           "version": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "tailscale.managedDefinition": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -6870,6 +6961,12 @@
             },
             "type": "array"
           },
+          "logRequestHeaders": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "oauthCallbackBase": {
             "type": "string"
           },
@@ -6883,6 +6980,9 @@
             "$ref": "#/components/schemas/webservice.OIDCSettings"
           },
           "passkeyLogin": {
+            "type": "boolean"
+          },
+          "passkeyOnly": {
             "type": "boolean"
           },
           "realIPFrom": {
@@ -8006,6 +8106,9 @@
           "passkeyLogin": {
             "type": "boolean"
           },
+          "passkeyOnly": {
+            "type": "boolean"
+          },
           "selfServicePassword": {
             "type": "boolean"
           },
@@ -8039,6 +8142,9 @@
             "$ref": "#/components/schemas/webservice.OIDCSettings"
           },
           "passkeyLogin": {
+            "type": "boolean"
+          },
+          "passkeyOnly": {
             "type": "boolean"
           },
           "selfServicePassword": {
@@ -10213,7 +10319,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -10666,7 +10772,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -12398,7 +12504,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -12851,7 +12957,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -14317,7 +14423,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -14770,7 +14876,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -16170,7 +16276,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -16623,7 +16729,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -21880,7 +21986,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -22333,7 +22439,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -24962,7 +25068,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -25415,7 +25521,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -27145,7 +27251,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -27598,7 +27704,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -29502,7 +29608,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -29955,7 +30061,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -32145,7 +32251,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -32598,7 +32704,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -34268,7 +34374,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -34721,7 +34827,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -36081,7 +36187,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -36534,7 +36640,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -37782,7 +37888,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -38235,7 +38341,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -40228,7 +40334,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -40681,7 +40787,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -41300,7 +41406,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -41753,7 +41859,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -43548,7 +43654,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -44001,7 +44107,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -45609,7 +45715,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -46062,7 +46168,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -46941,7 +47047,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -47394,7 +47500,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -48680,7 +48786,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -49133,7 +49239,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -50287,7 +50393,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -50740,7 +50846,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -52224,7 +52330,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -52677,7 +52783,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -54055,7 +54161,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -54508,7 +54614,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -56188,7 +56294,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -56641,7 +56747,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -57699,7 +57805,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -58152,7 +58258,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -59268,7 +59374,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -59721,7 +59827,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -63208,7 +63314,7 @@
         "x-token-allowed": true
       },
       "post": {
-        "description": "Cada instância executa seu próprio tailscaled e pode entrar em uma tailnet diferente. Campos do corpo: `name` (não pode repetir); `enable`; `manageDaemon` true faz o Gately executar o tailscaled, false conecta a um tailscaled do sistema já existente (só `tailscale up` é executado); `userspace` true usa a rede em espaço de usuário (`--tun=userspace-networking`), false usa TUN do kernel. Esses dois não têm valor padrão e são false quando omitidos, então informe-os explicitamente. `stateDir` é o diretório de estado, vazio para `tailscale/\u003cchave da instância\u003e` no diretório de configuração; aponte para um diretório de estado existente para manter a identidade do nó sem registrar de novo. `socket` é o socket de controle, vazio para `tailscaled.sock` no diretório de estado quando gerenciado. `authKey`, `hostname`, `loginServer`, `advertiseRoutes`, `advertiseExitNode`, `advertiseTags`, `acceptRoutes`, `acceptDns` e `extraUpArgs` correspondem a opções do `tailscale up`; `port` é a porta UDP do WireGuard (0 para automático), `socks5` o endereço SOCKS5 na rede em espaço de usuário, e `daemonExtraArgs` e `daemonEnv` (um `KEY=VALUE` por linha) são passados ao tailscaled. No máximo uma instância em modo kernel (gerenciada e fora do espaço de usuário) pode estar ativada por vez; sockets de controle, diretórios de estado e portas diferentes de 0 não podem ser compartilhados por duas instâncias, e conflitos retornam 400. `legacyStateDir` é mantido pelo servidor e indica uma instância migrada da antiga configuração de instância única, que usa `\u003cdiretório de configuração\u003e/tailscale` quando `stateDir` está vazio.\n\nPermissão necessária: `tailscale:write`.",
+        "description": "Cada instância executa seu próprio tailscaled e pode entrar em uma tailnet diferente. Campos do corpo: `name` (não pode repetir); `enable`; `manageDaemon` true faz o Gately executar o tailscaled, false conecta a um tailscaled do sistema já existente (só `tailscale up` é executado); `userspace` true usa a rede em espaço de usuário (`--tun=userspace-networking`), false usa TUN do kernel. Esses dois não têm valor padrão e são false quando omitidos, então informe-os explicitamente. `stateDir` é o diretório de estado, vazio para `tailscale/\u003cchave da instância\u003e` no diretório de configuração; aponte para um diretório de estado existente para manter a identidade do nó sem registrar de novo. `socket` é o socket de controle, vazio para `tailscaled.sock` no diretório de estado quando gerenciado. `authKey`, `hostname`, `loginServer`, `advertiseRoutes`, `advertiseExitNode`, `advertiseTags`, `acceptRoutes`, `acceptDns` e `extraUpArgs` correspondem a opções do `tailscale up`; `port` é a porta UDP do WireGuard (0 para automático), `socks5` o endereço SOCKS5 na rede em espaço de usuário, e `daemonExtraArgs` e `daemonEnv` (um `KEY=VALUE` por linha) são passados ao tailscaled. No máximo uma instância em modo kernel (gerenciada e fora do espaço de usuário) pode estar ativada por vez; sockets de controle, diretórios de estado e portas diferentes de 0 não podem ser compartilhados por duas instâncias, e conflitos retornam 400. `legacyStateDir` é mantido pelo servidor e indica uma instância migrada da antiga configuração de instância única, que usa `\u003cdiretório de configuração\u003e/tailscale` quando `stateDir` está vazio. `apiClientId` e `apiClientSecret` são as credenciais de um cliente OAuth do Tailscale (com permissão de escrita em Services); com elas as definições de Services são criadas e atualizadas automaticamente. Não são aceitas com um servidor de controle próprio.\n\nPermissão necessária: `tailscale:write`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -64291,6 +64397,226 @@
         "x-token-allowed": true
       }
     },
+    "/api/tailscale/instances/{key}/services/sync": {
+      "post": {
+        "description": "Permissão necessária: `tailscale:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "Sucesso"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Parâmetros da requisição inválidos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token inválido, expirado ou sem login"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "O token não tem a permissão necessária"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Sincronizar novamente agora as definições de Services, incluindo as que não puderam ser excluídas",
+        "tags": [
+          "Rede Tailscale"
+        ],
+        "x-required-scope": "tailscale:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/tailscale/instances/{key}/services/{name}/claim": {
+      "post": {
+        "description": "Permissão necessária: `tailscale:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "Sucesso"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Parâmetros da requisição inválidos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token inválido, expirado ou sem login"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "O token não tem a permissão necessária"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Assumir uma definição de Service existente com o mesmo nome; depois disso a instância a atualiza e a exclui junto com o Service",
+        "tags": [
+          "Rede Tailscale"
+        ],
+        "x-required-scope": "tailscale:write",
+        "x-token-allowed": true
+      }
+    },
+    "/api/tailscale/instances/{key}/services/{name}/keep-definition": {
+      "post": {
+        "description": "Permissão necessária: `tailscale:write`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tailscale.ServicesView"
+                }
+              }
+            },
+            "description": "Sucesso"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Parâmetros da requisição inválidos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Token inválido, expirado ou sem login"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "O token não tem a permissão necessária"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Desistir de excluir uma definição de Service e mantê-la na tailnet",
+        "tags": [
+          "Rede Tailscale"
+        ],
+        "x-required-scope": "tailscale:write",
+        "x-token-allowed": true
+      }
+    },
     "/api/tailscale/instances/{key}/status": {
       "get": {
         "description": "`backendState` é o estado do backend do tailscale (Running, NeedsLogin, NeedsMachineAuth, Stopped etc.); `peers` são os outros nós da tailnet. Sem chave de autenticação e antes do login, `authUrl` é o link de login; ele só é retornado a identidades com `tailscale:write`.\n\nPermissão necessária: `tailscale:read`.",
@@ -64597,7 +64923,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -65050,7 +65376,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -66160,7 +66486,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -66613,7 +66939,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -66832,7 +67158,7 @@
         "x-token-allowed": true
       },
       "post": {
-        "description": "Permissão necessária: `uptime:write`.",
+        "description": "Disponível apenas para sessões conectadas; tokens de API recebem 403.\n\n**Disponível apenas para sessões de login; tokens de API não podem acessar este endpoint.**",
         "requestBody": {
           "content": {
             "application/json": {
@@ -66884,17 +67210,12 @@
             "description": "O token não tem a permissão necessária"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
         "summary": "Adicionar Destinos do monitoramento de disponibilidade",
         "tags": [
           "Monitoramento de disponibilidade"
         ],
-        "x-required-scope": "uptime:write",
-        "x-token-allowed": true
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
       }
     },
     "/api/uptime/monitors-delete": {
@@ -67198,7 +67519,7 @@
         "x-token-allowed": true
       },
       "put": {
-        "description": "Permissão necessária: `uptime:write`.",
+        "description": "Tokens de API não podem alterar o que é verificado (`type`, `target`, `method`, `expectStatus`, `keyword`, `ignoreTLS`) e recebem 403 se tentarem; os demais campos podem ser alterados.\n\nPermissão necessária: `uptime:write`.",
         "parameters": [
           {
             "in": "path",
@@ -67343,7 +67664,7 @@
     },
     "/api/uptime/monitors/{key}/copy": {
       "post": {
-        "description": "Permissão necessária: `uptime:write`.",
+        "description": "Disponível apenas para sessões conectadas; tokens de API recebem 403.\n\n**Disponível apenas para sessões de login; tokens de API não podem acessar este endpoint.**",
         "parameters": [
           {
             "in": "path",
@@ -67405,17 +67726,12 @@
             "description": "O token não tem a permissão necessária"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
         "summary": "Duplicar Destinos do monitoramento de disponibilidade",
         "tags": [
           "Monitoramento de disponibilidade"
         ],
-        "x-required-scope": "uptime:write",
-        "x-token-allowed": true
+        "x-required-scope": "!denied",
+        "x-token-allowed": false
       }
     },
     "/api/uptime/monitors/{key}/enable": {
@@ -69392,7 +69708,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -69845,7 +70161,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -70301,7 +70617,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -70754,7 +71070,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -74573,7 +74889,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -75026,7 +75342,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -80094,7 +80410,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -80547,7 +80863,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -83830,7 +84146,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -84283,7 +84599,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -86138,7 +86454,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {
@@ -86591,7 +86907,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Correspondência exata por campo estruturado no formato key:value (value vazio corresponde a qualquer campo não vazio); repetível em até 8 itens, ex.: req.x-client-id:abc",
             "in": "query",
             "name": "field",
             "schema": {

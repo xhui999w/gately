@@ -221,6 +221,9 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | Guardar y aplicar las reglas de Serve / Funnel de una instancia |
 | GET | `/api/tailscale/instances/{key}/services` | `tailscale:read` | Ver los Tailscale Services que aloja una instancia y su estado |
 | PUT | `/api/tailscale/instances/{key}/services` | `tailscale:write` | Guardar y aplicar los Tailscale Services que aloja una instancia |
+| POST | `/api/tailscale/instances/{key}/services/sync` | `tailscale:write` | Volver a sincronizar ahora las definiciones de Services, incluidas las que no se pudieron eliminar |
+| POST | `/api/tailscale/instances/{key}/services/{name}/claim` | `tailscale:write` | Asumir una definición de Service existente con el mismo nombre; después la instancia la actualiza y la elimina junto con el Service |
+| POST | `/api/tailscale/instances/{key}/services/{name}/keep-definition` | `tailscale:write` | Renunciar a eliminar una definición de Service y conservarla en la tailnet |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Leer la configuración del programa Tailscale |
 | PUT | `/api/tailscale/settings` | Solo sesión iniciada | Guardar la configuración del programa Tailscale |
 | GET | `/api/tailscale/install` | `tailscale:read` | Ver la información de instalación y el progreso de un programa gestionado |
@@ -1161,8 +1164,8 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | DELETE | `/api/uptime/logs/debug` | `uptime:write` | Finalizar la depuración temporal de los registros del módulo |
 | DELETE | `/api/uptime/logs` | `uptime:write` | Vaciar los registros de ejecución del módulo |
 | GET | `/api/uptime/monitors` | `uptime:read` | Listar Destinos de la monitorización de disponibilidad |
-| POST | `/api/uptime/monitors` | `uptime:write` | Añadir Destinos de la monitorización de disponibilidad |
-| POST | `/api/uptime/monitors/{key}/copy` | `uptime:write` | Duplicar Destinos de la monitorización de disponibilidad |
+| POST | `/api/uptime/monitors` | Solo sesión iniciada | Añadir Destinos de la monitorización de disponibilidad |
+| POST | `/api/uptime/monitors/{key}/copy` | Solo sesión iniciada | Duplicar Destinos de la monitorización de disponibilidad |
 | PUT | `/api/uptime/monitors/{key}` | `uptime:write` | Modificar Destinos de la monitorización de disponibilidad |
 | DELETE | `/api/uptime/monitors/{key}` | `uptime:write` | Eliminar Destinos de la monitorización de disponibilidad |
 | PUT | `/api/uptime/monitors/{key}/enable` | `uptime:write` | Activar o desactivar Destinos de la monitorización de disponibilidad |
@@ -2954,6 +2957,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `keyPem` | string |
 | `keyUrl` | string |
 | `mapping` | `ssl.Mapping` |
+| `name` | string |
 | `remark` | string |
 | `source` | string |
 | `updatedAt` | Hora (RFC 3339) |
@@ -3099,10 +3103,13 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Lista de string |
 | `advertiseTags` | Lista de string |
+| `apiClientId` | string |
+| `apiClientSecret` | string |
 | `authKey` | string |
 | `autoFirewall` | boolean |
 | `daemonEnv` | string |
 | `daemonExtraArgs` | string |
+| `deletedServices` | Lista de string |
 | `enable` | boolean |
 | `extraUpArgs` | string |
 | `group` | string |
@@ -3111,6 +3118,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `legacyStateDir` | boolean |
 | `loginServer` | string |
 | `manageDaemon` | boolean |
+| `managedDefinitions` | Mapa de `tailscale.managedDefinition` |
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
@@ -3141,6 +3149,13 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `rxBytes` | integer |
 | `tags` | Lista de string |
 | `txBytes` | integer |
+
+### tailscale.PendingDefinition
+
+| Campo | Tipo |
+| --- | --- |
+| `error` | string |
+| `name` | string |
 
 ### tailscale.ServeApplied
 
@@ -3202,6 +3217,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `id` | string |
 | `name` | string |
 | `remark` | string |
+| `tags` | Lista de string |
 
 ### tailscale.ServiceEndpoint
 
@@ -3227,25 +3243,34 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 
 | Campo | Tipo |
 | --- | --- |
+| `definition` | string |
+| `definitionError` | string |
+| `definitionMismatch` | boolean |
 | `enable` | boolean |
 | `endpoints` | Lista de `tailscale.ServiceEndpointView` |
 | `error` | string |
+| `externalTags` | Lista de string |
 | `id` | string |
 | `ips` | Lista de string |
 | `name` | string |
 | `remark` | string |
 | `state` | string |
+| `tags` | Lista de string |
 
 ### tailscale.ServicesView
 
 | Campo | Tipo |
 | --- | --- |
+| `autoDefine` | boolean |
 | `busy` | boolean |
+| `definitionError` | string |
 | `error` | string |
 | `foreign` | Lista de string |
 | `httpsReady` | boolean |
+| `pendingDefinitions` | Lista de `tailscale.PendingDefinition` |
 | `running` | boolean |
 | `services` | Lista de `tailscale.ServiceView` |
+| `tagSuggestions` | Lista de string |
 | `tagged` | boolean |
 
 ### tailscale.Settings
@@ -3281,6 +3306,13 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `self` | `tailscale.PeerView` |
 | `tailnet` | string |
 | `version` | string |
+
+### tailscale.managedDefinition
+
+| Campo | Tipo |
+| --- | --- |
+| `id` | string |
+| `tags` | Lista de string |
 
 ### thirdauth.Provider
 
@@ -4229,10 +4261,12 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `autoBanSeconds` | integer |
 | `enable` | boolean |
 | `lanCidrs` | Lista de string |
+| `logRequestHeaders` | Lista de string |
 | `oauthCallbackBase` | string |
 | `oauthProviders` | Lista de `thirdauth.Provider` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `realIPFrom` | Lista de string |
 | `realIPHeaders` | Lista de string |
 | `realPortHeader` | string |
@@ -4646,6 +4680,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `authUsers` | Lista de `webservice.AuthUser` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `selfServicePassword` | boolean |
 | `sites` | Lista de `webservice.SiteSharedUsers` |
 | `ssoDomain` | string |
@@ -4658,6 +4693,7 @@ Comodines: `*:read` equivale a solo lectura en todos los módulos; `*:write` o `
 | `authUsers` | Lista de `webservice.AuthUser` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `selfServicePassword` | boolean |
 | `sites` | Lista de `webservice.UserSite` |
 | `ssoDomains` | Lista de string |

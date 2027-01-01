@@ -158,6 +158,12 @@ func (m *Module) Init(env module.Env) error {
 	} else {
 		m.auth.setLANNets(m.cfg.Settings.LANCIDRs)
 	}
+	if logHdrs, err := normalizeLogRequestHeaders(m.cfg.Settings.LogRequestHeaders); err != nil {
+		m.logs.Logger("").Errorf("访问日志附加请求头无效，未启用: %v", err)
+		m.auth.logHeaders.set(nil)
+	} else {
+		m.auth.logHeaders.set(logHdrs)
+	}
 	m.refreshAdminPass()
 	// 手工编辑配置填入过短的认证标记密钥时不启用，避免弱密钥被猜出后伪造标记
 	if k := m.cfg.Settings.AuthMarkerKey; k != "" && len(k) < minAuthMarkerKey {
@@ -167,6 +173,7 @@ func (m *Module) Init(env module.Env) error {
 	}
 	m.auth.selfAuth.Store(m.cfg.Settings.SelfServicePassword)
 	m.auth.passkeyOn.Store(m.cfg.Settings.PasskeyLogin)
+	m.auth.passkeyOnly.Store(m.cfg.Settings.PasskeyOnly)
 	m.auth.changeShared = m.changeSharedPassword
 	m.auth.savePasskeys = m.saveSharedPasskeys
 	m.auth.onPasskeyEvent = func(msg string) {
@@ -682,6 +689,7 @@ type settingsPut struct {
 	SSODomain           *string       `json:"ssoDomain"`
 	SelfServicePassword *bool         `json:"selfServicePassword"`
 	PasskeyLogin        *bool         `json:"passkeyLogin"`
+	PasskeyOnly         *bool         `json:"passkeyOnly"`
 	OIDC                *OIDCSettings `json:"oidc"`
 	// AdminPassEntry 是已移除的跨父域后台入口地址：升级前打开的页面或脚本仍可能带上它，接受后忽略，避免因未知字段拒绝保存
 	AdminPassEntry *string `json:"adminPassEntry,omitempty"`
@@ -715,6 +723,12 @@ func (m *Module) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.RealIPFrom, s.RealIPHeaders, s.RealPortHeader = from, headers, port
+	logHdrs, err := normalizeLogRequestHeaders(s.LogRequestHeaders)
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "%v", err)
+		return
+	}
+	s.LogRequestHeaders = logHdrs
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	old := m.cfg.Settings
@@ -756,12 +770,19 @@ func (m *Module) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	// 省略的认证用户相关字段沿用原值（原值已规范化），提供的字段照常校验
 	s.AuthUsers, s.SSODomains, s.SelfServicePassword, s.OIDC = old.AuthUsers, old.SSODomains, old.SelfServicePassword, old.OIDC
 	s.SSODomain = ""
-	s.PasskeyLogin = old.PasskeyLogin
+	s.PasskeyLogin, s.PasskeyOnly = old.PasskeyLogin, old.PasskeyOnly
 	if put.SelfServicePassword != nil {
 		s.SelfServicePassword = *put.SelfServicePassword
 	}
 	if put.PasskeyLogin != nil {
 		s.PasskeyLogin = *put.PasskeyLogin
+	}
+	if put.PasskeyOnly != nil {
+		s.PasskeyOnly = *put.PasskeyOnly
+	}
+	if s.PasskeyOnly && !s.PasskeyLogin {
+		httpx.Error(w, http.StatusBadRequest, "%v", errPasskeyOnlyNeedsLogin)
+		return
 	}
 	if put.AuthUsers != nil {
 		users, err := normalizeAuthUsers(*put.AuthUsers, old.AuthUsers)
@@ -815,6 +836,7 @@ func (m *Module) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	m.realIP.set(s.RealIPFrom, s.RealIPHeaders, s.RealPortHeader)
 	// 全局内网网段同样在每个请求判断时读取，替换即生效
 	m.auth.setLANNets(s.LANCIDRs)
+	m.auth.logHeaders.set(s.LogRequestHeaders)
 	// 可信代理在监听层校验 PROXY 协议来源，变化时接收 PROXY 协议的监听器需要重新监听；
 	// 其余设置只需热替换站点表，避免断开正经由这些监听器访问的管理界面（包括本次保存请求）
 	trustedChanged := !slices.Equal(old.TrustedProxies, s.TrustedProxies)

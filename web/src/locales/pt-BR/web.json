@@ -320,11 +320,17 @@
   "panelHelp": "O caminho raiz do site mostra o painel escolhido. Controle de acesso e autenticação valem normalmente; mudanças no painel valem assim que salvas.",
   "passkeyLogin": "Login com Passkey",
   "passkeyLoginHelp": "Quando ativado, os usuários compartilhados podem abrir {site} nos sites que usam usuários compartilhados (ou {oidc} no domínio emissor OIDC), confirmar usuário, senha (e código de verificação) e registrar uma Passkey. Depois entram pela página de login com impressão digital, rosto ou PIN, sem senha nem código. Com um domínio de login único, a Passkey vale em todos os sites desse domínio; caso contrário, só no domínio onde foi registrada. Exige HTTPS (ou localhost) e acesso por nome de domínio; endereços IP não são suportados. Apenas a chave pública é armazenada e os administradores podem excluir Passkeys na edição do usuário",
+  "passkeyOnly": "Somente Passkey",
+  "passkeyOnlyHelp": "Os usuários compartilhados não podem mais entrar com senha: a página de login não mostra o campo de senha, e a autenticação básica (scripts, clientes WebDAV etc.) e a troca de senha pelo próprio usuário deixam de aceitar as senhas deles. A primeira Passkey de cada domínio (ou do domínio de login único, se configurado) continua sendo registrada com usuário, senha (e código de verificação); depois disso, adicionar ou excluir exige verificação com uma Passkey. Sessões abertas, usuários do site e login de terceiros não são afetados",
   "textVarsHelp": "O conteúdo e os cabeçalhos de resposta do texto fixo, e os cabeçalhos de requisição do proxy reverso, aceitam {'{host}'} {'{port}'} {'{path}'} {'{args}'} {'{ClientIP}'}, {'{1}'} (parte coberta por * no domínio do site), {'{STUN_规则名_PORT}'} e as demais variáveis de redirecionamento",
   "headerVarsHelp": "Os valores dos cabeçalhos de requisição (ao backend) aceitam {'{host}'}, {'{1}'} (parte coberta por * no domínio do site), {'{path}'}, {'{ClientIP}'}, {'{STUN_规则名_PORT}'} etc., substituídos a cada requisição; por exemplo X-Tenant: {'{1}'}",
   "siteActionOff": "site desativado",
   "siteActionStopped": "escuta parada",
   "listenerCountryHelp": "Fecha conexões pelo país de origem assim que são aceitas, antes do handshake TLS, à frente de todos os sites e da prevenção de intrusão: visitantes bloqueados não acionam regras de banimento como falhas de handshake ou sondagem de caminhos. Quando um CDN envia o endereço do visitante em um cabeçalho, as conexões do CDN passam e o endereço do visitante é verificado a cada requisição, respondendo 403.",
   "listenerCountryProxyNote": "O protocolo PROXY está ativado: conexões com cabeçalho PROXY são verificadas pelo endereço real depois que a requisição é lida, respondendo 403.",
-  "listenerCountryTag": "Filtro de países {codes}"
+  "listenerCountryTag": "Filtro de países {codes}",
+  "logHeadersDivider": "Registro de acesso",
+  "logRequestHeaders": "Cabeçalhos extras da requisição",
+  "logRequestHeadersPlaceholder": "Nenhum por padrão; escolha ou digite nomes personalizados",
+  "logRequestHeadersHelp": "Com o registro de acesso do site ativado, grava também esses cabeçalhos como campos estruturados req.<nome-em-minúsculas> (ex.: req.x-client-id) para rastreamento, identificação de dispositivos e auditoria de risco; podem ser vistos e filtrados nos detalhes do registro. Cabeçalhos que possam conter credenciais como Authorization, Cookie e Sec-WebSocket-Protocol são recusados."
 }

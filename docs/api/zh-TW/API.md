@@ -221,6 +221,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | 儲存實例的 Serve / Funnel 規則並套用 |
 | GET | `/api/tailscale/instances/{key}/services` | `tailscale:read` | 檢視實例發布的 Tailscale Services 與狀態 |
 | PUT | `/api/tailscale/instances/{key}/services` | `tailscale:write` | 儲存實例發布的 Tailscale Services 並套用 |
+| POST | `/api/tailscale/instances/{key}/services/sync` | `tailscale:write` | 立即重新同步 Service 定義，包括重試刪除失敗的定義 |
+| POST | `/api/tailscale/instances/{key}/services/{name}/claim` | `tailscale:write` | 接管已有的同名 Service 定義，之後由該實例更新，刪除 Service 時一併刪除 |
+| POST | `/api/tailscale/instances/{key}/services/{name}/keep-definition` | `tailscale:write` | 放棄刪除 Service 定義，把它保留在 tailnet 中 |
 | GET | `/api/tailscale/settings` | `tailscale:read` | 讀取 Tailscale 程式設定 |
 | PUT | `/api/tailscale/settings` | 僅登入工作階段 | 儲存 Tailscale 程式設定 |
 | GET | `/api/tailscale/install` | `tailscale:read` | 檢視託管程式的安裝資訊與進度 |
@@ -1161,8 +1164,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | DELETE | `/api/uptime/logs/debug` | `uptime:write` | 結束模組日誌的臨時除錯 |
 | DELETE | `/api/uptime/logs` | `uptime:write` | 清空模組執行日誌 |
 | GET | `/api/uptime/monitors` | `uptime:read` | 取得可用性監控目標清單 |
-| POST | `/api/uptime/monitors` | `uptime:write` | 新增可用性監控目標 |
-| POST | `/api/uptime/monitors/{key}/copy` | `uptime:write` | 複製可用性監控目標 |
+| POST | `/api/uptime/monitors` | 僅登入工作階段 | 新增可用性監控目標 |
+| POST | `/api/uptime/monitors/{key}/copy` | 僅登入工作階段 | 複製可用性監控目標 |
 | PUT | `/api/uptime/monitors/{key}` | `uptime:write` | 修改可用性監控目標 |
 | DELETE | `/api/uptime/monitors/{key}` | `uptime:write` | 刪除可用性監控目標 |
 | PUT | `/api/uptime/monitors/{key}/enable` | `uptime:write` | 啟用或停用可用性監控目標 |
@@ -2954,6 +2957,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `keyPem` | string |
 | `keyUrl` | string |
 | `mapping` | `ssl.Mapping` |
+| `name` | string |
 | `remark` | string |
 | `source` | string |
 | `updatedAt` | 時間 (RFC 3339) |
@@ -3099,10 +3103,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | 陣列 of string |
 | `advertiseTags` | 陣列 of string |
+| `apiClientId` | string |
+| `apiClientSecret` | string |
 | `authKey` | string |
 | `autoFirewall` | boolean |
 | `daemonEnv` | string |
 | `daemonExtraArgs` | string |
+| `deletedServices` | 陣列 of string |
 | `enable` | boolean |
 | `extraUpArgs` | string |
 | `group` | string |
@@ -3111,6 +3118,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `legacyStateDir` | boolean |
 | `loginServer` | string |
 | `manageDaemon` | boolean |
+| `managedDefinitions` | 對應 of `tailscale.managedDefinition` |
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
@@ -3141,6 +3149,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `rxBytes` | integer |
 | `tags` | 陣列 of string |
 | `txBytes` | integer |
+
+### tailscale.PendingDefinition
+
+| 欄位 | 類型 |
+| --- | --- |
+| `error` | string |
+| `name` | string |
 
 ### tailscale.ServeApplied
 
@@ -3202,6 +3217,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `id` | string |
 | `name` | string |
 | `remark` | string |
+| `tags` | 陣列 of string |
 
 ### tailscale.ServiceEndpoint
 
@@ -3227,25 +3243,34 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | 欄位 | 類型 |
 | --- | --- |
+| `definition` | string |
+| `definitionError` | string |
+| `definitionMismatch` | boolean |
 | `enable` | boolean |
 | `endpoints` | 陣列 of `tailscale.ServiceEndpointView` |
 | `error` | string |
+| `externalTags` | 陣列 of string |
 | `id` | string |
 | `ips` | 陣列 of string |
 | `name` | string |
 | `remark` | string |
 | `state` | string |
+| `tags` | 陣列 of string |
 
 ### tailscale.ServicesView
 
 | 欄位 | 類型 |
 | --- | --- |
+| `autoDefine` | boolean |
 | `busy` | boolean |
+| `definitionError` | string |
 | `error` | string |
 | `foreign` | 陣列 of string |
 | `httpsReady` | boolean |
+| `pendingDefinitions` | 陣列 of `tailscale.PendingDefinition` |
 | `running` | boolean |
 | `services` | 陣列 of `tailscale.ServiceView` |
+| `tagSuggestions` | 陣列 of string |
 | `tagged` | boolean |
 
 ### tailscale.Settings
@@ -3281,6 +3306,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `self` | `tailscale.PeerView` |
 | `tailnet` | string |
 | `version` | string |
+
+### tailscale.managedDefinition
+
+| 欄位 | 類型 |
+| --- | --- |
+| `id` | string |
+| `tags` | 陣列 of string |
 
 ### thirdauth.Provider
 
@@ -4229,10 +4261,12 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `autoBanSeconds` | integer |
 | `enable` | boolean |
 | `lanCidrs` | 陣列 of string |
+| `logRequestHeaders` | 陣列 of string |
 | `oauthCallbackBase` | string |
 | `oauthProviders` | 陣列 of `thirdauth.Provider` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `realIPFrom` | 陣列 of string |
 | `realIPHeaders` | 陣列 of string |
 | `realPortHeader` | string |
@@ -4646,6 +4680,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `authUsers` | 陣列 of `webservice.AuthUser` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `selfServicePassword` | boolean |
 | `sites` | 陣列 of `webservice.SiteSharedUsers` |
 | `ssoDomain` | string |
@@ -4658,6 +4693,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `authUsers` | 陣列 of `webservice.AuthUser` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `selfServicePassword` | boolean |
 | `sites` | 陣列 of `webservice.UserSite` |
 | `ssoDomains` | 陣列 of string |

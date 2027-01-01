@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -74,9 +73,15 @@ type instRuntime struct {
 	serveRules []ServeRule
 	serve      serveState
 	// serviceGen 的作用同 serveGen，用于 Services；services、retired 与 serviceState 由 serveMu 保护
-	serviceGen   atomic.Int64
-	services     []Service
-	retired      []string
+	serviceGen atomic.Int64
+	services   []Service
+	retired    []string
+	// deletes 为待删除定义的 Service，claims 为用户确认接管定义的 Service，apiClient 为同步定义使用的 OAuth 凭据，由 serveMu 保护
+	deletes []string
+	// managed 为由本实例管理的定义，更新时整个替换，由 serveMu 保护
+	managed      map[string]managedDefinition
+	claims       map[string]bool
+	apiClient    apiCredentials
 	serviceState serviceApplyState
 }
 
@@ -245,7 +250,9 @@ func (m *Module) signature(in *Instance) string {
 	// 自动放行只影响防火墙，切换开关不重启 tailscaled
 	v.Group, v.Remark, v.AutoFirewall = "", "", false
 	// Serve / Funnel 规则与 Services 通过命令热应用，修改不重启 tailscaled
-	v.Serves, v.Services, v.RetiredServices = nil, nil, nil
+	v.Serves, v.Services, v.RetiredServices, v.DeletedServices, v.ManagedDefinitions = nil, nil, nil, nil, nil
+	// OAuth 凭据只用于调用管理接口
+	v.APIClientID, v.APIClientSecret = "", ""
 	b, _ := json.Marshal(struct {
 		Instance
 		TailscaledPath string
@@ -271,8 +278,12 @@ func (m *Module) syncLocked(force func(key string) bool) {
 		}
 		rt := m.runs[in.Key]
 		if rt != nil && !force(in.Key) && rt.sig == sig && rt.conflict == conflict {
-			// 运行参数未变，只同步分组、备注等展示字段与防火墙放行
+			// 运行参数未变，只同步分组、备注等展示字段与防火墙放行；OAuth 凭据有变化时重新同步 Service 定义
+			credsChanged := rt.inst.apiCredentials() != in.apiCredentials()
 			rt.inst = *in
+			if credsChanged {
+				m.kickServicesLocked(in.Key)
+			}
 			if sig != "" && conflict == "" {
 				m.syncFirewallLocked(in)
 			}
@@ -321,7 +332,7 @@ func (m *Module) runInstanceLocked(in *Instance, sig, conflict string) {
 	rt = &instRuntime{daemon: proc.New(m.logs.Logger(daemonSource(in.Name)).With(logbuf.Fields{logbuf.FieldObj: in.Key})), sig: sig, conflict: conflict, inst: *in}
 	rt.serveCtx, rt.serveStop = context.WithCancel(context.Background())
 	rt.serveRules = append([]ServeRule(nil), in.Serves...)
-	rt.services, rt.retired = slices.Clone(in.Services), slices.Clone(in.RetiredServices)
+	rt.setPending(in)
 	m.runs[in.Key] = rt
 	if sig == "" {
 		m.fw.Want(in.Key, nil, nil)
@@ -379,7 +390,7 @@ func (m *Module) runInstanceLocked(in *Instance, sig, conflict string) {
 		// 登录完成后应用 Serve / Funnel 规则与 Services
 		if ctx.Err() == nil && rt.getErr() == "" {
 			rt.runServe(rt.serveCtx, log, cli, inst.CLIArgs(dir), rt.serveGen.Add(1), false)
-			rt.runServices(rt.serveCtx, log, cli, inst.CLIArgs(dir), rt.serviceGen.Add(1), m.forgetRetired(inst.Key, rt))
+			rt.runServices(rt.serveCtx, log, cli, inst.CLIArgs(dir), m.httpClient(), rt.serviceGen.Add(1), inst.Key, m.pendingDone(inst.Key, rt))
 		}
 	}()
 }
@@ -695,6 +706,7 @@ type InstanceView struct {
 func (m *Module) instanceView(in *Instance) InstanceView {
 	v := InstanceView{Instance: *in, DefaultStateDir: in.defaultStateDir(m.store.Dir())}
 	v.AuthKey = crud.Mask(v.AuthKey)
+	v.APIClientSecret = crud.Mask(v.APIClientSecret)
 	if v.AdvertiseRoutes == nil {
 		v.AdvertiseRoutes = []string{}
 	}
@@ -746,22 +758,27 @@ func (m *Module) Routes(r module.Router) {
 		},
 		Merge: func(old, updated *Instance) {
 			crud.KeepSecret(old.AuthKey, &updated.AuthKey)
+			crud.KeepSecret(old.APIClientSecret, &updated.APIClientSecret)
 			// 是否沿用旧版默认状态目录由服务端维护
 			updated.LegacyStateDir = old.LegacyStateDir
 			// 规则通过专门的接口维护，实例表单不带规则，保存时沿用原有的
 			updated.Serves = old.Serves
 			updated.Services, updated.RetiredServices = old.Services, old.RetiredServices
+			updated.DeletedServices, updated.ManagedDefinitions = old.DeletedServices, old.ManagedDefinitions
 		},
 		Copy: func(src, dst *Instance) {
 			crud.KeepSecret(src.AuthKey, &dst.AuthKey)
+			crud.KeepSecret(src.APIClientSecret, &dst.APIClientSecret)
 			// 副本使用自己的默认状态目录，不与模板共用节点身份
 			dst.LegacyStateDir = false
 			// 副本不带规则：同样的端口与路径会与模板抢占 tailnet 上的同一个入口
 			dst.Serves = nil
-			dst.Services, dst.RetiredServices = nil, nil
+			dst.Services, dst.RetiredServices, dst.DeletedServices, dst.ManagedDefinitions = nil, nil, nil, nil
 		},
-		View:    func(in *Instance) any { return m.instanceView(in) },
-		Secrets: func(in *Instance) map[string]string { return map[string]string{"authKey": in.AuthKey} },
+		View: func(in *Instance) any { return m.instanceView(in) },
+		Secrets: func(in *Instance) map[string]string {
+			return map[string]string{"authKey": in.AuthKey, "apiClientSecret": in.APIClientSecret}
+		},
 		Changed: m.applyLocked,
 		Removed: m.removeLocked,
 	}

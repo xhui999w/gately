@@ -193,6 +193,15 @@
           <el-form-item v-else :label="t('tailscale.socket')">
             <el-input v-model="editing.socket" :placeholder="t('tailscale.socketPlaceholder')" class="mono" />
           </el-form-item>
+
+          <el-divider content-position="left">{{ t('tailscale.svcApiCredentials') }}</el-divider>
+          <div class="form-help api-help">{{ t('tailscale.svcApiCredentialsHelp') }}</div>
+          <el-form-item label="Client ID">
+            <el-input v-model="editing.apiClientId" class="mono" autocomplete="off" data-testid="ts-api-client-id" />
+          </el-form-item>
+          <el-form-item label="Client Secret">
+            <SecretInput v-model="editing.apiClientSecret" placeholder="tskey-client-…" :reveal="secretOf(secretKey && `/api/tailscale/instances/${secretKey}/secrets`, 'apiClientSecret')" data-testid="ts-api-client-secret" />
+          </el-form-item>
         </div>
       </el-form>
       <template #footer>
@@ -259,6 +268,9 @@ interface Instance {
   userspace: boolean
   socks5: string
   authKey: string
+  // apiClientId、apiClientSecret 为 Tailscale OAuth 客户端凭据，用于自动创建 Service 定义
+  apiClientId: string
+  apiClientSecret: string
   hostname: string
   loginServer: string
   advertiseRoutes: string[] | null
@@ -436,7 +448,7 @@ const editing = ref<Instance>(emptyInstance())
 // 高级设置：附加参数、状态目录、控制套接字、守护进程参数与环境变量，与默认值不同时计数并自动展开
 const adv = useAdvancedFields(() => {
   const e = editing.value
-  return [e.extraUpArgs?.trim(), e.manageDaemon && e.stateDir?.trim(), e.socket?.trim(), e.manageDaemon && e.daemonExtraArgs?.trim(), e.manageDaemon && e.daemonEnv?.trim()]
+  return [e.apiClientId?.trim(), e.apiClientSecret?.trim(), e.extraUpArgs?.trim(), e.manageDaemon && e.stateDir?.trim(), e.socket?.trim(), e.manageDaemon && e.daemonExtraArgs?.trim(), e.manageDaemon && e.daemonEnv?.trim()]
 })
 // 卡片操作：重启、编辑、复制、删除；只读账号只能查看
 const { actionsOf } = useInstanceActions<InstanceView>({ module: 'tailscale', restart, edit: openEditor, remove, confirmDelete: t('tailscale.confirmDelete') })
@@ -468,6 +480,8 @@ function emptyInstance(): Instance {
     userspace: true,
     socks5: '',
     authKey: '',
+    apiClientId: '',
+    apiClientSecret: '',
     hostname: '',
     loginServer: '',
     advertiseRoutes: [],
@@ -630,6 +644,9 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   gap: var(--g-space-2);
+}
+.api-help {
+  margin-bottom: var(--g-space-4);
 }
 .socks-warn {
   margin-top: var(--g-space-2);

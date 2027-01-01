@@ -221,6 +221,9 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | Salvar e aplicar as regras de Serve / Funnel de uma instância |
 | GET | `/api/tailscale/instances/{key}/services` | `tailscale:read` | Ver os Tailscale Services hospedados por uma instância e seu estado |
 | PUT | `/api/tailscale/instances/{key}/services` | `tailscale:write` | Salvar e aplicar os Tailscale Services hospedados por uma instância |
+| POST | `/api/tailscale/instances/{key}/services/sync` | `tailscale:write` | Sincronizar novamente agora as definições de Services, incluindo as que não puderam ser excluídas |
+| POST | `/api/tailscale/instances/{key}/services/{name}/claim` | `tailscale:write` | Assumir uma definição de Service existente com o mesmo nome; depois disso a instância a atualiza e a exclui junto com o Service |
+| POST | `/api/tailscale/instances/{key}/services/{name}/keep-definition` | `tailscale:write` | Desistir de excluir uma definição de Service e mantê-la na tailnet |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Ler as configurações do programa Tailscale |
 | PUT | `/api/tailscale/settings` | Somente sessão de login | Salvar as configurações do programa Tailscale |
 | GET | `/api/tailscale/install` | `tailscale:read` | Ver as informações de instalação e o progresso de um programa gerenciado |
@@ -1161,8 +1164,8 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | DELETE | `/api/uptime/logs/debug` | `uptime:write` | Encerrar a depuração temporária dos logs do módulo |
 | DELETE | `/api/uptime/logs` | `uptime:write` | Limpar logs de execução do módulo |
 | GET | `/api/uptime/monitors` | `uptime:read` | Listar Destinos do monitoramento de disponibilidade |
-| POST | `/api/uptime/monitors` | `uptime:write` | Adicionar Destinos do monitoramento de disponibilidade |
-| POST | `/api/uptime/monitors/{key}/copy` | `uptime:write` | Duplicar Destinos do monitoramento de disponibilidade |
+| POST | `/api/uptime/monitors` | Somente sessão de login | Adicionar Destinos do monitoramento de disponibilidade |
+| POST | `/api/uptime/monitors/{key}/copy` | Somente sessão de login | Duplicar Destinos do monitoramento de disponibilidade |
 | PUT | `/api/uptime/monitors/{key}` | `uptime:write` | Modificar Destinos do monitoramento de disponibilidade |
 | DELETE | `/api/uptime/monitors/{key}` | `uptime:write` | Excluir Destinos do monitoramento de disponibilidade |
 | PUT | `/api/uptime/monitors/{key}/enable` | `uptime:write` | Ativar ou desativar Destinos do monitoramento de disponibilidade |
@@ -2954,6 +2957,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `keyPem` | string |
 | `keyUrl` | string |
 | `mapping` | `ssl.Mapping` |
+| `name` | string |
 | `remark` | string |
 | `source` | string |
 | `updatedAt` | Hora (RFC 3339) |
@@ -3099,10 +3103,13 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Array de string |
 | `advertiseTags` | Array de string |
+| `apiClientId` | string |
+| `apiClientSecret` | string |
 | `authKey` | string |
 | `autoFirewall` | boolean |
 | `daemonEnv` | string |
 | `daemonExtraArgs` | string |
+| `deletedServices` | Array de string |
 | `enable` | boolean |
 | `extraUpArgs` | string |
 | `group` | string |
@@ -3111,6 +3118,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `legacyStateDir` | boolean |
 | `loginServer` | string |
 | `manageDaemon` | boolean |
+| `managedDefinitions` | Mapa de `tailscale.managedDefinition` |
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
@@ -3141,6 +3149,13 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `rxBytes` | integer |
 | `tags` | Array de string |
 | `txBytes` | integer |
+
+### tailscale.PendingDefinition
+
+| Campo | Tipo |
+| --- | --- |
+| `error` | string |
+| `name` | string |
 
 ### tailscale.ServeApplied
 
@@ -3202,6 +3217,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `id` | string |
 | `name` | string |
 | `remark` | string |
+| `tags` | Array de string |
 
 ### tailscale.ServiceEndpoint
 
@@ -3227,25 +3243,34 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 
 | Campo | Tipo |
 | --- | --- |
+| `definition` | string |
+| `definitionError` | string |
+| `definitionMismatch` | boolean |
 | `enable` | boolean |
 | `endpoints` | Array de `tailscale.ServiceEndpointView` |
 | `error` | string |
+| `externalTags` | Array de string |
 | `id` | string |
 | `ips` | Array de string |
 | `name` | string |
 | `remark` | string |
 | `state` | string |
+| `tags` | Array de string |
 
 ### tailscale.ServicesView
 
 | Campo | Tipo |
 | --- | --- |
+| `autoDefine` | boolean |
 | `busy` | boolean |
+| `definitionError` | string |
 | `error` | string |
 | `foreign` | Array de string |
 | `httpsReady` | boolean |
+| `pendingDefinitions` | Array de `tailscale.PendingDefinition` |
 | `running` | boolean |
 | `services` | Array de `tailscale.ServiceView` |
+| `tagSuggestions` | Array de string |
 | `tagged` | boolean |
 
 ### tailscale.Settings
@@ -3281,6 +3306,13 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `self` | `tailscale.PeerView` |
 | `tailnet` | string |
 | `version` | string |
+
+### tailscale.managedDefinition
+
+| Campo | Tipo |
+| --- | --- |
+| `id` | string |
+| `tags` | Array de string |
 
 ### thirdauth.Provider
 
@@ -4229,10 +4261,12 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `autoBanSeconds` | integer |
 | `enable` | boolean |
 | `lanCidrs` | Array de string |
+| `logRequestHeaders` | Array de string |
 | `oauthCallbackBase` | string |
 | `oauthProviders` | Array de `thirdauth.Provider` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `realIPFrom` | Array de string |
 | `realIPHeaders` | Array de string |
 | `realPortHeader` | string |
@@ -4646,6 +4680,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `authUsers` | Array de `webservice.AuthUser` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `selfServicePassword` | boolean |
 | `sites` | Array de `webservice.SiteSharedUsers` |
 | `ssoDomain` | string |
@@ -4658,6 +4693,7 @@ Curingas: `*:read` significa somente leitura em todos os módulos; `*:write` ou 
 | `authUsers` | Array de `webservice.AuthUser` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `selfServicePassword` | boolean |
 | `sites` | Array de `webservice.UserSite` |
 | `ssoDomains` | Array de string |

@@ -320,11 +320,17 @@
   "panelHelp": "站点根路径输出所选面板的导航页，访问控制与认证设置照常生效；面板的修改保存后立即生效。",
   "passkeyLogin": "Passkey 登录",
   "passkeyLoginHelp": "开启后，共享用户可在开启“使用共享用户”的站点访问 {site}，或在 OIDC 签发者域名访问 {oidc}，验证用户名、密码（及动态验证码）后注册 Passkey，之后在登录页用指纹、面容或 PIN 直接登录，无需密码与动态验证码。配置了单点登录域时，Passkey 在该域下各站点通用，否则只在注册时的域名有效；需要 HTTPS（或 localhost）并通过域名访问，IP 地址不可用。Passkey 只保存公钥，管理员可在用户编辑中删除",
+  "passkeyOnly": "仅 Passkey 登录",
+  "passkeyOnlyHelp": "共享用户不能再用密码登录：登录页不显示密码框，基本认证（脚本、WebDAV 等客户端）与自助修改密码也不再接受共享用户的密码。每个域名（配置了单点登录域时为该域）的第一个 Passkey 仍凭用户名、密码（及动态验证码）注册，此后添加或删除都要先用 Passkey 验证。已登录的会话、站点用户与第三方登录不受影响",
   "textVarsHelp": "固定文本站点的内容与响应头、反向代理的请求头可以使用 {'{host}'} {'{port}'} {'{path}'} {'{args}'} {'{ClientIP}'} {'{1}'}（通配域名 * 匹配的部分）、{'{STUN_规则名_PORT}'} 等变量，写法同重定向变量",
   "headerVarsHelp": "发往后端的请求头的值可以使用 {'{host}'}、{'{1}'}（站点域名 * 匹配的部分）、{'{path}'}、{'{ClientIP}'}、{'{STUN_规则名_PORT}'} 等变量，按每次请求展开；例如 X-Tenant: {'{1}'}",
   "siteActionOff": "站点已停用",
   "siteActionStopped": "监听未运行",
   "listenerCountryHelp": "连接建立时（TLS 握手之前）按来源国家断开，先于所有站点与入侵防护：被拒绝的访客不会触发握手失败、路径探测等封禁规则。经 CDN 按请求头传访客地址时，CDN 节点的连接放行，在请求阶段按访客地址返回 403。",
   "listenerCountryProxyNote": "已开启接收 PROXY 协议：经 PROXY 协议接入的连接在读到请求后按真实地址判断并返回 403。",
-  "listenerCountryTag": "国家过滤 {codes}"
+  "listenerCountryTag": "国家过滤 {codes}",
+  "logHeadersDivider": "访问日志",
+  "logRequestHeaders": "附加请求头",
+  "logRequestHeadersPlaceholder": "默认不额外记录，可选择或输入自定义头名",
+  "logRequestHeadersHelp": "开启站点访问日志时，把这些请求头的值一并写入结构化字段 req.<小写头名>（如 req.x-client-id），便于链路追踪、设备标识与风控检索；可在日志详情中查看并按字段过滤。禁止记录 Authorization、Cookie、Sec-WebSocket-Protocol 等可能包含凭据的请求头。"
 }

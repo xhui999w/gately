@@ -12,7 +12,7 @@
         <div class="g-card-body">
           <div class="notice">{{ t('web.sharedUsersHelp') }}</div>
           <SharedUsers v-model="form.authUsers" />
-          <el-form :model="form" label-width="130px" :label-position="labelPosition" class="sub-form" @submit.prevent>
+          <el-form :model="form" label-width="130px" :label-position="labelPosition" :disabled="isReadonly" class="sub-form" @submit.prevent>
             <el-form-item :label="t('web.ssoDomain')">
               <ListInput v-model="form.ssoDomains" :split="splitCommasOrSpaces" separator=", " class="w-420 mono" placeholder="example.com, example.org" data-test="sso-domains" />
               <div class="form-help">{{ t('web.ssoDomainHelp') }}</div>
@@ -22,8 +22,16 @@
               <div class="form-help">{{ t('web.selfServicePasswordHelp', { site: '/__gately_auth/password', oidc: '/__gately_oidc/password' }) }}</div>
             </el-form-item>
             <el-form-item :label="t('web.passkeyLogin')">
-              <el-switch v-model="form.passkeyLogin" />
+              <el-switch v-model="form.passkeyLogin" data-test="passkey-login" @change="onPasskeyLogin" />
               <div class="form-help">{{ t('web.passkeyLoginHelp', { site: '/__gately_auth/passkey', oidc: '/__gately_oidc/passkey' }) }}</div>
+            </el-form-item>
+            <!-- 依赖 Passkey 登录：未开启时不显示，关闭 Passkey 登录时一并关闭 -->
+            <el-form-item v-if="form.passkeyLogin" :label="t('web.passkeyOnly')">
+              <el-switch v-model="form.passkeyOnly" data-test="passkey-only" />
+              <div class="form-help">{{ t('web.passkeyOnlyHelp') }}</div>
+              <el-alert v-if="form.passkeyOnly && passkeyWarnings.length" type="warning" :closable="false" show-icon class="only-warn" data-test="passkey-only-warn">
+                <div v-for="w in passkeyWarnings" :key="w">{{ w }}</div>
+              </el-alert>
             </el-form-item>
           </el-form>
         </div>
@@ -37,8 +45,8 @@
           <div class="notice">{{ t('webUsers.sites.help') }}</div>
           <div v-if="sites.length" class="toolbar g-sticky-bar">
             <el-input v-model="keyword" clearable :prefix-icon="Search" :placeholder="t('webUsers.sites.search')" class="w-260" />
-            <el-button size="small" :disabled="!selectable.length" @click="setVisible(true)">{{ t('webUsers.sites.checkVisible') }}</el-button>
-            <el-button size="small" :disabled="!selectable.length" @click="setVisible(false)">{{ t('webUsers.sites.uncheckVisible') }}</el-button>
+            <el-button v-if="!isReadonly" size="small" :disabled="!selectable.length" @click="setVisible(true)">{{ t('webUsers.sites.checkVisible') }}</el-button>
+            <el-button v-if="!isReadonly" size="small" :disabled="!selectable.length" @click="setVisible(false)">{{ t('webUsers.sites.uncheckVisible') }}</el-button>
             <el-button size="small" :icon="allFolded ? ChevronsUpDown : ChevronsDownUp" @click="foldAll(!allFolded)">
               {{ allFolded ? t('common.expandAll') : t('common.collapseAll') }}
             </el-button>
@@ -64,7 +72,7 @@
                 @toggle="fold.setCollapsed(`${g.listener}/${sec.name}`, !fold.isCollapsed(`${g.listener}/${sec.name}`))"
               />
             <div v-for="s in isFolded(`${g.listener}/${sec.name}`) && sec.grouped ? [] : sec.items" :key="s.site" class="site-row" :class="{ 'is-grouped': sec.grouped }">
-              <el-checkbox v-model="checked[keyOf(s)]" :disabled="lockReason(s) !== ''">
+              <el-checkbox v-model="checked[keyOf(s)]" :disabled="isReadonly || lockReason(s) !== ''">
                 <span class="site-name">{{ siteName(s) }}</span>
               </el-checkbox>
               <span class="site-domains mono">{{ s.domains?.join(', ') }}</span>
@@ -96,7 +104,7 @@
         </div>
         <div class="g-card-body look-row">
           <span>{{ t('loginPage.current') }}<b>{{ t(`loginPage.styles.${lookStyle || LOGIN_STYLE_DEFAULT}`) }}</b></span>
-          <el-button size="small" type="primary" plain data-test="edit-login-page" @click="lookVisible = true">{{ t('loginPage.edit') }}</el-button>
+          <el-button v-if="!isReadonly" size="small" type="primary" plain data-test="edit-login-page" @click="lookVisible = true">{{ t('loginPage.edit') }}</el-button>
         </div>
       </div>
       <LoginPageEditor v-if="lookVisible" v-model="lookVisible" @saved="(s) => (lookStyle = s)" @closed="lookVisible = false" />
@@ -107,13 +115,13 @@
         </div>
         <div class="g-card-body">
           <div class="notice">{{ t('web.oidcIntro') }}</div>
-          <el-form :model="form" label-width="130px" :label-position="labelPosition" @submit.prevent>
+          <el-form :model="form" label-width="130px" :label-position="labelPosition" :disabled="isReadonly" @submit.prevent>
             <OIDCProvider v-model="form.oidc" />
           </el-form>
         </div>
       </div>
 
-      <SaveBar :dirty="dirty" :saving="saving" @save="save" @reset="reset" />
+      <SaveBar v-if="!isReadonly" :dirty="dirty" :saving="saving" @save="save" @reset="reset" />
     </template>
   </div>
 </template>
@@ -125,6 +133,7 @@ import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Globe, KeyRound, Palette, Search, SearchX, UserCog, UsersRound } from 'lucide-vue-next'
 import { api } from '../api'
+import { isReadonly } from '../nav'
 import PageHeader from '../components/PageHeader.vue'
 import GroupHeader from '../components/GroupHeader.vue'
 import { useCollapsed } from '../composables/useCollapsed'
@@ -139,6 +148,7 @@ import LoginPageEditor from '../components/LoginPageEditor.vue'
 import { getLoginPage, LOGIN_STYLE_DEFAULT } from '../loginPage'
 import { useFormLayout } from '../composables/useIsMobile'
 import { type AuthUser, fromAPI, toAPI } from '../sharedUsers'
+import { passkeySupported, usersWithoutPasskey } from '../passkeyOnly'
 import { oidcFromAPI, oidcToAPI, type OIDCSettings } from '../oidc'
 
 // 认证用户页面：集中管理 Web 服务的共享用户、单点登录、自助改密与 OIDC 身份提供方，
@@ -173,6 +183,7 @@ interface UsersReply {
   ssoDomains: string[] | null
   selfServicePassword: boolean
   passkeyLogin: boolean
+  passkeyOnly: boolean
   oidc: Partial<OIDCSettings> | null
   sites: UserSite[] | null
 }
@@ -182,6 +193,7 @@ interface UsersForm {
   ssoDomains: string[]
   selfServicePassword: boolean
   passkeyLogin: boolean
+  passkeyOnly: boolean
   oidc: OIDCSettings
 }
 
@@ -297,8 +309,26 @@ function snapshot(): string {
     return ''
   }
   const f = form.value
-  return JSON.stringify({ users: toAPI(f.authUsers), sso: f.ssoDomains, self: f.selfServicePassword, passkey: f.passkeyLogin, oidc: oidcToAPI(f.oidc), sites: changedSites() })
+  return JSON.stringify({ users: toAPI(f.authUsers), sso: f.ssoDomains, self: f.selfServicePassword, passkey: f.passkeyLogin, passkeyOnly: f.passkeyOnly, oidc: oidcToAPI(f.oidc), sites: changedSites() })
 }
+
+// onPasskeyLogin 关闭 Passkey 登录时一并关闭仅 Passkey 登录，否则后端会拒绝保存
+function onPasskeyLogin() {
+  if (form.value && !form.value.passkeyLogin) {
+    form.value.passkeyOnly = false
+  }
+}
+
+// passkeyWarnings 为开启仅 Passkey 登录后需要留意的内容：还没有 Passkey 的用户，以及共享用户将无法登录的站点（按当前勾选状态）
+const passkeyWarnings = computed(() => {
+  const sep = t('webUsers.sites.sep')
+  const users = usersWithoutPasskey(form.value?.authUsers ?? [])
+  const blocked = sites.value.filter((s) => !s.forwardAuth && checked.value[keyOf(s)] && !passkeySupported(s))
+  return [
+    ...(users.length ? [t('webUsers.passkeyOnly.noPasskey', { users: users.join(sep) })] : []),
+    ...(blocked.length ? [t('webUsers.passkeyOnly.unsupported', { sites: blocked.map((s) => `${siteName(s)} (:${s.port})`).join(sep) })] : []),
+  ]
+})
 
 const dirty = computed(() => !!form.value && snapshot() !== savedJSON.value)
 
@@ -309,6 +339,7 @@ function apply(r: UsersReply) {
     ssoDomains: r.ssoDomains ?? [],
     selfServicePassword: !!r.selfServicePassword,
     passkeyLogin: !!r.passkeyLogin,
+    passkeyOnly: !!r.passkeyOnly,
     oidc: oidcFromAPI(r.oidc),
   }
   sites.value = r.sites ?? []
@@ -350,9 +381,22 @@ async function save() {
       return
     }
   }
+  // 首次开启仅 Passkey 登录且有用户或站点受影响时，先列出请用户确认
+  if (f.passkeyOnly && !lastReply?.passkeyOnly && passkeyWarnings.value.length) {
+    try {
+      await ElMessageBox.confirm(passkeyWarnings.value.join('\n\n'), t('webUsers.passkeyOnly.confirmTitle'), {
+        type: 'warning',
+        customStyle: { whiteSpace: 'pre-line' },
+        confirmButtonText: t('webUsers.passkeyOnly.confirmOk'),
+        cancelButtonText: t('common.cancel'),
+      })
+    } catch {
+      return
+    }
+  }
   saving.value = true
   try {
-    const body = { authUsers: toAPI(f.authUsers), ssoDomains: f.ssoDomains, selfServicePassword: f.selfServicePassword, passkeyLogin: f.passkeyLogin, oidc: oidcToAPI(f.oidc), sites: changedSites() }
+    const body = { authUsers: toAPI(f.authUsers), ssoDomains: f.ssoDomains, selfServicePassword: f.selfServicePassword, passkeyLogin: f.passkeyLogin, passkeyOnly: f.passkeyOnly, oidc: oidcToAPI(f.oidc), sites: changedSites() }
     apply(await api.put<UsersReply>('/api/webservice/users', body))
     ElMessage.success(t('common.saved'))
   } catch (e) {
@@ -412,6 +456,11 @@ onMounted(() => {
 }
 .sub-form {
   margin-top: var(--g-space-6);
+}
+.only-warn {
+  margin-top: var(--g-space-3);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 .toolbar {
   display: flex;

@@ -320,11 +320,17 @@
   "panelHelp": "La ruta raíz del sitio muestra el panel elegido. El control de acceso y la autenticación se aplican como siempre; los cambios del panel surten efecto al guardarlos.",
   "passkeyLogin": "Inicio de sesión con Passkey",
   "passkeyLoginHelp": "Al activarlo, los usuarios compartidos pueden abrir {site} en los sitios que usan usuarios compartidos (o {oidc} en el dominio emisor de OIDC), verificar su usuario, contraseña (y código de verificación) y registrar una Passkey. Después podrán iniciar sesión desde la página de acceso con huella, rostro o PIN, sin contraseña ni código. Con un dominio de inicio de sesión único, la Passkey sirve en todos los sitios de ese dominio; si no, solo en el dominio donde se registró. Requiere HTTPS (o localhost) y acceso por nombre de dominio; no se admiten direcciones IP. Solo se guarda la clave pública y los administradores pueden eliminar Passkeys en la edición del usuario",
+  "passkeyOnly": "Solo Passkey",
+  "passkeyOnlyHelp": "Los usuarios compartidos ya no pueden iniciar sesión con contraseña: la página de acceso no muestra el campo de contraseña, y la autenticación básica (scripts, clientes WebDAV, etc.) y el cambio de contraseña por el usuario dejan de aceptar sus contraseñas. La primera Passkey de cada dominio (o del dominio de inicio de sesión único, si está configurado) se sigue registrando con usuario, contraseña (y código de verificación); después, añadir o eliminar una exige verificarse con una Passkey. No afecta a las sesiones abiertas, los usuarios del sitio ni el acceso con terceros",
   "textVarsHelp": "El contenido y las cabeceras de respuesta del texto fijo, y las cabeceras de petición del proxy inverso, admiten {'{host}'} {'{port}'} {'{path}'} {'{args}'} {'{ClientIP}'}, {'{1}'} (parte que cubre * en el dominio del sitio), {'{STUN_规则名_PORT}'} y el resto de variables de redirección",
   "headerVarsHelp": "Los valores de las cabeceras de petición (al backend) admiten {'{host}'}, {'{1}'} (parte que cubre * en el dominio del sitio), {'{path}'}, {'{ClientIP}'}, {'{STUN_规则名_PORT}'}, etc., que se sustituyen en cada petición; por ejemplo X-Tenant: {'{1}'}",
   "siteActionOff": "sitio desactivado",
   "siteActionStopped": "escucha detenida",
   "listenerCountryHelp": "Cierra las conexiones según el país de origen en cuanto se aceptan, antes del handshake TLS, por delante de todos los sitios y de la prevención de intrusiones: los visitantes rechazados no activan reglas de bloqueo como fallos de handshake o sondeo de rutas. Si un CDN envía la dirección del visitante en una cabecera, las conexiones del CDN pasan y la dirección del visitante se comprueba en cada petición, respondiendo 403.",
   "listenerCountryProxyNote": "El protocolo PROXY está activado: las conexiones con cabecera PROXY se comprueban por su dirección real tras leer la petición, respondiendo 403.",
-  "listenerCountryTag": "Filtro de países {codes}"
+  "listenerCountryTag": "Filtro de países {codes}",
+  "logHeadersDivider": "Registro de acceso",
+  "logRequestHeaders": "Encabezados de solicitud adicionales",
+  "logRequestHeadersPlaceholder": "Ninguno por defecto; elige o escribe nombres personalizados",
+  "logRequestHeadersHelp": "Con el registro de acceso del sitio activado, guarda también estos encabezados como campos estructurados req.<nombre-en-minúsculas> (p. ej. req.x-client-id) para trazabilidad, identificación de dispositivos y auditoría de riesgos; pueden verse y filtrarse en el detalle del registro. Se rechazan encabezados con credenciales como Authorization, Cookie o Sec-WebSocket-Protocol."
 }

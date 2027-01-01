@@ -221,6 +221,9 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | Сохранить и применить правила Serve / Funnel экземпляра |
 | GET | `/api/tailscale/instances/{key}/services` | `tailscale:read` | Показать Tailscale Services, публикуемые экземпляром, и их состояние |
 | PUT | `/api/tailscale/instances/{key}/services` | `tailscale:write` | Сохранить и применить Tailscale Services, публикуемые экземпляром |
+| POST | `/api/tailscale/instances/{key}/services/sync` | `tailscale:write` | Повторно синхронизировать определения Service сейчас, включая те, что не удалось удалить |
+| POST | `/api/tailscale/instances/{key}/services/{name}/claim` | `tailscale:write` | Взять под управление существующее одноимённое определение Service; затем экземпляр обновляет его и удаляет вместе с Service |
+| POST | `/api/tailscale/instances/{key}/services/{name}/keep-definition` | `tailscale:write` | Отказаться от удаления определения Service и оставить его в tailnet |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Получить настройки программы Tailscale |
 | PUT | `/api/tailscale/settings` | Только сессия входа | Сохранить настройки программы Tailscale |
 | GET | `/api/tailscale/install` | `tailscale:read` | Просмотр сведений об установке и хода установки управляемой программы |
@@ -1161,8 +1164,8 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | DELETE | `/api/uptime/logs/debug` | `uptime:write` | Завершить временную отладку журналов модуля |
 | DELETE | `/api/uptime/logs` | `uptime:write` | Очистить журнал работы модуля |
 | GET | `/api/uptime/monitors` | `uptime:read` | Список: Цели мониторинга доступности |
-| POST | `/api/uptime/monitors` | `uptime:write` | Добавить: Цели мониторинга доступности |
-| POST | `/api/uptime/monitors/{key}/copy` | `uptime:write` | Дублировать: Цели мониторинга доступности |
+| POST | `/api/uptime/monitors` | Только сессия входа | Добавить: Цели мониторинга доступности |
+| POST | `/api/uptime/monitors/{key}/copy` | Только сессия входа | Дублировать: Цели мониторинга доступности |
 | PUT | `/api/uptime/monitors/{key}` | `uptime:write` | Изменить: Цели мониторинга доступности |
 | DELETE | `/api/uptime/monitors/{key}` | `uptime:write` | Удалить: Цели мониторинга доступности |
 | PUT | `/api/uptime/monitors/{key}/enable` | `uptime:write` | Включить или отключить: Цели мониторинга доступности |
@@ -2954,6 +2957,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `keyPem` | string |
 | `keyUrl` | string |
 | `mapping` | `ssl.Mapping` |
+| `name` | string |
 | `remark` | string |
 | `source` | string |
 | `updatedAt` | Время (RFC 3339) |
@@ -3099,10 +3103,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Массив из string |
 | `advertiseTags` | Массив из string |
+| `apiClientId` | string |
+| `apiClientSecret` | string |
 | `authKey` | string |
 | `autoFirewall` | boolean |
 | `daemonEnv` | string |
 | `daemonExtraArgs` | string |
+| `deletedServices` | Массив из string |
 | `enable` | boolean |
 | `extraUpArgs` | string |
 | `group` | string |
@@ -3111,6 +3118,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `legacyStateDir` | boolean |
 | `loginServer` | string |
 | `manageDaemon` | boolean |
+| `managedDefinitions` | Словарь из `tailscale.managedDefinition` |
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
@@ -3141,6 +3149,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `rxBytes` | integer |
 | `tags` | Массив из string |
 | `txBytes` | integer |
+
+### tailscale.PendingDefinition
+
+| Поле | Тип |
+| --- | --- |
+| `error` | string |
+| `name` | string |
 
 ### tailscale.ServeApplied
 
@@ -3202,6 +3217,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `id` | string |
 | `name` | string |
 | `remark` | string |
+| `tags` | Массив из string |
 
 ### tailscale.ServiceEndpoint
 
@@ -3227,25 +3243,34 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 
 | Поле | Тип |
 | --- | --- |
+| `definition` | string |
+| `definitionError` | string |
+| `definitionMismatch` | boolean |
 | `enable` | boolean |
 | `endpoints` | Массив из `tailscale.ServiceEndpointView` |
 | `error` | string |
+| `externalTags` | Массив из string |
 | `id` | string |
 | `ips` | Массив из string |
 | `name` | string |
 | `remark` | string |
 | `state` | string |
+| `tags` | Массив из string |
 
 ### tailscale.ServicesView
 
 | Поле | Тип |
 | --- | --- |
+| `autoDefine` | boolean |
 | `busy` | boolean |
+| `definitionError` | string |
 | `error` | string |
 | `foreign` | Массив из string |
 | `httpsReady` | boolean |
+| `pendingDefinitions` | Массив из `tailscale.PendingDefinition` |
 | `running` | boolean |
 | `services` | Массив из `tailscale.ServiceView` |
+| `tagSuggestions` | Массив из string |
 | `tagged` | boolean |
 
 ### tailscale.Settings
@@ -3281,6 +3306,13 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `self` | `tailscale.PeerView` |
 | `tailnet` | string |
 | `version` | string |
+
+### tailscale.managedDefinition
+
+| Поле | Тип |
+| --- | --- |
+| `id` | string |
+| `tags` | Массив из string |
 
 ### thirdauth.Provider
 
@@ -4229,10 +4261,12 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `autoBanSeconds` | integer |
 | `enable` | boolean |
 | `lanCidrs` | Массив из string |
+| `logRequestHeaders` | Массив из string |
 | `oauthCallbackBase` | string |
 | `oauthProviders` | Массив из `thirdauth.Provider` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `realIPFrom` | Массив из string |
 | `realIPHeaders` | Массив из string |
 | `realPortHeader` | string |
@@ -4646,6 +4680,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `authUsers` | Массив из `webservice.AuthUser` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `selfServicePassword` | boolean |
 | `sites` | Массив из `webservice.SiteSharedUsers` |
 | `ssoDomain` | string |
@@ -4658,6 +4693,7 @@ curl -X POST -H "Authorization: Bearer gtl_xxxx" http://localhost:16680/api/ddns
 | `authUsers` | Массив из `webservice.AuthUser` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `selfServicePassword` | boolean |
 | `sites` | Массив из `webservice.UserSite` |
 | `ssoDomains` | Массив из string |

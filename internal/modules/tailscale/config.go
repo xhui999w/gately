@@ -37,9 +37,13 @@ type Options struct {
 	// Socks5 为用户态网络下的 SOCKS5 代理监听地址，例如 localhost:1055
 	Socks5 string `json:"socks5"`
 	// AuthKey 为认证密钥，留空时需要在状态面板中打开登录链接完成认证
-	AuthKey     string `json:"authKey"`
-	Hostname    string `json:"hostname"`
-	LoginServer string `json:"loginServer"`
+	AuthKey string `json:"authKey"`
+	// APIClientID 与 APIClientSecret 为 Tailscale OAuth 客户端凭据，填写后自动创建、更新与删除 Service 定义；
+	// 只支持官方控制服务器，修改后立即生效，不重启 tailscaled
+	APIClientID     string `json:"apiClientId"`
+	APIClientSecret string `json:"apiClientSecret"`
+	Hostname        string `json:"hostname"`
+	LoginServer     string `json:"loginServer"`
 	// AdvertiseRoutes 是向 tailnet 发布的子网路由（CIDR）
 	AdvertiseRoutes   []string `json:"advertiseRoutes"`
 	AdvertiseExitNode bool     `json:"advertiseExitNode"`
@@ -76,7 +80,11 @@ type Instance struct {
 	Services []Service `json:"services"`
 	// RetiredServices 是已停用或删除、但还没有从 tailscaled 撤销的 Service 名称，撤销成功后移除。由服务端维护
 	RetiredServices []string `json:"retiredServices,omitempty"`
-	Remark          string   `json:"remark"`
+	// DeletedServices 是已删除、但定义还没有从 tailnet 删除的 Service 名称，删除成功后移除。由服务端维护
+	DeletedServices []string `json:"deletedServices,omitempty"`
+	// ManagedDefinitions 是由本实例管理的 Service 定义，key 为 Service 名称。由服务端维护
+	ManagedDefinitions map[string]managedDefinition `json:"managedDefinitions,omitempty"`
+	Remark             string                       `json:"remark"`
 	// LegacyStateDir 表示实例由 0.6.4 及更早版本的单实例配置迁移而来：stateDir 留空时沿用升级前的默认目录
 	// <配置目录>/tailscale，节点身份不变。由服务端维护，修改时保留原值，复制时清除
 	LegacyStateDir bool `json:"legacyStateDir,omitempty"`
@@ -167,8 +175,17 @@ func (in *Instance) Validate() error {
 		return err
 	}
 	// 该字段会用于拼接命令参数，只保留有效的名称
-	in.RetiredServices = slices.DeleteFunc(in.RetiredServices, func(n string) bool { return !serviceNameRe.MatchString(n) })
-	return in.Options.Validate()
+	invalid := func(n string) bool { return !serviceNameRe.MatchString(n) }
+	in.RetiredServices = slices.DeleteFunc(in.RetiredServices, invalid)
+	in.DeletedServices = slices.DeleteFunc(in.DeletedServices, invalid)
+	if err := in.Options.Validate(); err != nil {
+		return err
+	}
+	// 清除凭据后无法再删除定义，不保留记录
+	if in.APIClientID == "" {
+		in.DeletedServices = nil
+	}
+	return nil
 }
 
 // Validate 校验并规范化单个 tailscaled 的参数。
@@ -177,6 +194,8 @@ func (s *Options) Validate() error {
 	s.Socket = strings.TrimSpace(s.Socket)
 	s.Socks5 = strings.TrimSpace(s.Socks5)
 	s.AuthKey = strings.TrimSpace(s.AuthKey)
+	s.APIClientID = strings.TrimSpace(s.APIClientID)
+	s.APIClientSecret = strings.TrimSpace(s.APIClientSecret)
 	s.Hostname = strings.TrimSpace(s.Hostname)
 	s.LoginServer = strings.TrimSpace(s.LoginServer)
 	s.ExtraUpArgs = strings.TrimSpace(s.ExtraUpArgs)
@@ -213,6 +232,13 @@ func (s *Options) Validate() error {
 		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 			return errors.New("控制服务器地址格式应为 https://headscale.example.com")
 		}
+	}
+	if (s.APIClientID == "") != (s.APIClientSecret == "") {
+		return errors.New("Tailscale OAuth Client ID 和 Client Secret 必须同时填写")
+	}
+	// 自建控制服务器没有这个接口，凭据也不能发给与该网络无关的 Tailscale 官方
+	if s.APIClientID != "" && (s.LoginServer != "" || strings.Contains(s.ExtraUpArgs, "--login-server")) {
+		return errors.New("自动创建 Service 定义只支持 Tailscale 官方控制服务器，使用自建控制服务器时请清空 OAuth 凭据")
 	}
 	var routes []string
 	for _, r := range s.AdvertiseRoutes {

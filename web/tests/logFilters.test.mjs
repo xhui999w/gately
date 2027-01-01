@@ -1,7 +1,7 @@
 // 日志筛选状态与查询参数的单元测试
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { advancedCount, carryFilters, clearChip, emptyFilters, filterChips, filterQuery, filtersActive, isPastFixedRange, kindsOf, moduleIdOf, rangeStart, resetFilters } from '../src/logFilters.ts'
+import { FIELDS_MAX, addFieldCond, advancedCount, carryFilters, clearChip, emptyFilters, filterChips, filterQuery, filtersActive, isPastFixedRange, kindsOf, moduleIdOf, rangeStart, resetFilters } from '../src/logFilters.ts'
 
 const web = kindsOf('webservice')
 const plain = kindsOf('ddns')
@@ -86,6 +86,17 @@ test('filterChips 与 clearChip', () => {
   assert.equal(f.q, '')
   // 入口带入的来源不作为用户条件列出
   assert.equal(filterChips({ ...emptyFilters(), source: 'r1' }, plain, { source: 'r1' }).length, 0)
+  // 结构化字段精确匹配 ?field=k:v 与逐项移除
+  const ff = { ...emptyFilters(), fields: ['req.x-client-id:abc', 'req.x-tenant-code:t1'] }
+  assert.equal(filtersActive(ff, web), true)
+  const fq = new URLSearchParams(filterQuery(ff, { kinds: web }).slice(1))
+  assert.deepEqual(fq.getAll('field'), ['req.x-client-id:abc', 'req.x-tenant-code:t1'])
+  const fChips = filterChips(ff, web)
+  assert.deepEqual(fChips.map((c) => c.key), ['field:req.x-client-id:abc', 'field:req.x-tenant-code:t1'])
+  clearChip(ff, 'field:req.x-client-id:abc')
+  assert.deepEqual(ff.fields, ['req.x-tenant-code:t1'])
+  clearChip(ff, 'fields')
+  assert.deepEqual(ff.fields, [])
 })
 
 test('isPastFixedRange 与 rangeStart', () => {
@@ -123,4 +134,26 @@ test('scopeQuery 只带对象范围', () => {
   assert.equal(scopeQuery(f, web), '&source=r1&site=s&listener=k')
   assert.equal(scopeQuery(f, plain), '&source=r1')
   assert.equal(scopeQuery(emptyFilters(), web), '')
+})
+
+test('addFieldCond 重复点击保持筛选，同一字段取最后的值，数量不超过后端上限', () => {
+  const f = emptyFilters()
+  addFieldCond(f, 'req.x-client-id', 'a')
+  addFieldCond(f, 'req.x-client-id', 'a')
+  assert.deepEqual(f.fields, ['req.x-client-id:a'])
+  addFieldCond(f, 'req.x-client-id', 'b:c')
+  assert.deepEqual(f.fields, ['req.x-client-id:b:c'])
+  for (let i = 0; i < FIELDS_MAX + 2; i++) {
+    addFieldCond(f, `req.h${i}`, 'v')
+  }
+  assert.equal(f.fields.length, FIELDS_MAX)
+  assert.equal(f.fields.at(-1), `req.h${FIELDS_MAX + 1}:v`)
+})
+
+test('carryFilters 附加请求头条件只在 Web 服务日志之间保留', () => {
+  const prev = { ...emptyFilters(), fields: ['req.x-client-id:a', 'stage:issue'] }
+  assert.deepEqual(carryFilters(prev, web).filters.fields, prev.fields)
+  const r = carryFilters(prev, plain)
+  assert.deepEqual(r.filters.fields, ['stage:issue'])
+  assert.deepEqual(r.dropped, ['req.x-client-id'])
 })

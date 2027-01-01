@@ -100,6 +100,15 @@ Tailscale 在 macOS 与 Windows 上没有可直接运行的程序包，请使用
 - 同一节点上由命令行或其他工具发布的 Service 会列出名称，不会被改动，应用 Serve / Funnel 规则时也会保留；
 - 需要 Tailscale 1.86 或更高版本。Headscale 不支持 Services；Tailscale 不支持为单个 Service 开启 Funnel。
 
+自动创建定义：默认需要在 Tailscale 管理后台手动定义 Service。也可以在管理后台创建一个只有 Services 写入权限的 OAuth 客户端，把 Client ID 与 Client Secret 填入实例高级设置的「自动创建 Service 定义」：
+
+- 保存 Service 时自动创建缺少的定义，端口与标签变化时同步更新，后台填写的备注、地址等内容保留。定义中的端口与 Gately 保持一致，因为发布同一个 Service 的节点必须配置定义中的全部端口；多个节点发布同一个 Service 时请使用相同的端口；
+- 可以为 Service 填写标签，配合 `autoApprovers.services` 按标签自动批准，例如 `"tag:web": ["tag:server"]`。没有自动批准策略时仍需在后台批准节点。在 Gately 中去掉的标签会从定义中移除，没有在 Gately 中填写过的标签保留，在列表和编辑框中灰显，只能在后台移除；
+- 凭据无效或 Tailscale 接口不可用时，列表会显示原因，本机的发布与停用不受影响；
+- 删除 Service 或修改名称时，原来的定义一并从 tailnet 删除；停用 Service、删除整个实例时保留。删除失败时列表会显示原因，可以重试或选择保留定义；
+- Gately 在定义的注解 `gately.cn/owners` 中记录由哪个实例管理，只修改和删除自己管理的定义。在后台、由其他工具或其他 Gately 实例创建的同名定义标为外部创建，点「接管」后才由该实例管理。自己管理的定义在后台编辑后仍由该实例管理，删除后重新创建的视为外部创建；
+- 使用 Headscale 等自建控制服务器时不能填写 OAuth 凭据。
+
 ## NetBird
 
 支持多个实例：每个实例运行一个独立的 NetBird 守护进程（状态目录、控制地址、WireGuard 端口与进程互不相同），可以把同一台机器分别加入不同的 NetBird 网络，例如一个内核模式实例连官方云、一个用户态实例连自建管理服务。

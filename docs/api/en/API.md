@@ -221,6 +221,9 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | PUT | `/api/tailscale/instances/{key}/serve` | `tailscale:write` | Save the Serve / Funnel rules of an instance and apply them |
 | GET | `/api/tailscale/instances/{key}/services` | `tailscale:read` | Show the Tailscale Services hosted by an instance and their state |
 | PUT | `/api/tailscale/instances/{key}/services` | `tailscale:write` | Save the Tailscale Services hosted by an instance and apply them |
+| POST | `/api/tailscale/instances/{key}/services/sync` | `tailscale:write` | Sync the Service definitions again now, including definitions that could not be deleted |
+| POST | `/api/tailscale/instances/{key}/services/{name}/claim` | `tailscale:write` | Take over an existing Service definition with the same name; the instance then updates it and deletes it together with the Service |
+| POST | `/api/tailscale/instances/{key}/services/{name}/keep-definition` | `tailscale:write` | Give up deleting a Service definition and keep it in the tailnet |
 | GET | `/api/tailscale/settings` | `tailscale:read` | Read Tailscale program settings |
 | PUT | `/api/tailscale/settings` | Login sessions only | Save Tailscale program settings |
 | GET | `/api/tailscale/install` | `tailscale:read` | View the install info and progress of a managed program |
@@ -1161,8 +1164,8 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | DELETE | `/api/uptime/logs/debug` | `uptime:write` | End temporary debugging of module logs |
 | DELETE | `/api/uptime/logs` | `uptime:write` | Clear module runtime logs |
 | GET | `/api/uptime/monitors` | `uptime:read` | List Uptime monitoring targets |
-| POST | `/api/uptime/monitors` | `uptime:write` | Create Uptime monitoring targets |
-| POST | `/api/uptime/monitors/{key}/copy` | `uptime:write` | Duplicate Uptime monitoring targets |
+| POST | `/api/uptime/monitors` | Login sessions only | Create Uptime monitoring targets |
+| POST | `/api/uptime/monitors/{key}/copy` | Login sessions only | Duplicate Uptime monitoring targets |
 | PUT | `/api/uptime/monitors/{key}` | `uptime:write` | Update Uptime monitoring targets |
 | DELETE | `/api/uptime/monitors/{key}` | `uptime:write` | Delete Uptime monitoring targets |
 | PUT | `/api/uptime/monitors/{key}/enable` | `uptime:write` | Enable or disable Uptime monitoring targets |
@@ -2954,6 +2957,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `keyPem` | string |
 | `keyUrl` | string |
 | `mapping` | `ssl.Mapping` |
+| `name` | string |
 | `remark` | string |
 | `source` | string |
 | `updatedAt` | Time (RFC 3339) |
@@ -3099,10 +3103,13 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `advertiseExitNode` | boolean |
 | `advertiseRoutes` | Array of string |
 | `advertiseTags` | Array of string |
+| `apiClientId` | string |
+| `apiClientSecret` | string |
 | `authKey` | string |
 | `autoFirewall` | boolean |
 | `daemonEnv` | string |
 | `daemonExtraArgs` | string |
+| `deletedServices` | Array of string |
 | `enable` | boolean |
 | `extraUpArgs` | string |
 | `group` | string |
@@ -3111,6 +3118,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `legacyStateDir` | boolean |
 | `loginServer` | string |
 | `manageDaemon` | boolean |
+| `managedDefinitions` | Map of `tailscale.managedDefinition` |
 | `name` | string |
 | `port` | integer |
 | `remark` | string |
@@ -3141,6 +3149,13 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `rxBytes` | integer |
 | `tags` | Array of string |
 | `txBytes` | integer |
+
+### tailscale.PendingDefinition
+
+| Field | Type |
+| --- | --- |
+| `error` | string |
+| `name` | string |
 
 ### tailscale.ServeApplied
 
@@ -3202,6 +3217,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `id` | string |
 | `name` | string |
 | `remark` | string |
+| `tags` | Array of string |
 
 ### tailscale.ServiceEndpoint
 
@@ -3227,25 +3243,34 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 
 | Field | Type |
 | --- | --- |
+| `definition` | string |
+| `definitionError` | string |
+| `definitionMismatch` | boolean |
 | `enable` | boolean |
 | `endpoints` | Array of `tailscale.ServiceEndpointView` |
 | `error` | string |
+| `externalTags` | Array of string |
 | `id` | string |
 | `ips` | Array of string |
 | `name` | string |
 | `remark` | string |
 | `state` | string |
+| `tags` | Array of string |
 
 ### tailscale.ServicesView
 
 | Field | Type |
 | --- | --- |
+| `autoDefine` | boolean |
 | `busy` | boolean |
+| `definitionError` | string |
 | `error` | string |
 | `foreign` | Array of string |
 | `httpsReady` | boolean |
+| `pendingDefinitions` | Array of `tailscale.PendingDefinition` |
 | `running` | boolean |
 | `services` | Array of `tailscale.ServiceView` |
+| `tagSuggestions` | Array of string |
 | `tagged` | boolean |
 
 ### tailscale.Settings
@@ -3281,6 +3306,13 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `self` | `tailscale.PeerView` |
 | `tailnet` | string |
 | `version` | string |
+
+### tailscale.managedDefinition
+
+| Field | Type |
+| --- | --- |
+| `id` | string |
+| `tags` | Array of string |
 
 ### thirdauth.Provider
 
@@ -4229,10 +4261,12 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `autoBanSeconds` | integer |
 | `enable` | boolean |
 | `lanCidrs` | Array of string |
+| `logRequestHeaders` | Array of string |
 | `oauthCallbackBase` | string |
 | `oauthProviders` | Array of `thirdauth.Provider` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `realIPFrom` | Array of string |
 | `realIPHeaders` | Array of string |
 | `realPortHeader` | string |
@@ -4646,6 +4680,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `authUsers` | Array of `webservice.AuthUser` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `selfServicePassword` | boolean |
 | `sites` | Array of `webservice.SiteSharedUsers` |
 | `ssoDomain` | string |
@@ -4658,6 +4693,7 @@ Wildcards: `*:read` means read-only access to all modules; `*:write` or `*` mean
 | `authUsers` | Array of `webservice.AuthUser` |
 | `oidc` | `webservice.OIDCSettings` |
 | `passkeyLogin` | boolean |
+| `passkeyOnly` | boolean |
 | `selfServicePassword` | boolean |
 | `sites` | Array of `webservice.UserSite` |
 | `ssoDomains` | Array of string |
